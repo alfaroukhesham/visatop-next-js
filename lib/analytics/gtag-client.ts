@@ -101,7 +101,8 @@ const purchaseDedupeKey = (applicationId: string): string => `vt_ga4_purchase:${
 
 /**
  * Funnel `payment_succeeded` + standard GA4 `purchase`.
- * Dedupes per application for this browser tab so overlay + thank-you do not double-count.
+ * This tab guard only skips a second fire in the same document. The server stores
+ * one payment_succeeded row per application, including a later visit or another tab.
  */
 export const trackApplyPaymentCompleted = (input: {
   applicationId: string;

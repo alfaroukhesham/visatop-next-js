@@ -2,6 +2,15 @@ import { relations, sql } from "drizzle-orm";
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { application } from "./applications";
 
+/**
+ * Partial unique predicate for payment_succeeded.
+ * Must match drizzle/0043_payment_succeeded_once_per_application.sql exactly,
+ * including the ON CONFLICT WHERE clause in recordFunnelEvent.
+ */
+export const paymentSucceededApplicationUniqueWhere = sql.raw(
+  `"event_name" = 'payment_succeeded' AND "application_id" IS NOT NULL`,
+);
+
 export const analyticsFunnelEvent = pgTable(
   "analytics_funnel_event",
   {
@@ -25,6 +34,9 @@ export const analyticsFunnelEvent = pgTable(
   },
   (t) => [
     uniqueIndex("analytics_funnel_event_eventId_uidx").on(t.eventId),
+    uniqueIndex("analytics_funnel_event_payment_succeeded_app_uidx")
+      .on(t.applicationId)
+      .where(paymentSucceededApplicationUniqueWhere),
     index("analytics_funnel_event_occurredAt_idx").on(t.occurredAt),
     index("analytics_funnel_event_eventName_idx").on(t.eventName),
     index("analytics_funnel_event_applicationId_idx").on(t.applicationId),

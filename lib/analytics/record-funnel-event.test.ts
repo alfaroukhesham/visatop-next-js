@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
-import { analyticsFunnelEvent } from "@/lib/db/schema";
+import { paymentSucceededDedupEventId } from "@/lib/analytics/funnel-event-names";
+import { analyticsFunnelEvent, paymentSucceededApplicationUniqueWhere } from "@/lib/db/schema";
 import { recordFunnelEvent } from "./record-funnel-event";
 
 const input = {
@@ -185,5 +186,98 @@ describe("recordFunnelEvent", () => {
         deviceType: "mobile",
       }),
     );
+  });
+});
+
+describe("payment_succeeded idempotency", () => {
+  type TStoredEvent = {
+    eventId: string;
+    eventName: string;
+    applicationId: string | null;
+    sessionId: string;
+  };
+
+  const makeDedupTx = () => {
+    const rows: TStoredEvent[] = [];
+    const inner = {
+      insert: vi.fn(() => ({
+        values: (value: TStoredEvent) => ({
+          then(resolve: (resolved: unknown) => unknown) {
+            return Promise.resolve(resolve("awaited-without-on-conflict"));
+          },
+          onConflictDoNothing: (config?: { target?: unknown; where?: unknown }) => ({
+            returning: async () => {
+              const partialUnique =
+                config?.target === analyticsFunnelEvent.applicationId &&
+                config?.where === paymentSucceededApplicationUniqueWhere;
+              const duplicateApplication =
+                partialUnique &&
+                rows.some(
+                  (row) =>
+                    row.eventName === APPLY_FUNNEL_EVENTS.paymentSucceeded &&
+                    row.applicationId === value.applicationId,
+                );
+              if (duplicateApplication || rows.some((row) => row.eventId === value.eventId)) {
+                return [];
+              }
+              rows.push(value);
+              return [{ eventId: value.eventId }];
+            },
+          }),
+        }),
+      })),
+    };
+    const tx = {
+      transaction: vi.fn(async (fn: (sp: typeof inner) => Promise<unknown>) => fn(inner)),
+      insert: inner.insert,
+    };
+    return { tx, rows };
+  };
+
+  const send = (
+    tx: ReturnType<typeof makeDedupTx>["tx"],
+    ids: { eventId: string; sessionId: string },
+  ) =>
+    recordFunnelEvent(tx as never, {
+      eventId: ids.eventId,
+      eventName: APPLY_FUNNEL_EVENTS.paymentSucceeded,
+      sessionId: ids.sessionId,
+      applicationId: "app-1",
+      source: "client",
+    });
+
+  it("stores one row when the same application is revisited", async () => {
+    const { tx, rows } = makeDedupTx();
+    const first = await send(tx, { eventId: "evt-visit-1", sessionId: "session-1" });
+    const revisit = await send(tx, { eventId: "evt-visit-2", sessionId: "session-1" });
+    expect(first).toEqual({ stored: true, reason: "stored" });
+    expect(revisit).toEqual({ stored: false, reason: "duplicate" });
+    expect(rows).toEqual([
+      expect.objectContaining({
+        eventId: paymentSucceededDedupEventId("app-1"),
+        applicationId: "app-1",
+        eventName: APPLY_FUNNEL_EVENTS.paymentSucceeded,
+      }),
+    ]);
+  });
+
+  it("stores one row when a second tab sends a new event id and session", async () => {
+    const { tx, rows } = makeDedupTx();
+    await send(tx, { eventId: "evt-tab-1", sessionId: "tab-1" });
+    const secondTab = await send(tx, { eventId: "evt-tab-2", sessionId: "tab-2" });
+    expect(secondTab).toEqual({ stored: false, reason: "duplicate" });
+    expect(rows).toHaveLength(1);
+  });
+
+  it("stores one row when two payment_succeeded writes race", async () => {
+    const { tx, rows } = makeDedupTx();
+    const [left, right] = await Promise.all([
+      send(tx, { eventId: "evt-race-1", sessionId: "tab-1" }),
+      send(tx, { eventId: "evt-race-2", sessionId: "tab-2" }),
+    ]);
+    expect([left, right].filter((result) => result.reason === "stored")).toHaveLength(1);
+    expect([left, right].filter((result) => result.reason === "duplicate")).toHaveLength(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.eventId).toBe(paymentSucceededDedupEventId("app-1"));
   });
 });

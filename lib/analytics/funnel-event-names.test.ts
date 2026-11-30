@@ -5,6 +5,7 @@ import {
   FUNNEL_CHECKOUT_CREATED,
   isPersistableFunnelEvent,
   parseBeaconPayload,
+  paymentSucceededDedupEventId,
   serverFunnelEventId,
   shouldSkipClientFunnelPersist,
 } from "@/lib/analytics/funnel-event-names";
@@ -131,5 +132,11 @@ describe("serverFunnelEventId", () => {
     expect(serverFunnelEventId("app-1", "payment_succeeded")).toBe(
       "server:app-1:payment_succeeded",
     );
+  });
+});
+
+describe("paymentSucceededDedupEventId", () => {
+  it("keys one payment_succeeded row on the application id", () => {
+    expect(paymentSucceededDedupEventId("app-1")).toBe("payment_succeeded:app-1");
   });
 });

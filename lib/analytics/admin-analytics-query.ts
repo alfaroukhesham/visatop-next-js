@@ -65,6 +65,24 @@ const asInt = (value: unknown): number => {
 const inRange = (column: Parameters<typeof gte>[0], range: TInstantRange) =>
   and(gte(column, range.from), lt(column, range.to));
 
+/** In-range funnel rows. payment_succeeded counts only the first row per application. */
+const funnelEventsVisibleInRange = (range: TInstantRange) =>
+  and(
+    inRange(analyticsFunnelEvent.occurredAt, range),
+    sql`(
+      ${analyticsFunnelEvent.eventName} <> ${APPLY_FUNNEL_EVENTS.paymentSucceeded}
+      or (
+        ${analyticsFunnelEvent.applicationId} is not null
+        and ${analyticsFunnelEvent.occurredAt} = (
+          select min(earliest.occurred_at)
+          from analytics_funnel_event earliest
+          where earliest.event_name = ${APPLY_FUNNEL_EVENTS.paymentSucceeded}
+            and earliest.application_id = ${analyticsFunnelEvent.applicationId}
+        )
+      )
+    )`,
+  );
+
 const conversionPct = (paid: number, created: number): number => {
   if (created <= 0) return 0;
   return (paid / created) * 100;
@@ -73,11 +91,11 @@ const conversionPct = (paid: number, created: number): number => {
 const utcWeekStart = (column: Parameters<typeof gte>[0]) =>
   sql`date_trunc('week', ${column} at time zone 'UTC')`;
 
-const paidViaCheckoutInRange = (range: TInstantRange) => sql`
-  ${application.paymentStatus} = 'paid'
-  and (
-    (${application.updatedAt} >= ${range.from} and ${application.updatedAt} < ${range.to})
-    or exists (
+const paidKpiIdsInRange = (range: TInstantRange) => sql`
+  select ${application.id} as paid_id
+  from ${application}
+  where ${application.paymentStatus} = 'paid'
+    and exists (
       select 1
       from payment p
       inner join application payer on payer.id = p.application_id
@@ -89,13 +107,6 @@ const paidViaCheckoutInRange = (range: TInstantRange) => sql`
           or (${application.partyId} is not null and payer.party_id = ${application.partyId})
         )
     )
-  )
-`;
-
-const paidKpiIdsInRange = (range: TInstantRange) => sql`
-  select ${application.id} as paid_id
-  from ${application}
-  where ${paidViaCheckoutInRange(range)}
   union
   select e.application_id
   from analytics_funnel_event e
@@ -103,6 +114,23 @@ const paidKpiIdsInRange = (range: TInstantRange) => sql`
     and e.application_id is not null
     and e.occurred_at >= ${range.from}
     and e.occurred_at < ${range.to}
+    and e.occurred_at = (
+      select min(earliest.occurred_at)
+      from analytics_funnel_event earliest
+      where earliest.event_name = ${APPLY_FUNNEL_EVENTS.paymentSucceeded}
+        and earliest.application_id = e.application_id
+    )
+    and not exists (
+      select 1
+      from payment p
+      inner join application payer on payer.id = p.application_id
+      inner join application member on member.id = e.application_id
+      where p.status = 'paid'
+        and (
+          payer.id = member.id
+          or (member.party_id is not null and payer.party_id = member.party_id)
+        )
+    )
 `;
 
 const paidKpiCountInRange = (range: TInstantRange) =>
@@ -151,13 +179,26 @@ export const loadAdminAnalytics = async (
         .select({
           lastPaidAt: sql<Date | null>`(
             select max(ts) from (
-              select max(${payment.updatedAt}) as ts from ${payment} where ${payment.status} = 'paid'
+              select ${payment.updatedAt} as ts
+              from ${payment}
+              where ${payment.status} = 'paid'
               union all
-              select max(${application.updatedAt}) from ${application} where ${application.paymentStatus} = 'paid'
-              union all
-              select max(${analyticsFunnelEvent.occurredAt})
+              select min(${analyticsFunnelEvent.occurredAt})
               from ${analyticsFunnelEvent}
               where ${analyticsFunnelEvent.eventName} = ${APPLY_FUNNEL_EVENTS.paymentSucceeded}
+                and ${analyticsFunnelEvent.applicationId} is not null
+                and not exists (
+                  select 1
+                  from payment p
+                  inner join application payer on payer.id = p.application_id
+                  inner join application member on member.id = ${analyticsFunnelEvent.applicationId}
+                  where p.status = 'paid'
+                    and (
+                      payer.id = member.id
+                      or (member.party_id is not null and payer.party_id = member.party_id)
+                    )
+                )
+              group by ${analyticsFunnelEvent.applicationId}
             ) last_paid
           )`,
         })
@@ -198,13 +239,6 @@ export const loadAdminAnalytics = async (
                 or (a.party_id is not null and a.party_id = payer.party_id)
               )
             union
-            select to_char(date_trunc('week', a.updated_at at time zone 'UTC'), 'YYYY-MM-DD'),
-                   a.id
-            from application a
-            where a.payment_status = 'paid'
-              and a.updated_at >= ${range.from}
-              and a.updated_at < ${range.to}
-            union
             select to_char(date_trunc('week', e.occurred_at at time zone 'UTC'), 'YYYY-MM-DD'),
                    e.application_id
             from analytics_funnel_event e
@@ -212,6 +246,23 @@ export const loadAdminAnalytics = async (
               and e.application_id is not null
               and e.occurred_at >= ${range.from}
               and e.occurred_at < ${range.to}
+              and e.occurred_at = (
+                select min(earliest.occurred_at)
+                from analytics_funnel_event earliest
+                where earliest.event_name = ${APPLY_FUNNEL_EVENTS.paymentSucceeded}
+                  and earliest.application_id = e.application_id
+              )
+              and not exists (
+                select 1
+                from payment p
+                inner join application payer on payer.id = p.application_id
+                inner join application member on member.id = e.application_id
+                where p.status = 'paid'
+                  and (
+                    payer.id = member.id
+                    or (member.party_id is not null and payer.party_id = member.party_id)
+                  )
+              )
           ) paid_weeks`,
         )
         .groupBy(sql`week_start`),
@@ -222,7 +273,7 @@ export const loadAdminAnalytics = async (
           applicationId: analyticsFunnelEvent.applicationId,
         })
         .from(analyticsFunnelEvent)
-        .where(inRange(analyticsFunnelEvent.occurredAt, range)),
+        .where(funnelEventsVisibleInRange(range)),
       tx
         .select({
           code: application.nationalityCode,
@@ -388,10 +439,10 @@ export const loadAdminAnalytics = async (
       .select({
         key: sql<string>`coalesce(nullif(${analyticsFunnelEvent.countryCode}, ''), ${analyticsFunnelEvent.nationalityCode}, 'unknown')`,
         created: sql<number>`cast(count(distinct coalesce(${analyticsFunnelEvent.applicationId}, ${analyticsFunnelEvent.sessionId})) as int)`,
-        paid: sql<number>`cast(count(distinct coalesce(${analyticsFunnelEvent.applicationId}, ${analyticsFunnelEvent.sessionId})) filter (where ${analyticsFunnelEvent.eventName} = ${APPLY_FUNNEL_EVENTS.paymentSucceeded}) as int)`,
+        paid: sql<number>`cast(count(distinct ${analyticsFunnelEvent.applicationId}) filter (where ${analyticsFunnelEvent.eventName} = ${APPLY_FUNNEL_EVENTS.paymentSucceeded}) as int)`,
       })
       .from(analyticsFunnelEvent)
-      .where(inRange(analyticsFunnelEvent.occurredAt, range))
+      .where(funnelEventsVisibleInRange(range))
       .groupBy(
         sql`coalesce(nullif(${analyticsFunnelEvent.countryCode}, ''), ${analyticsFunnelEvent.nationalityCode}, 'unknown')`,
       )
@@ -403,10 +454,10 @@ export const loadAdminAnalytics = async (
       .select({
         key: sql<string>`coalesce(${analyticsFunnelEvent.deviceType}, 'unknown')`,
         created: sql<number>`cast(count(distinct coalesce(${analyticsFunnelEvent.applicationId}, ${analyticsFunnelEvent.sessionId})) as int)`,
-        paid: sql<number>`cast(count(distinct coalesce(${analyticsFunnelEvent.applicationId}, ${analyticsFunnelEvent.sessionId})) filter (where ${analyticsFunnelEvent.eventName} = ${APPLY_FUNNEL_EVENTS.paymentSucceeded}) as int)`,
+        paid: sql<number>`cast(count(distinct ${analyticsFunnelEvent.applicationId}) filter (where ${analyticsFunnelEvent.eventName} = ${APPLY_FUNNEL_EVENTS.paymentSucceeded}) as int)`,
       })
       .from(analyticsFunnelEvent)
-      .where(inRange(analyticsFunnelEvent.occurredAt, range))
+      .where(funnelEventsVisibleInRange(range))
       .groupBy(sql`coalesce(${analyticsFunnelEvent.deviceType}, 'unknown')`)
       .orderBy(
         sql`count(distinct coalesce(${analyticsFunnelEvent.applicationId}, ${analyticsFunnelEvent.sessionId})) desc`,
@@ -484,7 +535,7 @@ export const loadFunnelEventsForExport = async (
       failureReason: analyticsFunnelEvent.failureReason,
     })
     .from(analyticsFunnelEvent)
-    .where(inRange(analyticsFunnelEvent.occurredAt, range))
+    .where(funnelEventsVisibleInRange(range))
     .orderBy(analyticsFunnelEvent.occurredAt)
     .limit(ANALYTICS_EVENTS_EXPORT_LIMIT + 1);
   const truncated = rows.length > ANALYTICS_EVENTS_EXPORT_LIMIT;

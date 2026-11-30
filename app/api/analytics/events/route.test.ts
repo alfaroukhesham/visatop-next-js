@@ -69,6 +69,22 @@ describe("POST /api/analytics/events", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns success when payment_succeeded is already stored", async () => {
+    vi.mocked(recordFunnelEvent).mockResolvedValueOnce({ stored: false, reason: "duplicate" });
+    const res = await POST(
+      post({
+        eventId: "11111111-1111-4111-8111-111111111111",
+        eventName: "payment_succeeded",
+        sessionId: "22222222-2222-4222-8222-222222222222",
+        applicationId: "app-1",
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(body.data).toEqual({ accepted: true });
+  });
+
   it("accepts an allowlisted funnel event", async () => {
     const res = await POST(
       post({
