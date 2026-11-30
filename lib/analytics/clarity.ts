@@ -52,6 +52,16 @@ const currencyCode = (value: string | null | undefined): string | null => {
   return CURRENCY_PATTERN.test(code) ? code : null;
 };
 
+/** Stable key for the tags this context would send. Null when the id is not sent. */
+export const clarityApplicationPayloadKey = (context: TClarityApplicationContext): string | null => {
+  const applicationId = context.applicationId.trim();
+  if (!APPLICATION_ID_PATTERN.test(applicationId)) return null;
+  const paymentStatus = toClarityPaymentTag(context.paymentStatus) ?? "";
+  const nationality = countryCode(context.nationalityCode) ?? "";
+  const currency = currencyCode(context.currency) ?? "";
+  return `${applicationId}|${paymentStatus}|${nationality}|${currency}`;
+};
+
 /**
  * Identify the session by application id and set non-PII tags.
  * No-op when `window.clarity` is missing or the id is not an application id.

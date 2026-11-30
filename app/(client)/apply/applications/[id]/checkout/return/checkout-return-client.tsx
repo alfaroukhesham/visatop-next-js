@@ -6,7 +6,6 @@ import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { redirectToSubmittedApplication } from "./actions";
 import { ClientCenteredStatus } from "@/components/client/client-loading";
 import { ClarityApplicationTracker } from "@/components/analytics/clarity-application-tracker";
-import { tagClarityApplication } from "@/lib/analytics/clarity";
 import { trackApplyPaymentCompleted } from "@/lib/analytics/gtag-client";
 import { fetchApiEnvelope } from "@/lib/portal/fetch-envelope";
 import { apiHref } from "@/lib/app-href";
@@ -79,12 +78,6 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
         setObserved({
           paymentStatus: ps,
           nationalityCode: polled.nationalityCode ?? null,
-          currency,
-        });
-        tagClarityApplication({
-          applicationId,
-          paymentStatus: ps,
-          nationalityCode: polled.nationalityCode,
           currency,
         });
         if (ps === "paid") {
