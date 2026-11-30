@@ -1,8 +1,13 @@
-import { analyticsFunnelEvent } from "@/lib/db/schema";
+import { analyticsFunnelEvent, paymentSucceededApplicationUniqueWhere } from "@/lib/db/schema";
 import type { DbTransaction } from "@/lib/db";
+import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
 import { sanitizeAnalyticsDeviceType, type TAnalyticsDeviceType } from "@/lib/analytics/device-type";
 import { funnelEventMetadataFromFields } from "@/lib/analytics/funnel-event-metadata";
-import { isPersistableFunnelEvent, shouldSkipClientFunnelPersist } from "@/lib/analytics/funnel-event-names";
+import {
+  isPersistableFunnelEvent,
+  paymentSucceededDedupEventId,
+  shouldSkipClientFunnelPersist,
+} from "@/lib/analytics/funnel-event-names";
 import { analyticsCountryForFunnelEvent } from "@/lib/analytics/geo-country";
 import { isForeignKeyViolation, isUniqueViolation } from "@/lib/db/pg-errors";
 import { logger } from "@/lib/logger";
@@ -33,31 +38,37 @@ const insertRow = async (
   tx: DbTransaction,
   input: TRecordFunnelEventInput,
 ): Promise<Array<{ eventId: string }>> => {
-  return tx
-    .insert(analyticsFunnelEvent)
-    .values({
-      eventId: input.eventId,
-      eventName: input.eventName,
-      sessionId: input.sessionId,
-      applicationId: input.applicationId ?? null,
-      nationalityCode: input.nationalityCode ?? null,
-      serviceId: input.serviceId ?? null,
-      countryCode: analyticsCountryForFunnelEvent({
-        geoCountry: input.countryCode,
-        nationalityCode: input.nationalityCode,
-      }),
-      deviceType: sanitizeAnalyticsDeviceType(input.deviceType),
-      failureReason: input.failureReason ?? input.reason ?? null,
-      metadata: funnelEventMetadataFromFields({
-        errorCode: input.errorCode,
-        httpStatus: input.httpStatus,
-        reason: input.reason ?? input.failureReason,
-      }),
-      source: input.source,
-      occurredAt: input.occurredAt ?? new Date(),
-    })
-    .onConflictDoNothing({ target: analyticsFunnelEvent.eventId })
-    .returning({ eventId: analyticsFunnelEvent.eventId });
+  const applicationId = input.applicationId ?? null;
+  const dedupeOnApplication =
+    input.eventName === APPLY_FUNNEL_EVENTS.paymentSucceeded && applicationId !== null;
+  const inserted = tx.insert(analyticsFunnelEvent).values({
+    eventId: dedupeOnApplication ? paymentSucceededDedupEventId(applicationId) : input.eventId,
+    eventName: input.eventName,
+    sessionId: input.sessionId,
+    applicationId,
+    nationalityCode: input.nationalityCode ?? null,
+    serviceId: input.serviceId ?? null,
+    countryCode: analyticsCountryForFunnelEvent({
+      geoCountry: input.countryCode,
+      nationalityCode: input.nationalityCode,
+    }),
+    deviceType: sanitizeAnalyticsDeviceType(input.deviceType),
+    failureReason: input.failureReason ?? input.reason ?? null,
+    metadata: funnelEventMetadataFromFields({
+      errorCode: input.errorCode,
+      httpStatus: input.httpStatus,
+      reason: input.reason ?? input.failureReason,
+    }),
+    source: input.source,
+    occurredAt: input.occurredAt ?? new Date(),
+  });
+  const conflict = dedupeOnApplication
+    ? inserted.onConflictDoNothing({
+        target: analyticsFunnelEvent.applicationId,
+        where: paymentSucceededApplicationUniqueWhere,
+      })
+    : inserted.onConflictDoNothing({ target: analyticsFunnelEvent.eventId });
+  return conflict.returning({ eventId: analyticsFunnelEvent.eventId });
 };
 
 /** Nested `tx.transaction` is a SAVEPOINT — analytics errors must not abort the parent. */

@@ -34,6 +34,10 @@ export const shouldSkipClientFunnelPersist = (eventName: string): boolean =>
 export const serverFunnelEventId = (applicationId: string, eventName: string): string =>
   `server:${applicationId}:${eventName}`;
 
+/** One analytics row per application, whatever tab, device, or session sent it. */
+export const paymentSucceededDedupEventId = (applicationId: string): string =>
+  `payment_succeeded:${applicationId}`;
+
 const SESSION_ID_RE = /^[A-Za-z0-9:_-]{8,80}$/;
 const EVENT_ID_RE = /^[A-Za-z0-9:_-]{8,80}$/;
 const OPTIONAL_ID_RE = /^[A-Za-z0-9:_-]{1,80}$/;

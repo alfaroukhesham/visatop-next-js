@@ -42,6 +42,16 @@ describe("buildFunnelRows", () => {
     expect(byName.application_link_saved?.count).toBe(1);
   });
 
+  it("counts a revisit and a second tab as one paid application", () => {
+    const rows = buildFunnelRows([
+      { eventName: "payment_succeeded", sessionId: "tab-1", applicationId: "a1" },
+      { eventName: "payment_succeeded", sessionId: "tab-2", applicationId: "a1" },
+      { eventName: "payment_succeeded", sessionId: "tab-1", applicationId: "a1" },
+    ]);
+    const byName = Object.fromEntries(rows.map((r) => [r.eventName, r]));
+    expect(byName.payment_succeeded?.count).toBe(1);
+  });
+
   it("counts three paid applications from one party checkout", () => {
     const rows = buildFunnelRows([
       { eventName: "payment_succeeded", sessionId: "server:a1", applicationId: "a1" },
