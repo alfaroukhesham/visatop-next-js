@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
+import { AdminClarityRecordingLink } from "@/components/admin/admin-clarity-recording-link";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { getExplicitClarityProjectId } from "@/lib/analytics/clarity-project-id";
 import { AdminApplicationOpsPanel } from "@/components/admin/admin-application-ops-panel";
 import { AdminApplicationTravellers } from "@/components/admin/admin-application-travellers";
 import { ApplicationActions } from "@/components/admin/application-actions";
@@ -99,6 +101,11 @@ export function AdminApplicationDetailView({
           <ArrowLeft className="mr-1 size-4" />
           All applications
         </Link>
+
+        <AdminClarityRecordingLink
+          applicationId={app.id}
+          projectId={getExplicitClarityProjectId()}
+        />
 
         {app.adminAttentionRequired && (
           <div className="border-2 border-destructive bg-destructive/5 p-4 flex items-center gap-3 animate-pulse">

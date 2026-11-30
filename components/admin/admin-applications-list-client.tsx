@@ -22,6 +22,8 @@ import {
   type ApplicationsListFilters,
 } from "@/components/admin/admin-applications-list-types";
 import { useAdminApplicationsList } from "@/components/admin/use-admin-applications-list";
+import { buildClarityRecordingsUrl } from "@/lib/analytics/clarity";
+import { getExplicitClarityProjectId } from "@/lib/analytics/clarity-project-id";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button-variants";
 
@@ -176,6 +178,7 @@ export function AdminApplicationsListClient({ initialAttentionCount }: Props) {
   }
 
   const attentionCount = list.attentionCount || initialAttentionCount;
+  const clarityRecordingsUrl = buildClarityRecordingsUrl(getExplicitClarityProjectId() ?? "");
 
   return (
     <div className="space-y-4">
@@ -304,6 +307,19 @@ export function AdminApplicationsListClient({ initialAttentionCount }: Props) {
                   {app.fullName ?? app.guestEmail ?? (
                     <span className="text-muted-foreground italic">Unnamed draft</span>
                   )}
+                  {clarityRecordingsUrl ? (
+                    <a
+                      href={clarityRecordingsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`Recordings for ${app.id}. Paste this id into the application_id tag filter.`}
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => event.stopPropagation()}
+                      className="text-primary mt-1 block w-fit text-[10px] font-medium hover:underline"
+                    >
+                      View in Clarity
+                    </a>
+                  ) : null}
                   {app.partyId && app.partyMemberCount > 1 ? (
                     <div className="mt-1 flex items-center gap-1.5">
                       <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-medium bg-primary/10 text-primary border border-primary/20">

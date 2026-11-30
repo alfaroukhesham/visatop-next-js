@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ApplyTwoColumn } from "@/components/apply/apply-two-column";
 import { CheckoutQuoteProvider } from "@/components/apply/checkout-quote-provider";
+import { ClarityApplicationTracker } from "@/components/analytics/clarity-application-tracker";
 import { ExtrasAside, ExtrasStepSection } from "@/components/apply/extras-step-section";
 import { loadApplicationRowForRequest } from "@/lib/applications/load-application-row-for-request";
 import { loadPartyMembers } from "@/lib/applications/load-party-members";
@@ -80,6 +81,12 @@ const ExtrasPage = async ({ params }: IExtrasPageProps) => {
           }
           contentClassName="mx-auto w-full max-w-4xl space-y-8"
         >
+          <ClarityApplicationTracker
+            applicationId={id}
+            paymentStatus={row.paymentStatus}
+            nationalityCode={row.nationalityCode}
+            currency={row.catalogCurrency}
+          />
           <ExtrasStepSection applicationId={id} visaNames={visaNames} backHref={backHref} />
         </ApplyTwoColumn>
       </div>
