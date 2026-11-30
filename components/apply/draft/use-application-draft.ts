@@ -22,6 +22,7 @@ import { translateDocumentSlot } from "@/lib/apply/document-slot-i18n";
 import { uploadFormDataWithProgress } from "@/lib/apply/upload-xhr";
 import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
 import { trackDocumentUploadAnalytics, type TDocumentUploadSource } from "@/lib/analytics/document-upload-events";
+import { tagClarityApplication } from "@/lib/analytics/clarity";
 import { trackEvent, trackEventOnce } from "@/lib/analytics/gtag-client";
 import { cursorIsAhead, type TApplyWizardCursor } from "@/lib/apply/apply-wizard";
 import { buildOcrReviewParams } from "@/lib/analytics/ocr-review-params";
@@ -97,6 +98,21 @@ export function useApplicationDraft(applicationId: string) {
   const [countdown, setCountdown] = useState<number | null>(null);
   const [nationalities, setNationalities] = useState<CatalogNationality[]>([]);
   const [wizardCursor, setWizardCursor] = useState<TApplyWizardCursor | null>(null);
+
+  useEffect(() => {
+    tagClarityApplication({
+      applicationId,
+      paymentStatus: app?.paymentStatus,
+      nationalityCode: app?.nationalityCode,
+      currency: app?.chargedCurrency || app?.catalogCurrency,
+    });
+  }, [
+    applicationId,
+    app?.paymentStatus,
+    app?.nationalityCode,
+    app?.chargedCurrency,
+    app?.catalogCurrency,
+  ]);
 
   const memberStatesRef = useRef<Record<string, TMemberState>>({});
   const nationalitiesRef = useRef<CatalogNationality[]>([]);

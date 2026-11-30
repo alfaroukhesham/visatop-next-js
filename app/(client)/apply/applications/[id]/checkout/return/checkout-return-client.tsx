@@ -5,6 +5,7 @@ import Link from "next/link";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { redirectToSubmittedApplication } from "./actions";
 import { ClientCenteredStatus } from "@/components/client/client-loading";
+import { ClarityApplicationTracker } from "@/components/analytics/clarity-application-tracker";
 import { trackApplyPaymentCompleted } from "@/lib/analytics/gtag-client";
 import { fetchApiEnvelope } from "@/lib/portal/fetch-envelope";
 import { apiHref } from "@/lib/app-href";
@@ -12,6 +13,8 @@ import { useCustomerT } from "@/components/client/customer-i18n-provider";
 
 type TAppPoll = {
   paymentStatus: string;
+  nationalityCode?: string | null;
+  catalogCurrency?: string | null;
   chargedAmountMajor?: number | null;
   chargedCurrency?: string | null;
   checkoutOffer?: { provider?: string } | null;
@@ -24,6 +27,11 @@ interface ICheckoutReturnClientProps {
 export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicationId }) => {
   const t = useCustomerT();
   const [message, setMessage] = useState(t("checkout.confirmingWithServers"));
+  const [observed, setObserved] = useState<{
+    paymentStatus?: string | null;
+    nationalityCode?: string | null;
+    currency?: string | null;
+  }>({});
   const startedAt = useRef(0);
   const nextDelayMs = useRef(1000);
   const paymentCompletedFired = useRef(false);
@@ -64,7 +72,14 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
           return;
         }
 
-        const ps = res.data.application.paymentStatus;
+        const polled = res.data.application;
+        const ps = polled.paymentStatus;
+        const currency = polled.chargedCurrency || polled.catalogCurrency || null;
+        setObserved({
+          paymentStatus: ps,
+          nationalityCode: polled.nationalityCode ?? null,
+          currency,
+        });
         if (ps === "paid") {
           if (!paymentCompletedFired.current) {
             paymentCompletedFired.current = true;
@@ -99,6 +114,12 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
 
   return (
     <div className="mx-auto max-w-lg px-4">
+      <ClarityApplicationTracker
+        applicationId={applicationId}
+        paymentStatus={observed.paymentStatus}
+        nationalityCode={observed.nationalityCode}
+        currency={observed.currency}
+      />
       <ClientCenteredStatus label={message} />
       <p className="text-center">
         <Link

@@ -37,6 +37,7 @@ import { isUsdAedCurrency } from "@/lib/pricing/catalog-currency";
 import { fetchApiEnvelope } from "@/lib/portal/fetch-envelope";
 import { apiHref } from "@/lib/app-href";
 import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
+import { tagClarityApplication } from "@/lib/analytics/clarity";
 import { trackEventOnce } from "@/lib/analytics/gtag-client";
 import { useOnBfcacheRestore } from "@/lib/client/use-on-bfcache-restore";
 import { useClientAuthStore } from "@/lib/stores/client-auth-store";
@@ -519,6 +520,14 @@ const StartApplicationFormClient: FC<IStartApplicationFormProps> = ({
   const [travelWindow, setTravelWindow] = useState<TTravelWindow | null>(null);
   const [travelWindowFailed, setTravelWindowFailed] = useState(false);
   const [displayCurrency, setDisplayCurrency] = useState<DisplayCurrency>(boot.displayCurrency ?? "");
+  useEffect(() => {
+    if (!editingApplicationId) return;
+    tagClarityApplication({
+      applicationId: editingApplicationId,
+      nationalityCode: nationality,
+      currency: displayCurrency,
+    });
+  }, [editingApplicationId, nationality, displayCurrency]);
   const [visibleCurrencies, setVisibleCurrencies] = useState<TVisibleCatalogCurrency[]>([]);
   const localPricedServiceIdsRef = useRef<string[]>([]);
   const currencyTouchedRef = useRef(false);
@@ -981,6 +990,12 @@ const StartApplicationFormClient: FC<IStartApplicationFormProps> = ({
       },
       `${APPLY_FUNNEL_EVENTS.applicationLinkSaved}:${res.data.application.id}`,
     );
+    tagClarityApplication({
+      applicationId: res.data.application.id,
+      paymentStatus: "unpaid",
+      nationalityCode: nationality,
+      currency: displayCurrency,
+    });
     router.push(`/apply/applications/${res.data.application.id}`);
   }
 

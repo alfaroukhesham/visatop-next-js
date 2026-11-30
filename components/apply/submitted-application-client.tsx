@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FC } from "react";
 import { ClientButton, ClientButtonLink } from "@/components/client/client-button";
 import { useClientAuthStore } from "@/lib/stores/client-auth-store";
 import { GUEST_LINK_EVENTS, trackGuestLinkEvent } from "@/lib/analytics/guest-link-events";
+import { ClarityApplicationTracker } from "@/components/analytics/clarity-application-tracker";
 import { trackApplyPaymentCompleted } from "@/lib/analytics/gtag-client";
 import { safeCallbackUrl } from "@/lib/auth/safe-callback-url";
 import { buildPostLinkLocation } from "@/lib/applications/post-link-redirect";
@@ -212,6 +213,12 @@ export const SubmittedApplicationClient: FC<ISubmittedApplicationClientProps> = 
 
   return (
     <div className="space-y-10">
+      <ClarityApplicationTracker
+        applicationId={applicationId}
+        paymentStatus={app.paymentStatus}
+        nationalityCode={app.nationalityCode}
+        currency={app.chargedCurrency || app.catalogCurrency}
+      />
       <header className="space-y-6">
         <div className="space-y-2">
           <p className="text-muted-foreground text-sm leading-relaxed" role="status" aria-live="polite">

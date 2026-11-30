@@ -83,5 +83,7 @@ describe("AdminApplicationsListClient", () => {
 
     expect(screen.queryByRole("columnheader", { name: /fulfillment/i })).not.toBeInTheDocument();
     expect(screen.queryByText("not_started")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /view in clarity/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /open application vt-1001/i }).querySelector("a")).toBeNull();
   });
 });
