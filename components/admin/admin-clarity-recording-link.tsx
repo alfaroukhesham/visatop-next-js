@@ -39,7 +39,7 @@ export const AdminClarityRecordingLink: FC<IAdminClarityRecordingLinkProps> = ({
 
   return (
     <div className="border border-border bg-card space-y-2 p-4" data-testid="clarity-recording-link">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap justify-start gap-2">
         <a
           href={href}
           target="_blank"
@@ -48,22 +48,25 @@ export const AdminClarityRecordingLink: FC<IAdminClarityRecordingLinkProps> = ({
         >
           <ExternalLink aria-hidden />
           View in Clarity
+          <span className="sr-only">(opens in new tab)</span>
         </a>
         <button
           type="button"
           onClick={copyApplicationId}
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "rounded-none")}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "rounded-none")}
         >
           <Copy aria-hidden />
-          {copied ? "Copied" : "Copy application id"}
+          <span>
+            Copy application id
+            <span aria-live="polite">{copied ? " Copied" : ""}</span>
+          </span>
         </button>
       </div>
-      <p className="text-muted-foreground text-xs break-all">
-        Application id <span className="text-foreground font-mono">{applicationId}</span>
+      <p className="text-muted-foreground text-xs">
+        Application id <span className="text-foreground font-mono break-words">{applicationId}</span>
       </p>
       <p className="text-muted-foreground max-w-prose text-xs leading-relaxed">
-        Opens Clarity recordings. Filter with Custom tags → application_id, or Custom user ID, and
-        paste this id. Clarity does not document a URL that applies that filter.
+        {`Opens Clarity in a new tab. To see this application's recordings, filter by custom tag application_id and paste the id.`}
       </p>
     </div>
   );
