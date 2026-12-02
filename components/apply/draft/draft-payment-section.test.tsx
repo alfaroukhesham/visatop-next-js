@@ -34,13 +34,16 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
 
 vi.mock("../fincra-inline-checkout", () => ({
   FincraInlineCheckout: ({
+    confirming,
     onLaunchFailedChange,
   }: {
+    confirming?: boolean;
     onLaunchFailedChange?: (failed: boolean) => void;
   }) => {
     useEffect(() => {
-      onLaunchFailedChange?.(true);
-    }, [onLaunchFailedChange]);
+      onLaunchFailedChange?.(!confirming);
+    }, [confirming, onLaunchFailedChange]);
+    if (confirming) return null;
     return (
       <>
         <p role="alert">{"The payment window didn't open. Choose Continue payment to try again."}</p>
@@ -223,15 +226,65 @@ describe("DraftPaymentSection terms error", () => {
     await user.click(screen.getByRole("button", { name: "Previous" }));
     const confirm = screen.getByRole("button", { name: "Go back and cancel" });
     view.rerender(<DraftPaymentSection {...props} confirming />);
-    const previous = screen.getByTitle("Confirming your payment…", { hidden: true });
-    expect(previous).toHaveTextContent("Previous");
+    const previous = screen.getByRole("button", { name: "Previous", hidden: true });
     expect(previous).toBeDisabled();
     expect(previous).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Confirming your payment…", { hidden: true })).toHaveAttribute("aria-live", "polite");
+    expect(previous).toHaveAttribute("title", "Confirming your payment…");
+    const statuses = screen.getAllByRole("status", { hidden: true });
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toHaveTextContent("Confirming your payment…");
+    expect(statuses[0]).toHaveAttribute("aria-live", "polite");
+    expect(statuses[0].closest(".border-primary")).toContainElement(statuses[0]);
+    expect(previous.parentElement).not.toContainElement(statuses[0]);
+    expect(screen.queryByText(/with our servers/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("checkout.confirmingWithServers")).not.toBeInTheDocument();
+    const reset = screen.getByRole("button", { name: "Cancel & Reset", hidden: true });
+    expect(reset).toBeDisabled();
+    expect(reset).toHaveAttribute("aria-disabled", "true");
+    expect(reset).toHaveAttribute("title", "Confirming your payment…");
     expect(confirm).toBeDisabled();
     await user.click(confirm);
     expect(onLeaveCheckout).not.toHaveBeenCalled();
     expect(onPrevious).not.toHaveBeenCalled();
+  });
+
+  it("hides the payment-window error and ignores cancel while confirming", async () => {
+    const user = userEvent.setup();
+    const onCancelCheckout = vi.fn();
+    const props = {
+      applicationId: "app-1",
+      app: { ...app, paymentStatus: "checkout_created" as const },
+      paymentReadiness: "ready" as const,
+      requiredSlotKeys: [],
+      uploadedTypes: [],
+      countdown: null,
+      checkoutError: null,
+      onDismissCheckoutError: () => undefined,
+      onCancelCheckout,
+      checkout,
+      embeddedUrl: null,
+      fincraInline: { reference: "pay_1" } as TFincraInlineCheckoutData,
+      sessionLoading: false,
+      showPaddleRetry: false,
+      termsAccepted: true,
+      onTermsAcceptedChange: () => undefined,
+      termsError: null,
+      onTermsError: () => undefined,
+      onPrevious: () => undefined,
+    };
+    const view = render(<DraftPaymentSection {...props} confirming={false} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/didn't open/i);
+    view.rerender(<DraftPaymentSection {...props} confirming />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/didn't open/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(screen.getByRole("status")).toHaveTextContent("Confirming your payment…");
+    const reset = screen.getByRole("button", { name: "Cancel & Reset" });
+    expect(reset).toBeDisabled();
+    expect(reset).toHaveAttribute("aria-disabled", "true");
+    await user.click(reset);
+    expect(onCancelCheckout).not.toHaveBeenCalled();
   });
 
   it("hides the payment-details line when the Fincra window fails to open", async () => {

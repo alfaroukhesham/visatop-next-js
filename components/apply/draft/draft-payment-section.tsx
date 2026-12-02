@@ -136,6 +136,10 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     setLeaveError(null);
     setLeaveOpen(true);
   };
+  const requestCancel = () => {
+    if (confirming) return;
+    onCancelCheckout();
+  };
   const confirmLeave = async () => {
     if (!onPrevious || confirming) return;
     setLeavePending(true);
@@ -268,6 +272,14 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
 
           {checkoutError ? <CheckoutErrorAlert message={checkoutError} /> : null}
 
+          <p
+            className={cn("text-muted-foreground text-sm", !confirming && "sr-only")}
+            role="status"
+            aria-live="polite"
+          >
+            {confirming ? t("payment.confirmingLeaveBlocked") : ""}
+          </p>
+
           {sessionLoading && !embeddedUrl && !fincraInline && !showPaddleRetry ? (
             <p className="text-muted-foreground text-sm" role="status">
               {t("payment.preparingCheckout")}
@@ -308,7 +320,10 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
               type="button"
               variant="ghost"
               className="text-secondary hover:bg-accent hover:text-secondary h-11 min-h-11 w-fit max-w-full justify-start self-start px-0 text-base font-medium underline decoration-secondary/50 underline-offset-4"
-              onClick={onCancelCheckout}
+              disabled={confirming}
+              aria-disabled={confirming || undefined}
+              title={confirming ? t("payment.confirmingLeaveBlocked") : undefined}
+              onClick={requestCancel}
             >
               {t("payment.cancelAndReset")}
             </ClientButton>
@@ -317,19 +332,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       )}
 
       {onPrevious && !showUnpaidPay && !showPaddleRetry ? (
-        <div className={cn(APPLY_PRIMARY_CTA_ROW_CLASS, "sm:justify-start")}>
-          {previousButton}
-          <p
-            className={cn(
-              "text-muted-foreground order-3 text-sm sm:order-2",
-              !confirming && "sr-only",
-            )}
-            role="status"
-            aria-live="polite"
-          >
-            {confirming ? t("payment.confirmingLeaveBlocked") : ""}
-          </p>
-        </div>
+        <div className={cn(APPLY_PRIMARY_CTA_ROW_CLASS, "sm:justify-start")}>{previousButton}</div>
       ) : null}
 
       <CancelOpenCheckoutDialog

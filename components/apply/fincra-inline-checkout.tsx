@@ -219,6 +219,11 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   }, [checkout.reference]);
 
   useEffect(() => {
+    if (!confirming || !launchError) return;
+    setLaunchError(null);
+  }, [confirming, launchError]);
+
+  useEffect(() => {
     onLaunchFailedChangeRef.current?.(launchError !== null);
   }, [launchError]);
 
@@ -283,53 +288,45 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
 
   return (
     <div className="w-full space-y-3" data-clarity-mask="true">
-      {launchError ? (
+      {launchError && !confirming ? (
         <div className="w-full text-start">
           <CheckoutErrorAlert message={launchError} />
         </div>
       ) : null}
-      <div className="relative mx-auto w-full max-w-[450px]">
-        <div
-          className={
-            launchError
-              ? "flex flex-col items-center justify-center gap-4 px-4 py-4"
-              : "flex min-h-[220px] flex-col items-center justify-center gap-4 px-4 py-8"
-          }
-        >
-          {preparing && !confirming ? (
-            <p className="text-muted-foreground text-center text-sm" role="status">
-              <Loader2 className="mr-2 inline size-4 animate-spin" />
-              {t("payment.preparingCheckout")}
-            </p>
-          ) : null}
-          {!preparing && !confirming ? (
-            <div className="w-full space-y-3 text-center">
-              {launchError ? null : (
-                <p className="text-muted-foreground text-sm">
-                  {closed ? t("payment.fincraWindowClosed") : t("payment.completeInWidget")}
-                </p>
-              )}
-              <ClientButton
-                type="button"
-                className="h-12 w-full text-lg font-bold"
-                disabled={busy}
-                onClick={() => void refreshAndOpen()}
-              >
-                {t("payment.continueFincraPayment")}
-              </ClientButton>
-            </div>
-          ) : null}
-        </div>
-        {confirming ? (
+      {confirming ? null : (
+        <div className="mx-auto w-full max-w-[450px]">
           <div
-            className="absolute inset-0 flex items-center justify-center bg-card/90 px-4"
-            role="status"
-            aria-live="polite"
+            className={
+              launchError
+                ? "flex flex-col items-center justify-center gap-4 px-4 py-4"
+                : "flex min-h-[220px] flex-col items-center justify-center gap-4 px-4 py-8"
+            }
           >
-            <p className="text-center text-sm font-medium text-foreground">{t("checkout.confirmingWithServers")}</p>
+            {preparing ? (
+              <p className="text-muted-foreground text-center text-sm" role="status">
+                <Loader2 className="mr-2 inline size-4 animate-spin" />
+                {t("payment.preparingCheckout")}
+              </p>
+            ) : (
+              <div className="w-full space-y-3 text-center">
+                {launchError ? null : (
+                  <p className="text-muted-foreground text-sm">
+                    {closed ? t("payment.fincraWindowClosed") : t("payment.completeInWidget")}
+                  </p>
+                )}
+                <ClientButton
+                  type="button"
+                  className="h-12 w-full text-lg font-bold"
+                  disabled={busy}
+                  onClick={() => void refreshAndOpen()}
+                >
+                  {t("payment.continueFincraPayment")}
+                </ClientButton>
+              </div>
+            )}
           </div>
-        ) : null}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

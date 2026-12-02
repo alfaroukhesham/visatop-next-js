@@ -203,6 +203,40 @@ describe("FincraInlineCheckout", () => {
     expect(screen.getByRole("button", { name: /continue payment/i })).toBeEnabled();
   });
 
+  it("clears the launch error while payment is confirming and does not add a second message", async () => {
+    initialize.mockResolvedValue(null);
+    const view = render(
+      <FincraInlineCheckout
+        checkout={checkoutFor("pay_inline_retry-a1")}
+        applicationId="app-1"
+        confirming={false}
+        onCompleted={() => undefined}
+        onClosed={() => undefined}
+        onHostedRedirect={() => undefined}
+        onError={() => undefined}
+      />,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/didn't open/i);
+    view.rerender(
+      <FincraInlineCheckout
+        checkout={checkoutFor("pay_inline_retry-a1")}
+        applicationId="app-1"
+        confirming
+        onCompleted={() => undefined}
+        onClosed={() => undefined}
+        onHostedRedirect={() => undefined}
+        onError={() => undefined}
+      />,
+    );
+
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(screen.queryByText(/didn't open/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/with our servers/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("checkout.confirmingWithServers")).not.toBeInTheDocument();
+    expect(view.container.querySelector('[class*="bg-card"]')).toBeNull();
+  });
+
   it("rotates a restored session instead of launching the same reference", async () => {
     const onSession = vi.fn();
     const nextCheckout = checkoutFor("pay_inline_retry-a2");

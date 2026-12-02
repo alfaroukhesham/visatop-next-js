@@ -64,27 +64,16 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
 
   return (
     <div className="mx-auto w-full max-w-[450px] space-y-3" data-clarity-mask="true">
-      <div className="relative">
-        <iframe
-          key={reloadKey}
-          ref={iframeRef}
-          id="ziina-checkout"
-          title={t("payment.iframeTitle")}
-          src={src}
-          className="h-[820px] w-full border-0"
-          allow="payment"
-          onLoad={() => trackClarityCheckout("widget_opened", "ziina")}
-        />
-        {confirming ? (
-          <div
-            className="absolute inset-0 flex items-center justify-center bg-card/90 px-4"
-            role="status"
-            aria-live="polite"
-          >
-            <p className="text-center text-sm font-medium text-foreground">{t("checkout.confirmingWithServers")}</p>
-          </div>
-        ) : null}
-      </div>
+      <iframe
+        key={reloadKey}
+        ref={iframeRef}
+        id="ziina-checkout"
+        title={t("payment.iframeTitle")}
+        src={src}
+        className={confirming ? "hidden" : "h-[820px] w-full border-0"}
+        allow="payment"
+        onLoad={() => trackClarityCheckout("widget_opened", "ziina")}
+      />
       <ClientButton
         type="button"
         className="h-12 w-full text-lg font-bold"
