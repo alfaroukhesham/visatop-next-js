@@ -65,7 +65,7 @@ describe("Fincra inline checkout payload", () => {
     expect(options.paymentMethods).toEqual(["card"]);
   });
 
-  it("does not call Fincra.initialize again while a widget is already open", () => {
+  it("does not call Fincra.initialize again while a widget is already open", async () => {
     const data = buildFincraInlineCheckoutData({
       publicKey: "pk_live",
       amountMinor: BigInt(10000),
@@ -76,25 +76,26 @@ describe("Fincra inline checkout payload", () => {
       feeBearer: "customer",
       metadata: { paymentId: "pay_9" },
     });
-    const initialize = vi.fn();
-    const first = initializeFincraInlineCheckout({ initialize }, data, {
+    const initialize = vi.fn(async (_options: { onClose: () => void }) => undefined);
+    const first = await initializeFincraInlineCheckout({ initialize }, data, {
       onSuccess: () => undefined,
       onClose: () => undefined,
     });
-    const second = initializeFincraInlineCheckout({ initialize }, data, {
+    const second = await initializeFincraInlineCheckout({ initialize }, data, {
       onSuccess: () => undefined,
       onClose: () => undefined,
     });
-    expect(first).toBe(true);
-    expect(second).toBe(false);
+    expect(first).toEqual({ ok: true });
+    expect(second).toEqual({ ok: false, failure: "already_open" });
     expect(initialize).toHaveBeenCalledTimes(1);
-    const opened = initialize.mock.calls[0]?.[0] as { onClose: () => void };
+    const opened = initialize.mock.calls[0]?.[0];
+    if (!opened) throw new Error("expected Fincra.initialize options");
     opened.onClose();
-    const third = initializeFincraInlineCheckout({ initialize }, data, {
+    const third = await initializeFincraInlineCheckout({ initialize }, data, {
       onSuccess: () => undefined,
       onClose: () => undefined,
     });
-    expect(third).toBe(true);
+    expect(third).toEqual({ ok: true });
     expect(initialize).toHaveBeenCalledTimes(2);
   });
 });

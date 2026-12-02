@@ -310,7 +310,13 @@
     "termsAgree": "Sumasang-ayon ako sa {link} ng VisaTop",
     "termsLink": "Mga Tuntunin ng Paggamit",
     "payInLocalCurrency": "Magpatuloy sa pagbabayad",
-    "payInLocalCurrencyHint": "Ang mga aplikasyon na may presyong {currencyName} ay magbabayad sa Fincra (card o bank transfer)."
+    "payInLocalCurrencyHint": "Ang mga aplikasyon na may presyong {currencyName} ay magbabayad sa Fincra (card o bank transfer).",
+    "leaveCheckoutTitle": "Kanselahin ang bayad na ito?",
+    "leaveCheckoutBody": "Ang pagbalik ay makakansela ng bayad na ito. Maaari kang magbayad muli pagkatapos ng mga pagbabago.",
+    "leaveCheckoutKeep": "Ipagpatuloy ang bayad",
+    "leaveCheckoutConfirm": "Bumalik at kanselahin",
+    "leaveCheckoutFailed": "Hindi namin nakansela ang bayad na ito. Manatili sa pahinang ito at subukan muli.",
+    "fincraLaunchFailed": "Hindi nabuksan ang window ng bayad. Piliin ang Ipagpatuloy ang bayad para subukan muli."
   },
   "pay": {
     "payNowIncomplete": "Magbayad na para magsimula ang processing. Puwede mong idagdag ang natitirang detalye pagkatapos magbayad.",

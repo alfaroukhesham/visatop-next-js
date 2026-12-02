@@ -51,6 +51,11 @@ interface ICheckoutQuoteContext {
   setDateBlocksPay: (blocked: boolean) => void;
   registerCancelCheckout: (cancel: (() => Promise<boolean> | boolean) | null) => void;
   cancelCheckout: () => void;
+  /** True while a Fincra or Ziina checkout session is open on the payment step. */
+  checkoutSessionOpen: boolean;
+  setCheckoutSessionOpen: (open: boolean) => void;
+  /** Await the registered checkout-cancel call. Stays locked when it fails. */
+  cancelOpenCheckout: () => Promise<boolean>;
 }
 
 const CheckoutQuoteContext = createContext<ICheckoutQuoteContext | null>(null);
@@ -88,6 +93,7 @@ export const CheckoutQuoteProvider: FC<ICheckoutQuoteProviderProps> = ({
   const [termsResetKey, setTermsResetKey] = useState(0);
   const [dateBlocksPay, setDateBlocksPay] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [checkoutSessionOpen, setCheckoutSessionOpenState] = useState(false);
   const previewRef = useRef<TClientQuotePreview | null>(initialPreview);
   const lastSavedRef = useRef<TClientQuotePreview | null>(initialPreview);
   const seq = useRef(0);
@@ -273,6 +279,26 @@ export const CheckoutQuoteProvider: FC<ICheckoutQuoteProviderProps> = ({
     })();
   }, [applicationId, applyPreview]);
 
+  const setCheckoutSessionOpen = useCallback((open: boolean) => {
+    setCheckoutSessionOpenState(open);
+  }, []);
+
+  const cancelOpenCheckout = useCallback(async (): Promise<boolean> => {
+    const cancel = cancelRef.current;
+    if (!cancel) return false;
+    const ok = await cancel();
+    if (!ok) return false;
+    setPaying(false);
+    setLockedOverride(false);
+    setCheckoutSessionOpenState(false);
+    if (previewRef.current?.locked) {
+      const unlocked = { ...previewRef.current, locked: false };
+      previewRef.current = unlocked;
+      setPreview(unlocked);
+    }
+    return true;
+  }, []);
+
   const cancelCheckout = useCallback(() => {
     const wasLocked = Boolean(previewRef.current?.locked);
     setPaying(false);
@@ -331,6 +357,9 @@ export const CheckoutQuoteProvider: FC<ICheckoutQuoteProviderProps> = ({
       setDateBlocksPay,
       registerCancelCheckout,
       cancelCheckout,
+      checkoutSessionOpen,
+      setCheckoutSessionOpen,
+      cancelOpenCheckout,
     }),
     [
       preview,
@@ -352,6 +381,9 @@ export const CheckoutQuoteProvider: FC<ICheckoutQuoteProviderProps> = ({
       refreshQuote,
       registerCancelCheckout,
       cancelCheckout,
+      checkoutSessionOpen,
+      setCheckoutSessionOpen,
+      cancelOpenCheckout,
     ],
   );
 

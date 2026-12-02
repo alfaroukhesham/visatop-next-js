@@ -310,7 +310,13 @@
     "termsAgree": "VisaTop'un {link} kabul ediyorum",
     "termsLink": "Kullanım Koşulları'nı",
     "payInLocalCurrency": "Ödemeye geç",
-    "payInLocalCurrencyHint": "{currencyName} fiyatı olan başvurular Fincra üzerinden ödenir (kart veya havale)."
+    "payInLocalCurrencyHint": "{currencyName} fiyatı olan başvurular Fincra üzerinden ödenir (kart veya havale).",
+    "leaveCheckoutTitle": "Bu ödeme iptal edilsin mi?",
+    "leaveCheckoutBody": "Geri dönmek bu ödemeyi iptal eder. Değişikliklerden sonra yeniden ödeyebilirsiniz.",
+    "leaveCheckoutKeep": "Ödemeye devam et",
+    "leaveCheckoutConfirm": "Geri dön ve iptal et",
+    "leaveCheckoutFailed": "Bu ödemeyi iptal edemedik. Bu sayfada kalıp yeniden deneyin.",
+    "fincraLaunchFailed": "Ödeme penceresi açılmadı. Yeniden denemek için Ödemeye devam et'i seçin."
   },
   "pay": {
     "payNowIncomplete": "İşleme başlamak için şimdi ödeyin. Ödemeden sonra kalan bilgileri ekleyebilirsiniz.",

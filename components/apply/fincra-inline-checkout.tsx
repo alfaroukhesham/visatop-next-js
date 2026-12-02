@@ -5,7 +5,10 @@ import { Loader2 } from "lucide-react";
 import { ClientButton } from "@/components/client/client-button";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
 import { apiHref } from "@/lib/app-href";
+import { CheckoutErrorAlert } from "@/components/apply/checkout-error-alert";
+import { trackClarityCheckout } from "@/lib/analytics/clarity-checkout";
 import { checkoutErrorToUserMessage } from "@/lib/payments/checkout-client-messages";
+import { decideFincraInlineResume } from "@/lib/payments/fincra-inline-launch";
 import {
   claimFincraInlineReference,
   hasFincraInlineReferenceBeenOpened,
@@ -18,6 +21,8 @@ interface IFincraInlineCheckoutProps {
   checkout: TFincraInlineCheckoutData;
   applicationId: string;
   confirming?: boolean;
+  /** Restored open session (reload / return). Rotate to a new attempt instead of relaunching this reference. */
+  resume?: boolean;
   onCompleted: () => void;
   onClosed: () => void;
   onSession?: (checkout: TFincraInlineCheckoutData) => void;
@@ -43,6 +48,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   checkout,
   applicationId,
   confirming = false,
+  resume = false,
   onCompleted,
   onClosed,
   onSession,
@@ -61,9 +67,11 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   const fallingBackRef = useRef(false);
   const widgetOpenRef = useRef(false);
   const refreshingRef = useRef(false);
+  const resumeStartedRef = useRef(false);
   const [preparing, setPreparing] = useState(() => !hasFincraInlineReferenceBeenOpened(checkout.reference));
   const [widgetOpen, setWidgetOpen] = useState(false);
   const [closed, setClosed] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
 
   checkoutRef.current = checkout;
   applicationIdRef.current = applicationId;
@@ -120,10 +128,11 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
     if (widgetOpenRef.current) return;
     setPreparing(true);
     setClosed(false);
+    setLaunchError(null);
+    let settled = false;
     try {
       const api = await loadFincraInlineScript();
-      let settled = false;
-      const started = initializeFincraInlineCheckout(api, checkoutRef.current, {
+      const outcome = await initializeFincraInlineCheckout(api, checkoutRef.current, {
         onSuccess: () => {
           settled = true;
           widgetOpenRef.current = false;
@@ -137,16 +146,27 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
           setWidgetOpen(false);
           setPreparing(false);
           setClosed(true);
+          trackClarityCheckout("widget_closed", "fincra");
           onClosedRef.current();
         },
       });
-      if (!started || settled) {
+      if (settled) {
         setPreparing(false);
+        return;
+      }
+      if (!outcome.ok) {
+        widgetOpenRef.current = false;
+        setWidgetOpen(false);
+        setPreparing(false);
+        if (outcome.failure !== "already_open") {
+          setLaunchError(tRef.current("payment.fincraLaunchFailed"));
+        }
         return;
       }
       widgetOpenRef.current = true;
       setWidgetOpen(true);
       setPreparing(false);
+      trackClarityCheckout("widget_opened", "fincra");
     } catch {
       await fallbackToHosted();
     }
@@ -157,6 +177,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
     refreshingRef.current = true;
     setPreparing(true);
     setClosed(false);
+    setLaunchError(null);
     try {
       const data = await postCheckout();
       if ("mode" in data && data.mode === "paid") {
@@ -189,11 +210,61 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   openPopupRef.current = openPopup;
 
   useEffect(() => {
+    trackClarityCheckout("checkout_open", "fincra");
+  }, [checkout.reference]);
+
+  useEffect(() => {
+    const action = decideFincraInlineResume({
+      restoredOpenSession: resume,
+      referenceAlreadyLaunched: hasFincraInlineReferenceBeenOpened(checkout.reference),
+    });
+    if (action === "rotate") {
+      if (resumeStartedRef.current || widgetOpenRef.current) return;
+      resumeStartedRef.current = true;
+      let cancelled = false;
+      const rotate = async () => {
+        setPreparing(true);
+        setClosed(false);
+        setLaunchError(null);
+        try {
+          const data = await postCheckout();
+          if (cancelled) return;
+          if ("mode" in data && data.mode === "paid") {
+            onCompletedRef.current();
+            return;
+          }
+          if ("mode" in data && data.mode === "hosted" && "redirectUrl" in data && data.redirectUrl) {
+            onHostedRedirectRef.current(data.redirectUrl);
+            return;
+          }
+          if (!("mode" in data) || data.mode !== "inline" || !("reference" in data) || !data.reference) {
+            throw new Error(tRef.current("checkout.errors.failedDot"));
+          }
+          const next = data as TFincraInlineCheckoutData;
+          if (next.reference === checkoutRef.current.reference || !onSessionRef.current) {
+            setPreparing(false);
+            setLaunchError(tRef.current("payment.fincraLaunchFailed"));
+            return;
+          }
+          checkoutRef.current = next;
+          onSessionRef.current(next);
+        } catch (err: unknown) {
+          if (cancelled) return;
+          setPreparing(false);
+          setLaunchError(err instanceof Error ? err.message : tRef.current("payment.fincraLaunchFailed"));
+        }
+      };
+      void rotate();
+      return () => {
+        cancelled = true;
+        resumeStartedRef.current = false;
+      };
+    }
     if (!claimFincraInlineReference(checkout.reference)) {
       return;
     }
     void openPopupRef.current();
-  }, [checkout.reference]);
+  }, [checkout.reference, postCheckout, resume]);
 
   const busy = preparing || widgetOpen || confirming;
 
@@ -208,6 +279,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
         ) : null}
         {!preparing && !confirming ? (
           <div className="space-y-3 text-center">
+            {launchError ? <CheckoutErrorAlert message={launchError} /> : null}
             <p className="text-muted-foreground text-sm">
               {closed ? t("payment.fincraWindowClosed") : t("payment.completeInWidget")}
             </p>

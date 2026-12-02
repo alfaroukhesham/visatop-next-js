@@ -39,6 +39,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   const skipResume = useRef(false);
   const [embeddedUrl, setEmbeddedUrl] = useState<string | null>(null);
   const [fincraInline, setFincraInline] = useState<TFincraInlineCheckoutData | null>(null);
+  const [fincraResume, setFincraResume] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [showPaddleRetry, setShowPaddleRetry] = useState(false);
   const draft = useApplicationDraft(applicationId);
@@ -105,6 +106,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
       }
       if (data.kind === "fincra_inline") {
         setShowPaddleRetry(false);
+        setFincraResume(true);
         setFincraInline(data.checkout);
         return;
       }
@@ -198,6 +200,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
       setCheckoutError(null);
       setShowPaddleRetry(false);
       setEmbeddedUrl(null);
+      setFincraResume(false);
       setFincraInline(session);
       void loadDraft({ silent: true });
     },
@@ -231,16 +234,19 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   const cancelOpenCheckout = useCallback(async (): Promise<boolean> => {
     sessionEpoch.current += 1;
     skipResume.current = true;
+    const cancelled = await draft.cancelCheckout();
+    if (!cancelled) {
+      skipResume.current = false;
+      return false;
+    }
     setCheckoutError(null);
     setEmbeddedUrl(null);
     setFincraInline(null);
+    setFincraResume(false);
     setConfirming(false);
     setShowPaddleRetry(false);
     pollCleanupRef.current?.();
-    const cancelled = await draft.cancelCheckout();
-    setCheckoutError(null);
-    if (!cancelled) skipResume.current = false;
-    return cancelled;
+    return true;
   }, [draft]);
 
   useRefreshQuoteWhenCheckoutEnds(draft.app?.paymentStatus, quote?.refreshQuote);
@@ -250,6 +256,14 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     quote.registerCancelCheckout(cancelOpenCheckout);
     return () => quote.registerCancelCheckout(null);
   }, [quote, cancelOpenCheckout]);
+
+  useEffect(() => {
+    if (!quote) return;
+    const open =
+      app?.paymentStatus === "checkout_created" || Boolean(embeddedUrl) || Boolean(fincraInline);
+    quote.setCheckoutSessionOpen(open);
+    return () => quote.setCheckoutSessionOpen(false);
+  }, [quote, app?.paymentStatus, embeddedUrl, fincraInline]);
 
   if (draft.loading) {
     return <ClientDraftPanelSkeleton />;
@@ -336,9 +350,11 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
         }}
         embeddedUrl={embeddedUrl}
         fincraInline={fincraInline}
+        fincraResume={fincraResume}
         confirming={confirming}
         sessionLoading={sessionLoading}
         showPaddleRetry={app.paymentStatus === "checkout_created" && showPaddleRetry}
+        onLeaveCheckout={cancelOpenCheckout}
         onPrevious={() => router.push(documentsPath)}
       />
 

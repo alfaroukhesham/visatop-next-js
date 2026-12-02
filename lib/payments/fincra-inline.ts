@@ -1,6 +1,10 @@
 import type { FincraFeeBearer } from "@/lib/payments/resolve-payment-provider";
 import { fincraMinorToMajorNumber } from "@/lib/payments/fincra-amounts";
 import { publicAsset } from "@/lib/app-href";
+import {
+  classifyFincraInlineLaunch,
+  type TFincraInlineLaunchFailure,
+} from "@/lib/payments/fincra-inline-launch";
 
 /**
  * Self-hosted Fincra Checkout Standard widget.
@@ -55,11 +59,17 @@ export type TFincraInitializeOptions = {
   paymentMethods: string[];
   onSuccess: (data: { reference?: string }) => void;
   onClose: () => void;
+  /** Vendored widget calls this when init fails (including a swallowed HTTP 409) and does not rethrow. */
+  onFailed?: () => void;
 };
 
 export type TFincraInlineApi = {
-  initialize: (options: TFincraInitializeOptions) => void;
+  initialize: (options: TFincraInitializeOptions) => unknown | Promise<unknown>;
 };
+
+export type TFincraInlineLaunchResult =
+  | { ok: true }
+  | { ok: false; failure: TFincraInlineLaunchFailure | "already_open" };
 
 type TWindowWithFincra = Window & { Fincra?: TFincraInlineApi };
 
@@ -95,7 +105,11 @@ export const buildFincraInlineCheckoutData = (params: {
 
 export const toFincraInitializeOptions = (
   data: TFincraInlineCheckoutData,
-  hooks: { onSuccess: TFincraInitializeOptions["onSuccess"]; onClose: TFincraInitializeOptions["onClose"] },
+  hooks: {
+    onSuccess: TFincraInitializeOptions["onSuccess"];
+    onClose: TFincraInitializeOptions["onClose"];
+    onFailed?: TFincraInitializeOptions["onFailed"];
+  },
 ): TFincraInitializeOptions => ({
   key: data.key,
   amount: data.amount,
@@ -107,7 +121,87 @@ export const toFincraInitializeOptions = (
   paymentMethods: [...data.paymentMethods],
   onSuccess: hooks.onSuccess,
   onClose: hooks.onClose,
+  ...(hooks.onFailed ? { onFailed: hooks.onFailed } : {}),
 });
+
+const FINCRA_WIDGET_SELECTOR = ".fc--dist--modal, .fc--modal-content, .fc--loader";
+
+/** Drop a leftover Fincra modal so the next initialize is not rejected with `null`. */
+export const removeLeftoverFincraWidgetDom = (root: ParentNode): void => {
+  root.querySelectorAll(FINCRA_WIDGET_SELECTOR).forEach((node) => node.remove());
+};
+
+/**
+ * Hide the shell after a failed init. The widget schedules its own close; emptying the
+ * content lets that close run, and the next launch removes whatever is left.
+ */
+export const concealFincraWidgetShell = (root: ParentNode): void => {
+  root.querySelectorAll(".fc--modal-content, .fc--loader").forEach((node) => node.remove());
+  root.querySelectorAll(".fc--dist--modal").forEach((node) => {
+    if (!(node instanceof HTMLElement)) return;
+    node.style.display = "none";
+    node.replaceChildren();
+  });
+};
+
+let trackedMessageListener: EventListener | null = null;
+
+export const releaseFincraInlineMessageListener = (): void => {
+  if (typeof window === "undefined" || !trackedMessageListener) return;
+  window.removeEventListener("message", trackedMessageListener);
+  trackedMessageListener = null;
+};
+
+const requestUrl = (input: RequestInfo | URL): string => {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
+};
+
+const withFincraLaunchObservers = async (
+  observers: {
+    onStatus: (status: number) => void;
+    onCloseTimer: (id: ReturnType<typeof setTimeout>) => void;
+    onMessageListener: (listener: EventListener) => void;
+  },
+  run: () => Promise<void>,
+): Promise<void> => {
+  if (typeof window === "undefined") {
+    await run();
+    return;
+  }
+
+  const originalAdd = window.addEventListener;
+  const originalFetch = window.fetch;
+  const originalSetTimeout = window.setTimeout;
+
+  window.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+    if (type === "message" && typeof listener === "function") {
+      observers.onMessageListener(listener);
+    }
+    return originalAdd.call(window, type, listener, options);
+  }) as typeof window.addEventListener;
+
+  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const response = await originalFetch.call(window, input, init);
+    if (requestUrl(input).includes("/api/payments")) observers.onStatus(response.status);
+    return response;
+  }) as typeof window.fetch;
+
+  window.setTimeout = ((handler: TimerHandler, timeout?: number) => {
+    const id = Reflect.apply(originalSetTimeout, window, [handler, timeout]) as ReturnType<typeof setTimeout>;
+    if (timeout === 2000) observers.onCloseTimer(id);
+    return id;
+  }) as unknown as typeof window.setTimeout;
+
+  try {
+    await run();
+  } finally {
+    window.addEventListener = originalAdd;
+    window.setTimeout = originalSetTimeout;
+    window.fetch = originalFetch;
+  }
+};
 
 let widgetOpen = false;
 const openedInlineReferences = new Set<string>();
@@ -123,31 +217,75 @@ export const claimFincraInlineReference = (reference: string): boolean => {
 export const hasFincraInlineReferenceBeenOpened = (reference: string): boolean =>
   openedInlineReferences.has(reference);
 
-export const initializeFincraInlineCheckout = (
+export const initializeFincraInlineCheckout = async (
   api: TFincraInlineApi,
   data: TFincraInlineCheckoutData,
   hooks: { onSuccess: TFincraInitializeOptions["onSuccess"]; onClose: TFincraInitializeOptions["onClose"] },
-): boolean => {
-  if (widgetOpen) return false;
+): Promise<TFincraInlineLaunchResult> => {
+  if (widgetOpen) return { ok: false, failure: "already_open" };
+  if (typeof document !== "undefined") removeLeftoverFincraWidgetDom(document);
+  releaseFincraInlineMessageListener();
   widgetOpen = true;
+
+  let onFailed = false;
+  let httpStatus: number | null = null;
+  let thrown: unknown = null;
+  let returned: unknown = undefined;
+  const closeTimers: ReturnType<typeof setTimeout>[] = [];
+
   try {
-    api.initialize(
-      toFincraInitializeOptions(data, {
-        onSuccess: (payload) => {
-          widgetOpen = false;
-          hooks.onSuccess(payload);
+    await withFincraLaunchObservers(
+      {
+        onStatus: (status) => {
+          httpStatus = status;
         },
-        onClose: () => {
-          widgetOpen = false;
-          hooks.onClose();
+        onCloseTimer: (id) => {
+          closeTimers.push(id);
         },
-      }),
+        onMessageListener: (listener) => {
+          if (trackedMessageListener && trackedMessageListener !== listener) {
+            window.removeEventListener("message", trackedMessageListener);
+          }
+          trackedMessageListener = listener;
+        },
+      },
+      async () => {
+        returned = await api.initialize(
+          toFincraInitializeOptions(data, {
+            onSuccess: (payload) => {
+              widgetOpen = false;
+              releaseFincraInlineMessageListener();
+              hooks.onSuccess(payload);
+            },
+            onClose: () => {
+              widgetOpen = false;
+              releaseFincraInlineMessageListener();
+              hooks.onClose();
+            },
+            onFailed: () => {
+              onFailed = true;
+              widgetOpen = false;
+            },
+          }),
+        );
+      },
     );
-    return true;
-  } catch (err) {
+  } catch (error) {
+    thrown = error;
     widgetOpen = false;
-    throw err;
   }
+
+  const classified = classifyFincraInlineLaunch({ returned, thrown, httpStatus, onFailed });
+  if (!classified.ok) {
+    widgetOpen = false;
+    releaseFincraInlineMessageListener();
+    if (typeof window !== "undefined") {
+      for (const id of closeTimers) window.clearTimeout(id);
+    }
+    if (typeof document !== "undefined") concealFincraWidgetShell(document);
+    return classified;
+  }
+  return { ok: true };
 };
 
 export const getFincraInlineApi = (): TFincraInlineApi | null => {
@@ -196,4 +334,5 @@ export const resetFincraInlineScriptLoaderForTests = (): void => {
 export const resetFincraInlineWidgetLockForTests = (): void => {
   widgetOpen = false;
   openedInlineReferences.clear();
+  releaseFincraInlineMessageListener();
 };

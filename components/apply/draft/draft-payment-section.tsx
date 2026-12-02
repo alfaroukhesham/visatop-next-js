@@ -7,6 +7,7 @@ import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i1
 import type { PublicApplication } from "@/lib/applications/public-application";
 import { customerLooksCompleteForPayCopy } from "@/lib/apply/payment-copy";
 import type { Readiness } from "@/lib/documents/validation-readiness";
+import { CancelOpenCheckoutDialog } from "../cancel-open-checkout-dialog";
 import { CheckoutErrorAlert } from "../checkout-error-alert";
 import {
   CHECKOUT_TERMS_CHECKBOX_ID,
@@ -53,6 +54,8 @@ interface IDraftPaymentSectionProps {
   checkout: CheckoutHandlers;
   embeddedUrl: string | null;
   fincraInline: TFincraInlineCheckoutData | null;
+  /** Restored Fincra session: rotate the attempt reference before opening the widget. */
+  fincraResume?: boolean;
   confirming: boolean;
   sessionLoading: boolean;
   showPaddleRetry: boolean;
@@ -65,6 +68,8 @@ interface IDraftPaymentSectionProps {
   onPayingChange?: (paying: boolean) => void;
   onCheckoutStarted?: () => void;
   onPrevious?: () => void;
+  /** Cancels the open checkout via the existing endpoint. False keeps the customer on this step. */
+  onLeaveCheckout?: () => Promise<boolean>;
 }
 
 export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
@@ -80,6 +85,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   checkout,
   embeddedUrl,
   fincraInline,
+  fincraResume = false,
   confirming,
   sessionLoading,
   showPaddleRetry,
@@ -92,10 +98,14 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   onPayingChange,
   onCheckoutStarted,
   onPrevious,
+  onLeaveCheckout,
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
   const [termsErrorNonce, setTermsErrorNonce] = useState(0);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leavePending, setLeavePending] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
   const payCopyComplete = customerLooksCompleteForPayCopy({
     requiredSlotKeys,
     uploadedTypes,
@@ -114,13 +124,42 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const localCurrencyName = fincraLocalCheckout
     ? formatLocalCheckoutCurrencyName(app.checkoutOffer?.currency ?? "", locale)
     : "";
+  const checkoutOpen =
+    app.paymentStatus === "checkout_created" || Boolean(embeddedUrl) || Boolean(fincraInline);
+  const requestPrevious = () => {
+    if (!onPrevious) return;
+    if (!checkoutOpen) {
+      onPrevious();
+      return;
+    }
+    setLeaveError(null);
+    setLeaveOpen(true);
+  };
+  const confirmLeave = async () => {
+    if (!onPrevious) return;
+    setLeavePending(true);
+    setLeaveError(null);
+    try {
+      const ok = onLeaveCheckout ? await onLeaveCheckout() : false;
+      if (!ok) {
+        setLeaveError(t("payment.leaveCheckoutFailed"));
+        return;
+      }
+      setLeaveOpen(false);
+      onPrevious();
+    } catch {
+      setLeaveError(t("payment.leaveCheckoutFailed"));
+    } finally {
+      setLeavePending(false);
+    }
+  };
   const previousButton = onPrevious ? (
     <ClientButton
       type="button"
       variant="outline"
       brand="white"
       className={APPLY_STEP_PREVIOUS_CLASS}
-      onClick={onPrevious}
+      onClick={requestPrevious}
     >
       {t("payment.previous")}
     </ClientButton>
@@ -245,6 +284,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
               checkout={fincraInline}
               applicationId={applicationId}
               confirming={confirming}
+              resume={fincraResume}
               onCompleted={checkout.onFincraCompleted}
               onClosed={checkout.onFincraClosed}
               onSession={checkout.onFincraInline}
@@ -269,6 +309,18 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       {onPrevious && !showUnpaidPay && !showPaddleRetry ? (
         <div className={cn(APPLY_PRIMARY_CTA_ROW_CLASS, "sm:justify-start")}>{previousButton}</div>
       ) : null}
+
+      <CancelOpenCheckoutDialog
+        open={leaveOpen}
+        pending={leavePending}
+        error={leaveError}
+        onKeepPaying={() => {
+          if (leavePending) return;
+          setLeaveError(null);
+          setLeaveOpen(false);
+        }}
+        onConfirm={() => void confirmLeave()}
+      />
 
       {app.paymentStatus === "paid" && (
         <div className="bg-success/10 border border-success/30 p-5 flex items-center gap-3">

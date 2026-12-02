@@ -10,6 +10,12 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
   useCustomerT: () => (key: string) => {
     const map: Record<string, string> = {
       "payment.previous": "Previous",
+      "payment.leaveCheckoutTitle": "Cancel this payment?",
+      "payment.leaveCheckoutBody":
+        "Going back will cancel this payment. You can pay again after making changes.",
+      "payment.leaveCheckoutKeep": "Keep paying",
+      "payment.leaveCheckoutConfirm": "Go back and cancel",
+      "payment.leaveCheckoutFailed": "We couldn't cancel this payment. Stay on this page and try again.",
       "payment.initiatePaymentTitle": "Pay",
       "pay.payNowIncomplete": "Pay now",
       "checkout.errors.termsRequired": "Please agree to VisaTop's Terms of Use before paying.",
@@ -117,5 +123,46 @@ describe("DraftPaymentSection terms error", () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
     focus.mockRestore();
     delete HTMLElement.prototype.scrollIntoView;
+  });
+
+  it("confirms before leaving an open checkout and stays when cancel fails", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => false);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={{ ...app, paymentStatus: "checkout_created" }}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={null}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        onPrevious={onPrevious}
+        onLeaveCheckout={onLeaveCheckout}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Going back will cancel this payment. You can pay again after making changes."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't cancel this payment/i);
+    expect(onPrevious).not.toHaveBeenCalled();
   });
 });

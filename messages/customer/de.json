@@ -310,7 +310,13 @@
     "termsAgree": "Ich stimme den {link} von VisaTop zu",
     "termsLink": "Nutzungsbedingungen",
     "payInLocalCurrency": "Zur Zahlung fortfahren",
-    "payInLocalCurrencyHint": "Anträge mit einem Preis in {currencyName} zahlen über Fincra (Karte oder Überweisung)."
+    "payInLocalCurrencyHint": "Anträge mit einem Preis in {currencyName} zahlen über Fincra (Karte oder Überweisung).",
+    "leaveCheckoutTitle": "Diese Zahlung abbrechen?",
+    "leaveCheckoutBody": "Wenn Sie zurückgehen, wird diese Zahlung abgebrochen. Sie können nach Änderungen erneut bezahlen.",
+    "leaveCheckoutKeep": "Weiter zahlen",
+    "leaveCheckoutConfirm": "Zurückgehen und abbrechen",
+    "leaveCheckoutFailed": "Wir konnten diese Zahlung nicht abbrechen. Bleiben Sie auf dieser Seite und versuchen Sie es erneut.",
+    "fincraLaunchFailed": "Das Zahlungsfenster wurde nicht geöffnet. Wählen Sie „Zahlung fortsetzen“, um es erneut zu versuchen."
   },
   "pay": {
     "payNowIncomplete": "Bezahlen Sie jetzt, um die Bearbeitung zu starten. Sie können verbleibende Angaben nach der Zahlung ergänzen.",
