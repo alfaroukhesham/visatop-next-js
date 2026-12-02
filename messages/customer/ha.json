@@ -312,7 +312,7 @@
     "payInLocalCurrency": "Ci gaba zuwa biya",
     "payInLocalCurrencyHint": "Aikace-aikacen da farashin {currencyName} ana biya ta Fincra (kati ko canja wurin banki).",
     "leaveCheckoutTitle": "A soke wannan biyan?",
-    "leaveCheckoutBody": "Komawa baya zai soke wannan biyan. Kuna iya sake biya bayan kun yi canje-canje.",
+    "leaveCheckoutBody": "Komawa baya zai soke wannan biyan. Ba za a cire kudi daga katin ku ba, kuma kuna iya sake biya bayan kun yi canje-canje.",
     "leaveCheckoutKeep": "Ci gaba da biya",
     "leaveCheckoutConfirm": "Koma baya kuma soke",
     "leaveCheckoutFailed": "Ba mu iya soke wannan biyan ba. Ku zauna a wannan shafin kuma sake gwadawa.",

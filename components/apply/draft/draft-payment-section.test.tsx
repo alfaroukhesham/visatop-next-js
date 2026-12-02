@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +12,10 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "payment.previous": "Previous",
       "payment.leaveCheckoutTitle": "Cancel this payment?",
       "payment.leaveCheckoutBody":
-        "Going back will cancel this payment. You can pay again after making changes.",
+        "Going back will cancel this payment. Your card won't be charged, and you can pay again after making changes.",
+      "payment.completePaymentTitle": "Complete your payment",
+      "payment.completeInWidget":
+        "Enter your payment details below. Stay on this page until you see confirmation.",
       "payment.leaveCheckoutKeep": "Keep paying",
       "payment.leaveCheckoutConfirm": "Go back and cancel",
       "payment.leaveCheckoutFailed": "We couldn't cancel this payment. Stay on this page and try again.",
@@ -25,6 +28,24 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
     return map[key] ?? key;
   },
   useCustomerLocale: () => "en",
+}));
+
+vi.mock("../fincra-inline-checkout", () => ({
+  FincraInlineCheckout: ({
+    onLaunchFailedChange,
+  }: {
+    onLaunchFailedChange?: (failed: boolean) => void;
+  }) => {
+    useEffect(() => {
+      onLaunchFailedChange?.(true);
+    }, [onLaunchFailedChange]);
+    return (
+      <>
+        <p role="alert">{"The payment window didn't open. Choose Continue payment to try again."}</p>
+        <button type="button">Continue payment</button>
+      </>
+    );
+  },
 }));
 
 vi.mock("../paddle-checkout-button", () => ({
@@ -43,6 +64,7 @@ vi.mock("../paddle-checkout-button", () => ({
 
 import { CHECKOUT_TERMS_CHECKBOX_ID, CHECKOUT_TERMS_ERROR_ID } from "../checkout-terms-checkbox";
 import { DraftPaymentSection } from "./draft-payment-section";
+import type { TFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
 
 const app = {
   paymentStatus: "unpaid",
@@ -158,11 +180,82 @@ describe("DraftPaymentSection terms error", () => {
     await user.click(screen.getByRole("button", { name: "Previous" }));
     expect(onPrevious).not.toHaveBeenCalled();
     expect(
-      screen.getByText("Going back will cancel this payment. You can pay again after making changes."),
+      screen.getByText(
+        "Going back will cancel this payment. Your card won't be charged, and you can pay again after making changes.",
+      ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
     expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't cancel this payment/i);
     expect(onPrevious).not.toHaveBeenCalled();
+  });
+
+  it("does not offer leave while the widget success is still confirming", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => true);
+    const props = {
+      applicationId: "app-1",
+      app: { ...app, paymentStatus: "checkout_created" as const },
+      paymentReadiness: "ready" as const,
+      requiredSlotKeys: [],
+      uploadedTypes: [],
+      countdown: null,
+      checkoutError: null,
+      onDismissCheckoutError: () => undefined,
+      onCancelCheckout: () => undefined,
+      checkout,
+      embeddedUrl: "https://pay.example/checkout",
+      fincraInline: null,
+      sessionLoading: false,
+      showPaddleRetry: false,
+      termsAccepted: true,
+      onTermsAcceptedChange: () => undefined,
+      termsError: null,
+      onTermsError: () => undefined,
+      onPrevious,
+      onLeaveCheckout,
+    };
+    const view = render(<DraftPaymentSection {...props} confirming={false} />);
+
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    const confirm = screen.getByRole("button", { name: "Go back and cancel" });
+    view.rerender(<DraftPaymentSection {...props} confirming />);
+    expect(screen.getByRole("button", { name: "Previous", hidden: true })).toBeDisabled();
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    expect(onLeaveCheckout).not.toHaveBeenCalled();
+    expect(onPrevious).not.toHaveBeenCalled();
+  });
+
+  it("hides the payment-details line when the Fincra window fails to open", async () => {
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={{ ...app, paymentStatus: "checkout_created" }}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={null}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={{ reference: "pay_1" } as TFincraInlineCheckoutData}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+      />,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/didn't open/i);
+    expect(screen.getByRole("heading", { name: "Complete your payment" })).toBeInTheDocument();
+    expect(screen.queryByText(/Enter your payment details below/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue payment" })).toBeEnabled();
   });
 });

@@ -312,7 +312,7 @@
     "payInLocalCurrency": "Continuar al pago",
     "payInLocalCurrencyHint": "Las solicitudes con precio en {currencyName} se pagan a través de Fincra (tarjeta o transferencia).",
     "leaveCheckoutTitle": "¿Cancelar este pago?",
-    "leaveCheckoutBody": "Si vuelves atrás, se cancelará este pago. Puedes pagar de nuevo después de hacer cambios.",
+    "leaveCheckoutBody": "Si vuelves atrás, se cancelará este pago. No se cargará nada a tu tarjeta y puedes pagar de nuevo después de hacer cambios.",
     "leaveCheckoutKeep": "Seguir pagando",
     "leaveCheckoutConfirm": "Volver y cancelar",
     "leaveCheckoutFailed": "No pudimos cancelar este pago. Quédate en esta página e inténtalo de nuevo.",

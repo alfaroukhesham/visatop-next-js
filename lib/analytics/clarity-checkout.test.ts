@@ -41,16 +41,21 @@ describe("trackClarityCheckout", () => {
     ]);
   });
 
-  it("is a no-op without window.clarity and still dedupes that transition", () => {
+  it("does not remember a transition until clarity is available", () => {
     vi.stubGlobal("window", {});
-    expect(() => trackClarityCheckout("widget_opened", "ziina")).not.toThrow();
+    expect(() => trackClarityCheckout("checkout_open", "fincra")).not.toThrow();
     const calls: unknown[][] = [];
     vi.stubGlobal("window", {
       clarity: (...args: unknown[]) => {
         calls.push(args);
       },
     });
-    trackClarityCheckout("widget_opened", "ziina");
-    expect(calls).toEqual([]);
+    trackClarityCheckout("checkout_open", "fincra");
+    trackClarityCheckout("checkout_open", "fincra");
+    expect(calls).toEqual([
+      ["event", "checkout_open"],
+      ["set", "checkout_event", "checkout_open"],
+      ["set", "checkout_provider", "fincra"],
+    ]);
   });
 });

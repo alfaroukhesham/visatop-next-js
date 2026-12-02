@@ -312,7 +312,7 @@
     "payInLocalCurrency": "Procedi al pagamento",
     "payInLocalCurrencyHint": "Le domande con prezzo in {currencyName} si pagano tramite Fincra (carta o bonifico).",
     "leaveCheckoutTitle": "Annullare questo pagamento?",
-    "leaveCheckoutBody": "Tornare indietro annullerà questo pagamento. Potrai pagare di nuovo dopo le modifiche.",
+    "leaveCheckoutBody": "Tornare indietro annullerà questo pagamento. La carta non verrà addebitata e potrai pagare di nuovo dopo le modifiche.",
     "leaveCheckoutKeep": "Continua a pagare",
     "leaveCheckoutConfirm": "Torna indietro e annulla",
     "leaveCheckoutFailed": "Non siamo riusciti ad annullare questo pagamento. Resta su questa pagina e riprova.",

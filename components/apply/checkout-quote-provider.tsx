@@ -54,6 +54,9 @@ interface ICheckoutQuoteContext {
   /** True while a Fincra or Ziina checkout session is open on the payment step. */
   checkoutSessionOpen: boolean;
   setCheckoutSessionOpen: (open: boolean) => void;
+  /** Widget success is waiting on the server. Leave must not cancel that payment. */
+  paymentConfirming: boolean;
+  setPaymentConfirming: (confirming: boolean) => void;
   /** Await the registered checkout-cancel call. Stays locked when it fails. */
   cancelOpenCheckout: () => Promise<boolean>;
 }
@@ -94,6 +97,7 @@ export const CheckoutQuoteProvider: FC<ICheckoutQuoteProviderProps> = ({
   const [dateBlocksPay, setDateBlocksPay] = useState(false);
   const [paying, setPaying] = useState(false);
   const [checkoutSessionOpen, setCheckoutSessionOpenState] = useState(false);
+  const [paymentConfirming, setPaymentConfirming] = useState(false);
   const previewRef = useRef<TClientQuotePreview | null>(initialPreview);
   const lastSavedRef = useRef<TClientQuotePreview | null>(initialPreview);
   const seq = useRef(0);
@@ -359,6 +363,8 @@ export const CheckoutQuoteProvider: FC<ICheckoutQuoteProviderProps> = ({
       cancelCheckout,
       checkoutSessionOpen,
       setCheckoutSessionOpen,
+      paymentConfirming,
+      setPaymentConfirming,
       cancelOpenCheckout,
     }),
     [
@@ -383,6 +389,7 @@ export const CheckoutQuoteProvider: FC<ICheckoutQuoteProviderProps> = ({
       cancelCheckout,
       checkoutSessionOpen,
       setCheckoutSessionOpen,
+      paymentConfirming,
       cancelOpenCheckout,
     ],
   );

@@ -312,7 +312,7 @@
     "payInLocalCurrency": "المتابعة إلى الدفع",
     "payInLocalCurrencyHint": "الطلبات ذات سعر {currencyName} تُدفع عبر Fincra (بطاقة أو تحويل بنكي).",
     "leaveCheckoutTitle": "هل تريد إلغاء عملية الدفع؟",
-    "leaveCheckoutBody": "الرجوع سيلغي عملية الدفع هذه. يمكنك الدفع مرة أخرى بعد إجراء التغييرات.",
+    "leaveCheckoutBody": "الرجوع سيلغي عملية الدفع هذه. لن يُخصم أي مبلغ من بطاقتك، ويمكنك الدفع مرة أخرى بعد إجراء التغييرات.",
     "leaveCheckoutKeep": "متابعة الدفع",
     "leaveCheckoutConfirm": "الرجوع والإلغاء",
     "leaveCheckoutFailed": "تعذر إلغاء عملية الدفع. ابقَ في هذه الصفحة وحاول مرة أخرى.",

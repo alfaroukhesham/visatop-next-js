@@ -21,10 +21,10 @@ export const trackClarityCheckout = (
 ): void => {
   const signature = `${provider}:${event}`;
   if (signature === lastSignature) return;
-  lastSignature = signature;
 
   const clarity = readClarity();
   if (!clarity) return;
+  lastSignature = signature;
   clarity("event", event);
   clarity("set", "checkout_event", event);
   clarity("set", "checkout_provider", provider);

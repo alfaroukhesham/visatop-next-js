@@ -195,7 +195,11 @@ describe("FincraInlineCheckout", () => {
       />,
     );
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/didn't open/i);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/didn't open/i);
+    expect(alert.closest(".max-w-\\[450px\\]")).toBeNull();
+    expect(alert.parentElement).toHaveClass("text-start");
+    expect(screen.queryByText("Complete your payment in the window.")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /continue payment/i })).toBeEnabled();
   });
 

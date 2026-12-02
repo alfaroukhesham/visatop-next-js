@@ -17,8 +17,10 @@ type TPay = {
 };
 
 const collectStrings = (node: unknown, seen = new Set<unknown>(), found: string[] = []): string[] => {
-  if (node === "lead" || node === "companion") {
-    found.push(node);
+  if (typeof node === "string") {
+    if (node === "lead" || node === "companion" || node === "checkout_created" || node === "paid") {
+      found.push(node);
+    }
     return found;
   }
   if (!node || typeof node !== "object") return found;
@@ -36,6 +38,7 @@ const createTx = (apps: TApp[], payments: TPay[]) => {
   let selects = 0;
   let updates = 0;
   let rowLocks = 0;
+  const paymentWheres: unknown[] = [];
   const tx = {
     select() {
       const call = ++selects;
@@ -61,7 +64,11 @@ const createTx = (apps: TApp[], payments: TPay[]) => {
             resolve(apps.filter((app) => app.id === "lead"));
             return;
           }
-          resolve([...apps].sort((a, b) => a.travelerIndex - b.travelerIndex));
+          if (call === 2) {
+            resolve([...apps].sort((a, b) => a.travelerIndex - b.travelerIndex));
+            return;
+          }
+          resolve(payments);
         },
       };
       return chain;
@@ -81,6 +88,7 @@ const createTx = (apps: TApp[], payments: TPay[]) => {
                   }
                 }
               } else {
+                paymentWheres.push(clause);
                 for (const pay of payments) {
                   if (ids.includes(pay.applicationId) && pay.status === "checkout_created") {
                     pay.status = values.status ?? pay.status;
@@ -94,7 +102,12 @@ const createTx = (apps: TApp[], payments: TPay[]) => {
       };
     },
   };
-  return { tx: tx as unknown as DbTransaction, rowLocks: () => rowLocks };
+  return {
+    tx: tx as unknown as DbTransaction,
+    rowLocks: () => rowLocks,
+    paymentWheres,
+    updates: () => updates,
+  };
 };
 
 describe("cancelPartyCheckout", () => {
@@ -115,7 +128,10 @@ describe("cancelPartyCheckout", () => {
     const store = createTx(apps, payments);
     const cancelled = await cancelPartyCheckout(store.tx, "lead");
     expect(cancelled).toEqual({ ok: true, releasedIds: ["lead", "companion"] });
-    expect(store.rowLocks()).toBe(2);
+    expect(store.rowLocks()).toBe(3);
+    const paymentWhere = collectStrings(store.paymentWheres, new Set(), []);
+    expect(paymentWhere).toContain("checkout_created");
+    expect(paymentWhere).toContain("paid");
     expect(apps).toEqual([
       { id: "lead", partyId: "party-1", checkoutState: "none", paymentStatus: "unpaid", travelerIndex: 0 },
       { id: "companion", partyId: "party-1", checkoutState: "none", paymentStatus: "unpaid", travelerIndex: 1 },
@@ -154,5 +170,38 @@ describe("cancelPartyCheckout", () => {
       lead: true,
       companion: true,
     });
+  });
+
+  it("refuses when a locked payment row is already paid", async () => {
+    const apps: TApp[] = [
+      {
+        id: "lead",
+        partyId: "party-1",
+        checkoutState: "pending",
+        paymentStatus: "checkout_created",
+        travelerIndex: 0,
+      },
+      {
+        id: "companion",
+        partyId: "party-1",
+        checkoutState: "pending",
+        paymentStatus: "checkout_created",
+        travelerIndex: 1,
+      },
+    ];
+    const payments: TPay[] = [
+      { applicationId: "lead", status: "paid" },
+      { applicationId: "companion", status: "checkout_created" },
+    ];
+    const beforeApps = structuredClone(apps);
+    const beforePayments = structuredClone(payments);
+    const store = createTx(apps, payments);
+
+    const cancelled = await cancelPartyCheckout(store.tx, "lead");
+
+    expect(cancelled).toEqual({ ok: false });
+    expect(store.updates()).toBe(0);
+    expect(apps).toEqual(beforeApps);
+    expect(payments).toEqual(beforePayments);
   });
 });

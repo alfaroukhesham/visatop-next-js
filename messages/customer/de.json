@@ -312,7 +312,7 @@
     "payInLocalCurrency": "Zur Zahlung fortfahren",
     "payInLocalCurrencyHint": "Anträge mit einem Preis in {currencyName} zahlen über Fincra (Karte oder Überweisung).",
     "leaveCheckoutTitle": "Diese Zahlung abbrechen?",
-    "leaveCheckoutBody": "Wenn Sie zurückgehen, wird diese Zahlung abgebrochen. Sie können nach Änderungen erneut bezahlen.",
+    "leaveCheckoutBody": "Wenn Sie zurückgehen, wird diese Zahlung abgebrochen. Ihre Karte wird nicht belastet, und Sie können nach Änderungen erneut bezahlen.",
     "leaveCheckoutKeep": "Weiter zahlen",
     "leaveCheckoutConfirm": "Zurückgehen und abbrechen",
     "leaveCheckoutFailed": "Wir konnten diese Zahlung nicht abbrechen. Bleiben Sie auf dieser Seite und versuchen Sie es erneut.",

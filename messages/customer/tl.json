@@ -312,7 +312,7 @@
     "payInLocalCurrency": "Magpatuloy sa pagbabayad",
     "payInLocalCurrencyHint": "Ang mga aplikasyon na may presyong {currencyName} ay magbabayad sa Fincra (card o bank transfer).",
     "leaveCheckoutTitle": "Kanselahin ang bayad na ito?",
-    "leaveCheckoutBody": "Ang pagbalik ay makakansela ng bayad na ito. Maaari kang magbayad muli pagkatapos ng mga pagbabago.",
+    "leaveCheckoutBody": "Ang pagbalik ay makakansela ng bayad na ito. Hindi sisingilin ang card mo, at maaari kang magbayad muli pagkatapos ng mga pagbabago.",
     "leaveCheckoutKeep": "Ipagpatuloy ang bayad",
     "leaveCheckoutConfirm": "Bumalik at kanselahin",
     "leaveCheckoutFailed": "Hindi namin nakansela ang bayad na ito. Manatili sa pahinang ito at subukan muli.",

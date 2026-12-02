@@ -257,6 +257,13 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     return () => quote.registerCancelCheckout(null);
   }, [quote, cancelOpenCheckout]);
 
+  const setPaymentConfirming = quote?.setPaymentConfirming;
+  useEffect(() => {
+    if (!setPaymentConfirming) return;
+    setPaymentConfirming(confirming);
+    return () => setPaymentConfirming(false);
+  }, [setPaymentConfirming, confirming]);
+
   useEffect(() => {
     if (!quote) return;
     const open =

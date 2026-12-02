@@ -106,6 +106,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leavePending, setLeavePending] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [fincraWindowFailed, setFincraWindowFailed] = useState(false);
   const payCopyComplete = customerLooksCompleteForPayCopy({
     requiredSlotKeys,
     uploadedTypes,
@@ -127,7 +128,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const checkoutOpen =
     app.paymentStatus === "checkout_created" || Boolean(embeddedUrl) || Boolean(fincraInline);
   const requestPrevious = () => {
-    if (!onPrevious) return;
+    if (!onPrevious || confirming) return;
     if (!checkoutOpen) {
       onPrevious();
       return;
@@ -136,7 +137,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     setLeaveOpen(true);
   };
   const confirmLeave = async () => {
-    if (!onPrevious) return;
+    if (!onPrevious || confirming) return;
     setLeavePending(true);
     setLeaveError(null);
     try {
@@ -159,6 +160,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       variant="outline"
       brand="white"
       className={APPLY_STEP_PREVIOUS_CLASS}
+      disabled={confirming}
       onClick={requestPrevious}
     >
       {t("payment.previous")}
@@ -248,9 +250,11 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 tabIndex={-1} className="font-heading text-base! font-semibold md:text-lg!">{t("payment.completePaymentTitle")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {embeddedUrl || fincraInline ? t("payment.completeInWidget") : t("payment.checkoutInProgress")}
-              </p>
+              {fincraWindowFailed ? null : (
+                <p className="text-sm text-muted-foreground">
+                  {embeddedUrl || fincraInline ? t("payment.completeInWidget") : t("payment.checkoutInProgress")}
+                </p>
+              )}
             </div>
             {countdown !== null && (
               <div className="bg-primary text-primary-foreground px-4 py-2 font-mono text-xl font-bold flex items-center gap-2">
@@ -287,6 +291,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
               resume={fincraResume}
               onCompleted={checkout.onFincraCompleted}
               onClosed={checkout.onFincraClosed}
+              onLaunchFailedChange={setFincraWindowFailed}
               onSession={checkout.onFincraInline}
               onHostedRedirect={checkout.onFincraRedirect}
               onError={checkout.onError}
@@ -314,6 +319,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         open={leaveOpen}
         pending={leavePending}
         error={leaveError}
+        confirmDisabled={confirming}
         onKeepPaying={() => {
           if (leavePending) return;
           setLeaveError(null);

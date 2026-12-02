@@ -118,7 +118,10 @@ export const ApplyStepsRail: FC<IApplyStepsRailProps> = ({
     jump.pulse();
   };
 
+  const leaveBlocked = Boolean(quote?.paymentConfirming);
+
   const goToCompletedStep = (href: string) => {
+    if (leaveBlocked) return;
     if (quote?.checkoutSessionOpen) {
       setLeaveError(null);
       setLeaveHref(href);
@@ -128,7 +131,7 @@ export const ApplyStepsRail: FC<IApplyStepsRailProps> = ({
   };
 
   const confirmLeave = async () => {
-    if (!leaveHref || !quote) return;
+    if (!leaveHref || !quote || quote.paymentConfirming) return;
     setLeavePending(true);
     setLeaveError(null);
     try {
@@ -199,8 +202,9 @@ export const ApplyStepsRail: FC<IApplyStepsRailProps> = ({
                 href ? (
                   <button
                     type="button"
-                    className="focus-visible:ring-secondary/40 flex min-h-11 min-w-11 flex-col items-center gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2"
+                    className="focus-visible:ring-secondary/40 flex min-h-11 min-w-11 flex-col items-center gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed"
                     aria-label={t("steps.completedGoBack", { label: fullLabel })}
+                    disabled={leaveBlocked}
                     onClick={() => goToCompletedStep(href)}
                   >
                     {marker}
@@ -244,6 +248,7 @@ export const ApplyStepsRail: FC<IApplyStepsRailProps> = ({
         open={leaveHref !== null}
         pending={leavePending}
         error={leaveError}
+        confirmDisabled={leaveBlocked}
         onKeepPaying={() => {
           if (leavePending) return;
           setLeaveError(null);
