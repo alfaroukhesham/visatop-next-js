@@ -4,6 +4,7 @@ import {
   isTrustedZiinaEmbeddedUrl,
   isZiinaIntentOpen,
   parseZiinaCheckoutMessage,
+  parseZiinaCheckoutSignal,
   ZIINA_CHECKOUT_ORIGIN,
 } from "./ziina-embedded";
 
@@ -92,5 +93,15 @@ describe("parseZiinaCheckoutMessage", () => {
         },
       }),
     ).toBeNull();
+  });
+
+  it("exposes requires_user_action for tracking without treating it as a payment result", () => {
+    const event = {
+      origin: ZIINA_CHECKOUT_ORIGIN,
+      source,
+      data: { type: "ZIINA_PAYMENT_STATUS_CHANGE", data: { status: "requires_user_action" } },
+    };
+    expect(parseZiinaCheckoutSignal({ expectedSource: source, event })).toEqual({ kind: "user_action" });
+    expect(parseZiinaCheckoutMessage({ expectedSource: source, event })).toBeNull();
   });
 });

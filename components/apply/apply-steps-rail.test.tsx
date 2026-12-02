@@ -12,9 +12,18 @@ import { ApplyStepsRail } from "./apply-steps-rail";
 const en = getEnglishCustomerMessages();
 
 const pushMock = vi.fn();
+const quoteState = vi.hoisted(() => ({
+  checkoutSessionOpen: false,
+  paymentConfirming: false,
+  cancelOpenCheckout: vi.fn(async () => true),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
+}));
+
+vi.mock("@/components/apply/checkout-quote-provider", () => ({
+  useCheckoutQuoteOptional: () => quoteState,
 }));
 
 const wrap = (ui: ReactElement) =>
@@ -27,6 +36,9 @@ const wrap = (ui: ReactElement) =>
 afterEach(() => {
   cleanup();
   pushMock.mockClear();
+  quoteState.checkoutSessionOpen = false;
+  quoteState.paymentConfirming = false;
+  quoteState.cancelOpenCheckout.mockClear();
 });
 
 describe("ApplyStepsRail on documents (ready)", () => {
@@ -161,5 +173,45 @@ describe("ApplyStepsRail on documents (ready)", () => {
     expect(screen.getByText(/Step 4 of 6/)).toHaveTextContent("Extras");
     expect(screen.getByRole("button", { name: /details, completed/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^pay$/i })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("does not leave an open checkout while payment is confirming", async () => {
+    const user = userEvent.setup();
+    quoteState.checkoutSessionOpen = true;
+    quoteState.paymentConfirming = false;
+    const view = wrap(
+      <ApplyStepsRail
+        currentStep={5}
+        includeExtras
+        applicationId="app-1"
+        tripHref="/apply/start?nationality=IN&application=app-1&extras=1"
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /extras, completed/i }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    quoteState.paymentConfirming = true;
+    view.rerender(
+      <CustomerI18nProvider locale="en" messages={en} fallback={en}>
+        <ApplyJumpAheadProvider>
+          <ApplyStepsRail
+            currentStep={5}
+            includeExtras
+            applicationId="app-1"
+            tripHref="/apply/start?nationality=IN&application=app-1&extras=1"
+          />
+        </ApplyJumpAheadProvider>
+      </CustomerI18nProvider>,
+    );
+
+    const back = screen.getByRole("button", { name: /extras, completed/i, hidden: true });
+    const confirm = screen.getByRole("button", { name: "Go back and cancel" });
+    expect(back).toBeDisabled();
+    expect(back).toHaveAttribute("aria-disabled", "true");
+    expect(back).toHaveAttribute("title", "Confirming your payment…");
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    expect(quoteState.cancelOpenCheckout).not.toHaveBeenCalled();
+    expect(pushMock).not.toHaveBeenCalled();
   });
 });

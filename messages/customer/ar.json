@@ -310,7 +310,14 @@
     "termsAgree": "أوافق على {link} الخاصة بـ VisaTop",
     "termsLink": "شروط الاستخدام",
     "payInLocalCurrency": "المتابعة إلى الدفع",
-    "payInLocalCurrencyHint": "الطلبات ذات سعر {currencyName} تُدفع عبر Fincra (بطاقة أو تحويل بنكي)."
+    "payInLocalCurrencyHint": "الطلبات ذات سعر {currencyName} تُدفع عبر Fincra (بطاقة أو تحويل بنكي).",
+    "leaveCheckoutTitle": "هل تريد إلغاء عملية الدفع؟",
+    "leaveCheckoutBody": "الرجوع سيلغي عملية الدفع هذه. لن يُخصم أي مبلغ من بطاقتك، ويمكنك الدفع مرة أخرى بعد إجراء التغييرات.",
+    "leaveCheckoutKeep": "متابعة الدفع",
+    "leaveCheckoutConfirm": "الرجوع والإلغاء",
+    "leaveCheckoutFailed": "تعذر إلغاء عملية الدفع. ابقَ في هذه الصفحة وحاول مرة أخرى.",
+    "confirmingLeaveBlocked": "جارٍ تأكيد عملية الدفع…",
+    "fincraLaunchFailed": "لم تُفتح نافذة الدفع. اختر متابعة الدفع للمحاولة مرة أخرى."
   },
   "pay": {
     "payNowIncomplete": "ادفع الآن لبدء المعالجة. يمكنك إضافة التفاصيل المتبقية بعد الدفع.",

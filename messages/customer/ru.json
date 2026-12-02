@@ -310,7 +310,14 @@
     "termsAgree": "Я принимаю {link} VisaTop",
     "termsLink": "Условия использования",
     "payInLocalCurrency": "Перейти к оплате",
-    "payInLocalCurrencyHint": "Заявки с ценой в {currencyName} оплачиваются через Fincra (карта или перевод)."
+    "payInLocalCurrencyHint": "Заявки с ценой в {currencyName} оплачиваются через Fincra (карта или перевод).",
+    "leaveCheckoutTitle": "Отменить этот платёж?",
+    "leaveCheckoutBody": "Если вернуться назад, этот платёж будет отменён. С карты ничего не спишется, и после изменений можно оплатить снова.",
+    "leaveCheckoutKeep": "Продолжить оплату",
+    "leaveCheckoutConfirm": "Вернуться и отменить",
+    "leaveCheckoutFailed": "Не удалось отменить этот платёж. Оставайтесь на этой странице и попробуйте снова.",
+    "confirmingLeaveBlocked": "Подтверждаем ваш платёж…",
+    "fincraLaunchFailed": "Окно оплаты не открылось. Нажмите «Продолжить оплату», чтобы попробовать снова."
   },
   "pay": {
     "payNowIncomplete": "Оплатите сейчас, чтобы начать обработку. Оставшиеся данные можно добавить после оплаты.",

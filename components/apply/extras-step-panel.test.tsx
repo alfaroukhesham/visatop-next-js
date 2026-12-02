@@ -203,6 +203,18 @@ describe("Extras step", () => {
     }
   });
 
+  it("is fully editable after checkout is cancelled", () => {
+    installMatchMedia(320);
+    renderPanel(1);
+    const insurance = screen.getByRole("checkbox", { name: /add travel insurance/i });
+    expect(insurance).toBeEnabled();
+    const continues = screen.getAllByRole("button", { name: "Continue to payment" });
+    expect(continues.length).toBeGreaterThan(0);
+    for (const button of continues) expect(button).toBeEnabled();
+    expect(screen.queryByText(/cancel this payment first/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /cancel & reset/i })).not.toBeInTheDocument();
+  });
+
   it("prices one traveller without a times-n line", () => {
     installMatchMedia(1280);
     renderPanel(1);

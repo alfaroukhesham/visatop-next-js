@@ -310,7 +310,14 @@
     "termsAgree": "Accetto i {link} di VisaTop",
     "termsLink": "Termini di utilizzo",
     "payInLocalCurrency": "Procedi al pagamento",
-    "payInLocalCurrencyHint": "Le domande con prezzo in {currencyName} si pagano tramite Fincra (carta o bonifico)."
+    "payInLocalCurrencyHint": "Le domande con prezzo in {currencyName} si pagano tramite Fincra (carta o bonifico).",
+    "leaveCheckoutTitle": "Annullare questo pagamento?",
+    "leaveCheckoutBody": "Tornare indietro annullerà questo pagamento. La carta non verrà addebitata e potrai pagare di nuovo dopo le modifiche.",
+    "leaveCheckoutKeep": "Continua a pagare",
+    "leaveCheckoutConfirm": "Torna indietro e annulla",
+    "leaveCheckoutFailed": "Non siamo riusciti ad annullare questo pagamento. Resta su questa pagina e riprova.",
+    "confirmingLeaveBlocked": "Stiamo confermando il pagamento…",
+    "fincraLaunchFailed": "La finestra di pagamento non si è aperta. Scegli Continua il pagamento per riprovare."
   },
   "pay": {
     "payNowIncomplete": "Paga ora per avviare l'elaborazione. Può aggiungere i dati rimanenti dopo il pagamento.",

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import type { DbTransaction } from "@/lib/db";
 import { application, payment } from "@/lib/db/schema";
 
@@ -57,6 +57,13 @@ export const cancelPartyCheckout = async (
   const releasedIds = partyPendingIdsToRelease(applicationId, members);
   if (!releasedIds) return { ok: false };
 
+  const payRows = await tx
+    .select({ status: payment.status })
+    .from(payment)
+    .where(inArray(payment.applicationId, releasedIds))
+    .for("update");
+  if (payRows.some((row) => row.status === "paid")) return { ok: false };
+
   await tx
     .update(application)
     .set({ checkoutState: "none", paymentStatus: "unpaid" })
@@ -65,7 +72,13 @@ export const cancelPartyCheckout = async (
   await tx
     .update(payment)
     .set({ status: "failed" })
-    .where(and(inArray(payment.applicationId, releasedIds), eq(payment.status, "checkout_created")));
+    .where(
+      and(
+        inArray(payment.applicationId, releasedIds),
+        eq(payment.status, "checkout_created"),
+        ne(payment.status, "paid"),
+      ),
+    );
 
   return { ok: true, releasedIds };
 };

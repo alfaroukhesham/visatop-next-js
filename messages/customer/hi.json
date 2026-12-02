@@ -310,7 +310,14 @@
     "termsAgree": "मैं VisaTop के {link} से सहमत हूँ",
     "termsLink": "उपयोग की शर्तें",
     "payInLocalCurrency": "भुगतान के लिए आगे बढ़ें",
-    "payInLocalCurrencyHint": "{currencyName} मूल्य वाले आवेदनों का भुगतान Fincra के माध्यम से होता है (कार्ड या बैंक ट्रांसफर)।"
+    "payInLocalCurrencyHint": "{currencyName} मूल्य वाले आवेदनों का भुगतान Fincra के माध्यम से होता है (कार्ड या बैंक ट्रांसफर)।",
+    "leaveCheckoutTitle": "यह भुगतान रद्द करें?",
+    "leaveCheckoutBody": "पीछे जाने से यह भुगतान रद्द हो जाएगा. आपके कार्ड से कोई शुल्क नहीं कटेगा, और बदलाव करने के बाद आप फिर से भुगतान कर सकते हैं.",
+    "leaveCheckoutKeep": "भुगतान जारी रखें",
+    "leaveCheckoutConfirm": "पीछे जाएँ और रद्द करें",
+    "leaveCheckoutFailed": "हम यह भुगतान रद्द नहीं कर सके. इस पेज पर रहें और फिर कोशिश करें.",
+    "confirmingLeaveBlocked": "आपका भुगतान पुष्टि हो रहा है…",
+    "fincraLaunchFailed": "भुगतान विंडो नहीं खुली. फिर कोशिश करने के लिए भुगतान जारी रखें चुनें."
   },
   "pay": {
     "payNowIncomplete": "प्रोसेसिंग शुरू करने के लिए अभी भुगतान करें। भुगतान के बाद शेष विवरण जोड़ सकते हैं।",

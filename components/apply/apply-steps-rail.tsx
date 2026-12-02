@@ -3,6 +3,8 @@
 import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FC } from "react";
+import { CancelOpenCheckoutDialog } from "@/components/apply/cancel-open-checkout-dialog";
+import { useCheckoutQuoteOptional } from "@/components/apply/checkout-quote-provider";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
 import { cn } from "@/lib/utils";
 import { useApplyJumpAhead } from "./apply-jump-ahead";
@@ -94,7 +96,11 @@ export const ApplyStepsRail: FC<IApplyStepsRailProps> = ({
   const t = useCustomerT();
   const router = useRouter();
   const jump = useApplyJumpAhead();
+  const quote = useCheckoutQuoteOptional();
   const [hintVisible, setHintVisible] = useState(false);
+  const [leaveHref, setLeaveHref] = useState<string | null>(null);
+  const [leavePending, setLeavePending] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
   const steps = stepsFor(includeExtras);
   const activeIndex = activeIndexFor(currentStep, phase, includeExtras);
   const currentLabel = t(steps[activeIndex]!.labelKey);
@@ -110,6 +116,38 @@ export const ApplyStepsRail: FC<IApplyStepsRailProps> = ({
 
   const onHintTap = () => {
     jump.pulse();
+  };
+
+  const leaveBlocked = Boolean(quote?.paymentConfirming);
+
+  const goToCompletedStep = (href: string) => {
+    if (leaveBlocked) return;
+    if (quote?.checkoutSessionOpen) {
+      setLeaveError(null);
+      setLeaveHref(href);
+      return;
+    }
+    router.push(href);
+  };
+
+  const confirmLeave = async () => {
+    if (!leaveHref || !quote || quote.paymentConfirming) return;
+    setLeavePending(true);
+    setLeaveError(null);
+    try {
+      const ok = await quote.cancelOpenCheckout();
+      if (!ok) {
+        setLeaveError(t("payment.leaveCheckoutFailed"));
+        return;
+      }
+      const href = leaveHref;
+      setLeaveHref(null);
+      router.push(href);
+    } catch {
+      setLeaveError(t("payment.leaveCheckoutFailed"));
+    } finally {
+      setLeavePending(false);
+    }
   };
 
   return (
@@ -164,9 +202,12 @@ export const ApplyStepsRail: FC<IApplyStepsRailProps> = ({
                 href ? (
                   <button
                     type="button"
-                    className="focus-visible:ring-secondary/40 flex min-h-11 min-w-11 flex-col items-center gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2"
+                    className="focus-visible:ring-secondary/40 flex min-h-11 min-w-11 flex-col items-center gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed"
                     aria-label={t("steps.completedGoBack", { label: fullLabel })}
-                    onClick={() => router.push(href)}
+                    disabled={leaveBlocked}
+                    aria-disabled={leaveBlocked ? true : undefined}
+                    title={leaveBlocked ? t("payment.confirmingLeaveBlocked") : undefined}
+                    onClick={() => goToCompletedStep(href)}
                   >
                     {marker}
                     {caption}
@@ -205,6 +246,18 @@ export const ApplyStepsRail: FC<IApplyStepsRailProps> = ({
           );
         })}
       </ol>
+      <CancelOpenCheckoutDialog
+        open={leaveHref !== null}
+        pending={leavePending}
+        error={leaveError}
+        confirmDisabled={leaveBlocked}
+        onKeepPaying={() => {
+          if (leavePending) return;
+          setLeaveError(null);
+          setLeaveHref(null);
+        }}
+        onConfirm={() => void confirmLeave()}
+      />
       {hintVisible ? (
         <button
           type="button"

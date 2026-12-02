@@ -7,6 +7,7 @@ import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i1
 import type { PublicApplication } from "@/lib/applications/public-application";
 import { customerLooksCompleteForPayCopy } from "@/lib/apply/payment-copy";
 import type { Readiness } from "@/lib/documents/validation-readiness";
+import { CancelOpenCheckoutDialog } from "../cancel-open-checkout-dialog";
 import { CheckoutErrorAlert } from "../checkout-error-alert";
 import {
   CHECKOUT_TERMS_CHECKBOX_ID,
@@ -53,6 +54,8 @@ interface IDraftPaymentSectionProps {
   checkout: CheckoutHandlers;
   embeddedUrl: string | null;
   fincraInline: TFincraInlineCheckoutData | null;
+  /** Restored Fincra session: rotate the attempt reference before opening the widget. */
+  fincraResume?: boolean;
   confirming: boolean;
   sessionLoading: boolean;
   showPaddleRetry: boolean;
@@ -65,6 +68,8 @@ interface IDraftPaymentSectionProps {
   onPayingChange?: (paying: boolean) => void;
   onCheckoutStarted?: () => void;
   onPrevious?: () => void;
+  /** Cancels the open checkout via the existing endpoint. False keeps the customer on this step. */
+  onLeaveCheckout?: () => Promise<boolean>;
 }
 
 export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
@@ -80,6 +85,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   checkout,
   embeddedUrl,
   fincraInline,
+  fincraResume = false,
   confirming,
   sessionLoading,
   showPaddleRetry,
@@ -92,10 +98,15 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   onPayingChange,
   onCheckoutStarted,
   onPrevious,
+  onLeaveCheckout,
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
   const [termsErrorNonce, setTermsErrorNonce] = useState(0);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leavePending, setLeavePending] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [fincraWindowFailed, setFincraWindowFailed] = useState(false);
   const payCopyComplete = customerLooksCompleteForPayCopy({
     requiredSlotKeys,
     uploadedTypes,
@@ -114,13 +125,49 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const localCurrencyName = fincraLocalCheckout
     ? formatLocalCheckoutCurrencyName(app.checkoutOffer?.currency ?? "", locale)
     : "";
+  const checkoutOpen =
+    app.paymentStatus === "checkout_created" || Boolean(embeddedUrl) || Boolean(fincraInline);
+  const requestPrevious = () => {
+    if (!onPrevious || confirming) return;
+    if (!checkoutOpen) {
+      onPrevious();
+      return;
+    }
+    setLeaveError(null);
+    setLeaveOpen(true);
+  };
+  const requestCancel = () => {
+    if (confirming) return;
+    onCancelCheckout();
+  };
+  const confirmLeave = async () => {
+    if (!onPrevious || confirming) return;
+    setLeavePending(true);
+    setLeaveError(null);
+    try {
+      const ok = onLeaveCheckout ? await onLeaveCheckout() : false;
+      if (!ok) {
+        setLeaveError(t("payment.leaveCheckoutFailed"));
+        return;
+      }
+      setLeaveOpen(false);
+      onPrevious();
+    } catch {
+      setLeaveError(t("payment.leaveCheckoutFailed"));
+    } finally {
+      setLeavePending(false);
+    }
+  };
   const previousButton = onPrevious ? (
     <ClientButton
       type="button"
       variant="outline"
       brand="white"
       className={APPLY_STEP_PREVIOUS_CLASS}
-      onClick={onPrevious}
+      disabled={confirming}
+      aria-disabled={confirming || undefined}
+      title={confirming ? t("payment.confirmingLeaveBlocked") : undefined}
+      onClick={requestPrevious}
     >
       {t("payment.previous")}
     </ClientButton>
@@ -209,9 +256,11 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 tabIndex={-1} className="font-heading text-base! font-semibold md:text-lg!">{t("payment.completePaymentTitle")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {embeddedUrl || fincraInline ? t("payment.completeInWidget") : t("payment.checkoutInProgress")}
-              </p>
+              {fincraWindowFailed ? null : (
+                <p className="text-sm text-muted-foreground">
+                  {embeddedUrl || fincraInline ? t("payment.completeInWidget") : t("payment.checkoutInProgress")}
+                </p>
+              )}
             </div>
             {countdown !== null && (
               <div className="bg-primary text-primary-foreground px-4 py-2 font-mono text-xl font-bold flex items-center gap-2">
@@ -222,6 +271,14 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
           </div>
 
           {checkoutError ? <CheckoutErrorAlert message={checkoutError} /> : null}
+
+          <p
+            className={cn("text-muted-foreground text-sm", !confirming && "sr-only")}
+            role="status"
+            aria-live="polite"
+          >
+            {confirming ? t("payment.confirmingLeaveBlocked") : ""}
+          </p>
 
           {sessionLoading && !embeddedUrl && !fincraInline && !showPaddleRetry ? (
             <p className="text-muted-foreground text-sm" role="status">
@@ -245,8 +302,10 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
               checkout={fincraInline}
               applicationId={applicationId}
               confirming={confirming}
+              resume={fincraResume}
               onCompleted={checkout.onFincraCompleted}
               onClosed={checkout.onFincraClosed}
+              onLaunchFailedChange={setFincraWindowFailed}
               onSession={checkout.onFincraInline}
               onHostedRedirect={checkout.onFincraRedirect}
               onError={checkout.onError}
@@ -256,19 +315,38 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
 
           {showPaddleRetry ? <div className="flex-1">{payButton}</div> : null}
 
-          <ClientButton
-            variant="ghost"
-            className="hover:bg-destructive/10 hover:text-destructive h-11 min-h-11"
-            onClick={onCancelCheckout}
-          >
-            {t("payment.cancelAndReset")}
-          </ClientButton>
+          <div className="flex w-full justify-start">
+            <ClientButton
+              type="button"
+              variant="ghost"
+              className="text-secondary hover:bg-accent hover:text-secondary h-11 min-h-11 w-fit max-w-full justify-start self-start px-0 text-base font-medium underline decoration-secondary/50 underline-offset-4"
+              disabled={confirming}
+              aria-disabled={confirming || undefined}
+              title={confirming ? t("payment.confirmingLeaveBlocked") : undefined}
+              onClick={requestCancel}
+            >
+              {t("payment.cancelAndReset")}
+            </ClientButton>
+          </div>
         </div>
       )}
 
       {onPrevious && !showUnpaidPay && !showPaddleRetry ? (
         <div className={cn(APPLY_PRIMARY_CTA_ROW_CLASS, "sm:justify-start")}>{previousButton}</div>
       ) : null}
+
+      <CancelOpenCheckoutDialog
+        open={leaveOpen}
+        pending={leavePending}
+        error={leaveError}
+        confirmDisabled={confirming}
+        onKeepPaying={() => {
+          if (leavePending) return;
+          setLeaveError(null);
+          setLeaveOpen(false);
+        }}
+        onConfirm={() => void confirmLeave()}
+      />
 
       {app.paymentStatus === "paid" && (
         <div className="bg-success/10 border border-success/30 p-5 flex items-center gap-3">

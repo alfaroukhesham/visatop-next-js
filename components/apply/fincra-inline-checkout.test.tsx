@@ -13,6 +13,7 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "payment.completeInWidget": "Complete your payment in the window.",
       "payment.fincraWindowClosed": "Payment window closed.",
       "payment.continueFincraPayment": "Continue payment",
+      "payment.fincraLaunchFailed": "The payment window didn't open. Choose Continue payment to try again.",
       "checkout.confirmingWithServers": "Confirming with our servers…",
       "checkout.errors.failedDot": "Checkout failed.",
     };
@@ -178,5 +179,88 @@ describe("FincraInlineCheckout", () => {
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
     expect(onError.mock.calls[0]?.[0]).toMatch(/cannot be started|refresh|retry/i);
     expect(screen.getByRole("button", { name: /continue payment/i })).toBeEnabled();
+  });
+
+  it("shows a failure message and leaves Continue enabled when initialize returns null", async () => {
+    initialize.mockResolvedValue(null);
+
+    render(
+      <FincraInlineCheckout
+        checkout={checkoutFor("pay_inline_retry-a1")}
+        applicationId="app-1"
+        onCompleted={() => undefined}
+        onClosed={() => undefined}
+        onHostedRedirect={() => undefined}
+        onError={() => undefined}
+      />,
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/didn't open/i);
+    expect(alert.closest(".max-w-\\[450px\\]")).toBeNull();
+    expect(alert.parentElement).toHaveClass("text-start");
+    expect(screen.queryByText("Complete your payment in the window.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue payment/i })).toBeEnabled();
+  });
+
+  it("clears the launch error while payment is confirming and does not add a second message", async () => {
+    initialize.mockResolvedValue(null);
+    const view = render(
+      <FincraInlineCheckout
+        checkout={checkoutFor("pay_inline_retry-a1")}
+        applicationId="app-1"
+        confirming={false}
+        onCompleted={() => undefined}
+        onClosed={() => undefined}
+        onHostedRedirect={() => undefined}
+        onError={() => undefined}
+      />,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/didn't open/i);
+    view.rerender(
+      <FincraInlineCheckout
+        checkout={checkoutFor("pay_inline_retry-a1")}
+        applicationId="app-1"
+        confirming
+        onCompleted={() => undefined}
+        onClosed={() => undefined}
+        onHostedRedirect={() => undefined}
+        onError={() => undefined}
+      />,
+    );
+
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(screen.queryByText(/didn't open/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/with our servers/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("checkout.confirmingWithServers")).not.toBeInTheDocument();
+    expect(view.container.querySelector('[class*="bg-card"]')).toBeNull();
+  });
+
+  it("rotates a restored session instead of launching the same reference", async () => {
+    const onSession = vi.fn();
+    const nextCheckout = checkoutFor("pay_inline_retry-a2");
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, data: nextCheckout }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(
+      <FincraInlineCheckout
+        resume
+        checkout={checkoutFor("pay_inline_retry-a1")}
+        applicationId="app-1"
+        onCompleted={() => undefined}
+        onClosed={() => undefined}
+        onSession={onSession}
+        onHostedRedirect={() => undefined}
+        onError={() => undefined}
+      />,
+    );
+
+    await waitFor(() => expect(onSession).toHaveBeenCalledWith(nextCheckout));
+    expect(initialize).not.toHaveBeenCalled();
   });
 });

@@ -10,6 +10,10 @@ export const ZIINA_OPEN_INTENT_STATUSES = new Set([
 
 export type TZiinaPaymentWidgetStatus = "COMPLETED" | "FAILED" | "CANCELED";
 
+export type TZiinaCheckoutSignal =
+  | { kind: "payment"; status: TZiinaPaymentWidgetStatus }
+  | { kind: "user_action" };
+
 const isZiinaCheckoutHostname = (hostname: string): boolean => {
   const host = hostname.trim().toLowerCase();
   return host === "pay.ziina.com" || host.endsWith(".ziina.com");
@@ -38,10 +42,10 @@ export const buildZiinaEmbeddedCheckoutSrc = (embeddedUrl: string, locale?: stri
   return url.toString();
 };
 
-export const parseZiinaCheckoutMessage = (params: {
+export const parseZiinaCheckoutSignal = (params: {
   event: Pick<MessageEvent, "origin" | "source" | "data">;
   expectedSource: MessageEventSource | null;
-}): TZiinaPaymentWidgetStatus | null => {
+}): TZiinaCheckoutSignal | null => {
   const { event, expectedSource } = params;
   if (event.origin !== ZIINA_CHECKOUT_ORIGIN) return null;
   if (!expectedSource || event.source !== expectedSource) return null;
@@ -53,7 +57,16 @@ export const parseZiinaCheckoutMessage = (params: {
 
   const status = rec.data?.status;
   if (status === "COMPLETED" || status === "FAILED" || status === "CANCELED") {
-    return status;
+    return { kind: "payment", status };
   }
+  if (status === "requires_user_action") return { kind: "user_action" };
   return null;
+};
+
+export const parseZiinaCheckoutMessage = (params: {
+  event: Pick<MessageEvent, "origin" | "source" | "data">;
+  expectedSource: MessageEventSource | null;
+}): TZiinaPaymentWidgetStatus | null => {
+  const signal = parseZiinaCheckoutSignal(params);
+  return signal?.kind === "payment" ? signal.status : null;
 };
