@@ -316,6 +316,7 @@
     "leaveCheckoutKeep": "متابعة الدفع",
     "leaveCheckoutConfirm": "الرجوع والإلغاء",
     "leaveCheckoutFailed": "تعذر إلغاء عملية الدفع. ابقَ في هذه الصفحة وحاول مرة أخرى.",
+    "confirmingLeaveBlocked": "جارٍ تأكيد عملية الدفع…",
     "fincraLaunchFailed": "لم تُفتح نافذة الدفع. اختر متابعة الدفع للمحاولة مرة أخرى."
   },
   "pay": {

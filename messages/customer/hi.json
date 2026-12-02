@@ -316,6 +316,7 @@
     "leaveCheckoutKeep": "भुगतान जारी रखें",
     "leaveCheckoutConfirm": "पीछे जाएँ और रद्द करें",
     "leaveCheckoutFailed": "हम यह भुगतान रद्द नहीं कर सके. इस पेज पर रहें और फिर कोशिश करें.",
+    "confirmingLeaveBlocked": "आपका भुगतान पुष्टि हो रहा है…",
     "fincraLaunchFailed": "भुगतान विंडो नहीं खुली. फिर कोशिश करने के लिए भुगतान जारी रखें चुनें."
   },
   "pay": {

@@ -316,6 +316,7 @@
     "leaveCheckoutKeep": "Ödemeye devam et",
     "leaveCheckoutConfirm": "Geri dön ve iptal et",
     "leaveCheckoutFailed": "Bu ödemeyi iptal edemedik. Bu sayfada kalıp yeniden deneyin.",
+    "confirmingLeaveBlocked": "Ödemeniz onaylanıyor…",
     "fincraLaunchFailed": "Ödeme penceresi açılmadı. Yeniden denemek için Ödemeye devam et'i seçin."
   },
   "pay": {

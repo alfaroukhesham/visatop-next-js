@@ -207,6 +207,8 @@ describe("ApplyStepsRail on documents (ready)", () => {
     const back = screen.getByRole("button", { name: /extras, completed/i, hidden: true });
     const confirm = screen.getByRole("button", { name: "Go back and cancel" });
     expect(back).toBeDisabled();
+    expect(back).toHaveAttribute("aria-disabled", "true");
+    expect(back).toHaveAttribute("title", "Confirming your payment…");
     expect(confirm).toBeDisabled();
     await user.click(confirm);
     expect(quoteState.cancelOpenCheckout).not.toHaveBeenCalled();

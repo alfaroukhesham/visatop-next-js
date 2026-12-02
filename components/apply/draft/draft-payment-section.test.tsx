@@ -19,6 +19,8 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "payment.leaveCheckoutKeep": "Keep paying",
       "payment.leaveCheckoutConfirm": "Go back and cancel",
       "payment.leaveCheckoutFailed": "We couldn't cancel this payment. Stay on this page and try again.",
+      "payment.confirmingLeaveBlocked": "Confirming your payment…",
+      "payment.cancelAndReset": "Cancel & Reset",
       "payment.initiatePaymentTitle": "Pay",
       "pay.payNowIncomplete": "Pay now",
       "checkout.errors.termsRequired": "Please agree to VisaTop's Terms of Use before paying.",
@@ -221,7 +223,11 @@ describe("DraftPaymentSection terms error", () => {
     await user.click(screen.getByRole("button", { name: "Previous" }));
     const confirm = screen.getByRole("button", { name: "Go back and cancel" });
     view.rerender(<DraftPaymentSection {...props} confirming />);
-    expect(screen.getByRole("button", { name: "Previous", hidden: true })).toBeDisabled();
+    const previous = screen.getByTitle("Confirming your payment…", { hidden: true });
+    expect(previous).toHaveTextContent("Previous");
+    expect(previous).toBeDisabled();
+    expect(previous).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Confirming your payment…", { hidden: true })).toHaveAttribute("aria-live", "polite");
     expect(confirm).toBeDisabled();
     await user.click(confirm);
     expect(onLeaveCheckout).not.toHaveBeenCalled();
@@ -257,5 +263,8 @@ describe("DraftPaymentSection terms error", () => {
     expect(screen.getByRole("heading", { name: "Complete your payment" })).toBeInTheDocument();
     expect(screen.queryByText(/Enter your payment details below/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue payment" })).toBeEnabled();
+    const reset = screen.getByRole("button", { name: "Cancel & Reset" });
+    expect(reset).toHaveClass("justify-start", "min-h-11", "self-start", "px-0");
+    expect(reset.parentElement).toHaveClass("justify-start");
   });
 });

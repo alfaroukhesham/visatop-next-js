@@ -316,6 +316,7 @@
     "leaveCheckoutKeep": "Ci gaba da biya",
     "leaveCheckoutConfirm": "Koma baya kuma soke",
     "leaveCheckoutFailed": "Ba mu iya soke wannan biyan ba. Ku zauna a wannan shafin kuma sake gwadawa.",
+    "confirmingLeaveBlocked": "Ana tabbatar da biyan kuɗin ku…",
     "fincraLaunchFailed": "Tagar biya ba ta buɗe ba. Zaɓi Ci gaba da biya don sake gwadawa."
   },
   "pay": {

@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { useRef, type FC } from "react";
+import { useRef, type CSSProperties, type FC } from "react";
 import { ClientButton } from "@/components/client/client-button";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
 import {
@@ -11,6 +11,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+/** Dialog portals to `document.body`, outside the client shell. Copy the shell font variables so headings are not the admin serif fallback. */
+const customerPortalFontStyle = (): CSSProperties => {
+  if (typeof document === "undefined") return {};
+  const shell = document.querySelector<HTMLElement>("[data-ui='client']");
+  if (!shell) return {};
+  const computed = getComputedStyle(shell);
+  const body = computed.getPropertyValue("--font-body").trim();
+  const display = computed.getPropertyValue("--font-display").trim();
+  const style: Record<string, string> = {};
+  if (body) style["--font-body"] = body;
+  if (display) style["--font-display"] = display;
+  return style as CSSProperties;
+};
 
 interface ICancelOpenCheckoutDialogProps {
   open: boolean;
@@ -45,11 +59,12 @@ export const CancelOpenCheckoutDialog: FC<ICancelOpenCheckoutDialogProps> = ({
       <DialogContent
         role="alertdialog"
         initialFocus={keepPayingRef}
-        className="max-w-[calc(100%-2rem)] sm:max-w-md"
+        className="theme-client max-w-[calc(100%-2rem)] text-foreground sm:max-w-md"
+        style={customerPortalFontStyle()}
         showCloseButton={false}
       >
         <DialogHeader>
-          <DialogTitle>{t("payment.leaveCheckoutTitle")}</DialogTitle>
+          <DialogTitle className="text-base! leading-none">{t("payment.leaveCheckoutTitle")}</DialogTitle>
           <DialogDescription>{t("payment.leaveCheckoutBody")}</DialogDescription>
         </DialogHeader>
         {error ? (
@@ -62,7 +77,7 @@ export const CancelOpenCheckoutDialog: FC<ICancelOpenCheckoutDialogProps> = ({
             ref={keepPayingRef}
             type="button"
             variant="outline"
-            className="h-12 w-full min-[1025px]:w-auto"
+            className="h-12 w-full border-border bg-background text-foreground min-[1025px]:w-auto"
             disabled={pending}
             onClick={onKeepPaying}
           >
@@ -70,7 +85,8 @@ export const CancelOpenCheckoutDialog: FC<ICancelOpenCheckoutDialogProps> = ({
           </ClientButton>
           <ClientButton
             type="button"
-            className="h-12 w-full min-[1025px]:w-auto"
+            variant="default"
+            className="h-12 w-full bg-primary text-primary-foreground min-[1025px]:w-auto"
             disabled={leaveBlocked}
             onClick={onConfirm}
           >

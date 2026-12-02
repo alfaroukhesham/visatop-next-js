@@ -316,6 +316,7 @@
     "leaveCheckoutKeep": "Continuer le paiement",
     "leaveCheckoutConfirm": "Revenir et annuler",
     "leaveCheckoutFailed": "Nous n'avons pas pu annuler ce paiement. Restez sur cette page et réessayez.",
+    "confirmingLeaveBlocked": "Nous confirmons votre paiement…",
     "fincraLaunchFailed": "La fenêtre de paiement ne s'est pas ouverte. Choisissez Continuer le paiement pour réessayer."
   },
   "pay": {

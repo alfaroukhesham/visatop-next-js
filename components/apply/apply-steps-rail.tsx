@@ -205,6 +205,8 @@ export const ApplyStepsRail: FC<IApplyStepsRailProps> = ({
                     className="focus-visible:ring-secondary/40 flex min-h-11 min-w-11 flex-col items-center gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed"
                     aria-label={t("steps.completedGoBack", { label: fullLabel })}
                     disabled={leaveBlocked}
+                    aria-disabled={leaveBlocked ? true : undefined}
+                    title={leaveBlocked ? t("payment.confirmingLeaveBlocked") : undefined}
                     onClick={() => goToCompletedStep(href)}
                   >
                     {marker}

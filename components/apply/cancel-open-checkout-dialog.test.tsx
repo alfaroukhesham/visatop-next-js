@@ -37,6 +37,10 @@ describe("CancelOpenCheckoutDialog", () => {
     );
 
     const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveClass("theme-client");
+    expect(screen.getByRole("button", { name: "Keep paying" })).toHaveClass("bg-background");
+    expect(screen.getByRole("button", { name: "Go back and cancel" })).toHaveClass("bg-primary");
+    expect(screen.getByRole("button", { name: "Go back and cancel" })).not.toHaveClass("bg-destructive");
     expect(dialog).toHaveAttribute("aria-labelledby");
     expect(dialog).toHaveAttribute("aria-describedby");
     const labelledBy = dialog.getAttribute("aria-labelledby") ?? "";

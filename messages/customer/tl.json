@@ -316,6 +316,7 @@
     "leaveCheckoutKeep": "Ipagpatuloy ang bayad",
     "leaveCheckoutConfirm": "Bumalik at kanselahin",
     "leaveCheckoutFailed": "Hindi namin nakansela ang bayad na ito. Manatili sa pahinang ito at subukan muli.",
+    "confirmingLeaveBlocked": "Kinukumpirma ang bayad mo…",
     "fincraLaunchFailed": "Hindi nabuksan ang window ng bayad. Piliin ang Ipagpatuloy ang bayad para subukan muli."
   },
   "pay": {

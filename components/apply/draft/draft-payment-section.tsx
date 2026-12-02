@@ -161,6 +161,8 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       brand="white"
       className={APPLY_STEP_PREVIOUS_CLASS}
       disabled={confirming}
+      aria-disabled={confirming || undefined}
+      title={confirming ? t("payment.confirmingLeaveBlocked") : undefined}
       onClick={requestPrevious}
     >
       {t("payment.previous")}
@@ -301,18 +303,33 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
 
           {showPaddleRetry ? <div className="flex-1">{payButton}</div> : null}
 
-          <ClientButton
-            variant="ghost"
-            className="hover:bg-destructive/10 hover:text-destructive h-11 min-h-11"
-            onClick={onCancelCheckout}
-          >
-            {t("payment.cancelAndReset")}
-          </ClientButton>
+          <div className="flex w-full justify-start">
+            <ClientButton
+              type="button"
+              variant="ghost"
+              className="text-secondary hover:bg-accent hover:text-secondary h-11 min-h-11 w-fit max-w-full justify-start self-start px-0 text-base font-medium underline decoration-secondary/50 underline-offset-4"
+              onClick={onCancelCheckout}
+            >
+              {t("payment.cancelAndReset")}
+            </ClientButton>
+          </div>
         </div>
       )}
 
       {onPrevious && !showUnpaidPay && !showPaddleRetry ? (
-        <div className={cn(APPLY_PRIMARY_CTA_ROW_CLASS, "sm:justify-start")}>{previousButton}</div>
+        <div className={cn(APPLY_PRIMARY_CTA_ROW_CLASS, "sm:justify-start")}>
+          {previousButton}
+          <p
+            className={cn(
+              "text-muted-foreground order-3 text-sm sm:order-2",
+              !confirming && "sr-only",
+            )}
+            role="status"
+            aria-live="polite"
+          >
+            {confirming ? t("payment.confirmingLeaveBlocked") : ""}
+          </p>
+        </div>
       ) : null}
 
       <CancelOpenCheckoutDialog
