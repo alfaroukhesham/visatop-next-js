@@ -76,6 +76,9 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   const [widgetOpen, setWidgetOpen] = useState(false);
   const [closed, setClosed] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
+  if (confirming && launchError !== null) {
+    setLaunchError(null);
+  }
 
   checkoutRef.current = checkout;
   applicationIdRef.current = applicationId;
@@ -217,11 +220,6 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   useEffect(() => {
     trackClarityCheckout("checkout_open", "fincra");
   }, [checkout.reference]);
-
-  useEffect(() => {
-    if (!confirming || !launchError) return;
-    setLaunchError(null);
-  }, [confirming, launchError]);
 
   useEffect(() => {
     onLaunchFailedChangeRef.current?.(launchError !== null);
