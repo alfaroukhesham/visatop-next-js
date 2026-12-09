@@ -20,13 +20,16 @@ export function ApplicationDraftPanel({ applicationId }: { applicationId: string
     return <DraftPanelError error={draft.error} onRetry={() => void draft.load()} />;
   }
 
+  const actionIsAlert = draft.actionLive === "alert" && Boolean(draft.actionMsg);
+
   return (
     <div className="space-y-8">
       <p
-        role="status"
-        aria-live="polite"
+        role={actionIsAlert ? "alert" : "status"}
+        aria-live={actionIsAlert ? "assertive" : "polite"}
         className={cn(
-          "text-accent-foreground border-accent/30 bg-accent/15 border-b-2 border-l-accent px-3 py-2 text-sm max-lg:sr-only",
+          "text-accent-foreground border-accent/30 bg-accent/15 border-b-2 border-l-accent px-3 py-2 text-sm",
+          actionIsAlert ? "max-lg:hidden" : "max-lg:sr-only",
           !draft.actionMsg && "lg:hidden",
         )}
       >
@@ -46,6 +49,7 @@ export function ApplicationDraftPanel({ applicationId }: { applicationId: string
         setSelectedMemberId={draft.setSelectedMemberId}
         waitForPassportExtract={draft.waitForPassportExtract}
         onSaved={() => void draft.load({ silent: true })}
+        passportExtractError={actionIsAlert ? draft.actionMsg : null}
       />
 
       <p className="text-muted-foreground text-center text-xs">
