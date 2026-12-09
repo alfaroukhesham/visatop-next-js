@@ -61,6 +61,27 @@ export const passportSlotOcrNotice = (
   }
 };
 
+/** Shown when an extract failure has no customer-facing cause of its own. */
+export const PASSPORT_EXTRACT_FIX_COPY =
+  "We couldn't read your passport. Upload a clearer photo of the bio page.";
+
+/** API extract messages that already name the cause (and the next step, when there is one). */
+const EXTRACT_CAUSE_MESSAGES = new Set([
+  "Application not found",
+  "Missing resume session",
+  "Too many extract requests.",
+  "Upload a passport copy before extraction.",
+  "Extraction is already in progress. Please wait and retry.",
+  "Extraction was invalidated by a newer upload. Retry.",
+]);
+
+/** Map an extract failure onto card copy: the real cause, or a fix when the message is generic. */
+export const passportExtractErrorCopy = (message: string): string => {
+  const trimmed = message.trim();
+  if (EXTRACT_CAUSE_MESSAGES.has(trimmed)) return trimmed;
+  return PASSPORT_EXTRACT_FIX_COPY;
+};
+
 /** Reading stays neutral. A complete read is success. Missing fields stay an alert. */
 export const passportOcrNoticeTone = (
   extracting: boolean,

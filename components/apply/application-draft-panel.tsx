@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
+import { cn } from "@/lib/utils";
 import { ClientDraftPanelSkeleton } from "@/components/client/client-loading";
 import { ApplyDocumentWizard } from "./draft/apply-document-wizard";
 import { DraftPanelError } from "./draft/draft-panel-error";
@@ -19,13 +20,21 @@ export function ApplicationDraftPanel({ applicationId }: { applicationId: string
     return <DraftPanelError error={draft.error} onRetry={() => void draft.load()} />;
   }
 
+  const actionIsAlert = draft.actionLive === "alert" && Boolean(draft.actionMsg);
+
   return (
     <div className="space-y-8">
-      {draft.actionMsg ? (
-        <p className="text-accent-foreground border-accent/30 bg-accent/15 border-b-2 border-l-accent px-3 py-2 text-sm">
-          {draft.actionMsg}
-        </p>
-      ) : null}
+      <p
+        role={actionIsAlert ? "alert" : "status"}
+        aria-live={actionIsAlert ? "assertive" : "polite"}
+        className={cn(
+          "text-accent-foreground border-accent/30 bg-accent/15 border-b-2 border-l-accent px-3 py-2 text-sm",
+          actionIsAlert ? "max-lg:hidden" : "max-lg:sr-only",
+          !draft.actionMsg && "lg:hidden",
+        )}
+      >
+        {draft.actionMsg ?? ""}
+      </p>
 
       <ApplyDocumentWizard
         applicationId={applicationId}
@@ -40,6 +49,7 @@ export function ApplicationDraftPanel({ applicationId }: { applicationId: string
         setSelectedMemberId={draft.setSelectedMemberId}
         waitForPassportExtract={draft.waitForPassportExtract}
         onSaved={() => void draft.load({ silent: true })}
+        passportExtractError={actionIsAlert ? draft.actionMsg : null}
       />
 
       <p className="text-muted-foreground text-center text-xs">

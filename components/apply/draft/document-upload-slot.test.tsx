@@ -47,9 +47,12 @@ describe("DocumentUploadSlot", () => {
       />,
     );
 
-    const alert = screen.getByRole("alert");
-    expect(alert).toHaveAttribute("aria-live", "assertive");
-    expect(alert.textContent).toMatch(/couldn't read/i);
+    const alerts = screen.getAllByRole("alert");
+    const assertive = alerts.find((node) => node.getAttribute("aria-live") === "assertive");
+    expect(assertive).toBeTruthy();
+    expect(assertive?.textContent).toMatch(/couldn't read/i);
+    const inline = alerts.find((node) => node.className.includes("lg:hidden"));
+    expect(inline?.textContent).toMatch(/couldn't read/i);
     expect(screen.getByText(/Previous file kept/i)).toBeInTheDocument();
     expect(screen.queryByText(/^Uploaded$/)).not.toBeInTheDocument();
 
@@ -173,9 +176,36 @@ describe("DocumentUploadSlot", () => {
 
     const notices = screen.getAllByText(/couldn't read everything/i);
     expect(notices).toHaveLength(1);
-    const status = screen.getByRole("status");
-    expect(status).toHaveTextContent(/couldn't read everything/i);
-    expect(status).toHaveClass("text-destructive");
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/couldn't read everything/i);
+    expect(alert).toHaveClass("text-destructive");
+  });
+
+  it("replaces the reading line with an extract error below lg and keeps that line for desktop", () => {
+    wrap(
+      <DocumentUploadSlot
+        label="Passport (bio page)"
+        description="JPEG"
+        currentDoc={doc}
+        docType="passport_copy"
+        applicationId="app-1"
+        uploading={false}
+        uploadPercent={null}
+        lastError={null}
+        ocrNotice="Reading your passport…"
+        ocrNoticeTone="status"
+        extractError="Invalid JSON response"
+        onUpload={() => undefined}
+        onCancelUpload={() => undefined}
+      />,
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("We couldn't read your passport. Upload a clearer photo of the bio page.");
+    expect(alert.className).toMatch(/lg:hidden/);
+    const reading = screen.getByRole("status");
+    expect(reading).toHaveTextContent("Reading your passport…");
+    expect(reading.className).toMatch(/max-lg:hidden/);
   });
 
   it("shows a complete OCR read with a check, not the red warning", () => {

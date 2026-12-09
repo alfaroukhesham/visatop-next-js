@@ -8,6 +8,7 @@ import {
   OCR_READING_COPY,
   OCR_SUCCEEDED_COPY,
   ocrStatusForDraftUi,
+  passportExtractErrorCopy,
   passportOcrNoticeTone,
   passportSlotOcrNotice,
 } from "./ocr-customer-copy";
@@ -40,6 +41,16 @@ describe("ocr-customer-copy", () => {
     expect(passportSlotOcrNotice("failed", false)).toMatch(/couldn't read your passport/i);
     expect(passportSlotOcrNotice("succeeded", false)).toBe(OCR_SUCCEEDED_COPY);
     expect(passportSlotOcrNotice("needs_manual", true)).toBe(OCR_READING_COPY);
+  });
+
+  it("maps extract failures to the real cause or a photo fix", () => {
+    expect(passportExtractErrorCopy("Too many extract requests.")).toBe("Too many extract requests.");
+    expect(passportExtractErrorCopy("Extraction is already in progress. Please wait and retry.")).toBe(
+      "Extraction is already in progress. Please wait and retry.",
+    );
+    expect(passportExtractErrorCopy("Invalid JSON response")).toBe(
+      "We couldn't read your passport. Upload a clearer photo of the bio page.",
+    );
   });
 
   it("uses a success tone only after a complete read", () => {
