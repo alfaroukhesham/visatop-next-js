@@ -6,7 +6,7 @@ export const LINK_INTENT_COOKIE_NAME = "vt_link_intent";
 /** §6 — 30 minutes */
 export const GUEST_LINK_INTENT_TTL_SEC = 1800;
 
-type Payload = { applicationId: string; exp: number };
+type Payload = { typ: "guest_link_intent"; applicationId: string; exp: number };
 
 /** `true` when signing / verification can run (UTF-8 length ≥ 32 bytes). */
 export function isGuestLinkIntentSecretConfigured(): boolean {
@@ -29,7 +29,11 @@ export function signGuestLinkIntent(
   const secret = opts?.secret ?? requireIntentSecret();
   const nowSec = opts?.nowSec ?? Math.floor(Date.now() / 1000);
   const exp = nowSec + GUEST_LINK_INTENT_TTL_SEC;
-  const payload = JSON.stringify({ applicationId, exp } satisfies Payload);
+  const payload = JSON.stringify({
+    typ: "guest_link_intent",
+    applicationId,
+    exp,
+  } satisfies Payload);
   const mac = createHmac("sha256", secret).update(payload, "utf8").digest();
   const pB64 = Buffer.from(payload, "utf8").toString("base64url");
   const mB64 = mac.toString("base64url");
@@ -66,12 +70,13 @@ export function verifyGuestLinkIntent(
   if (expectedMac.length !== gotMac.length || !timingSafeEqual(expectedMac, gotMac)) {
     return { ok: false };
   }
-  let data: Payload;
+  let data: { typ?: unknown; applicationId?: unknown; exp?: unknown; paymentId?: unknown };
   try {
-    data = JSON.parse(payload) as Payload;
+    data = JSON.parse(payload) as typeof data;
   } catch {
     return { ok: false };
   }
+  if ("paymentId" in data || data.typ !== "guest_link_intent") return { ok: false };
   if (typeof data.applicationId !== "string" || typeof data.exp !== "number") {
     return { ok: false };
   }
