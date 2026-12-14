@@ -342,6 +342,7 @@ describe("FincraInlineCheckout", () => {
       />,
     );
 
+    expect(await screen.findByText(/opening secure checkout in this window/i)).toBeInTheDocument();
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     const [, init] = vi.mocked(fetch).mock.calls[0]!;
     expect(JSON.parse(String(init?.body)).fincraMode).toBe("hosted");

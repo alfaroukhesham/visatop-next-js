@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FC } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FC } from "react";
 import { Loader2 } from "lucide-react";
 import { ClientButton } from "@/components/client/client-button";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
@@ -16,7 +16,7 @@ import {
   isFincraInlineFramePainted,
 } from "@/lib/payments/fincra-inline-watchdog";
 import { decideFincraInlineResume } from "@/lib/payments/fincra-inline-launch";
-import { detectInAppBrowser } from "@/lib/payments/in-app-browser";
+import { detectInAppBrowser, type TInAppBrowser } from "@/lib/payments/in-app-browser";
 import {
   claimFincraInlineReference,
   hasFincraInlineReferenceBeenOpened,
@@ -40,6 +40,13 @@ interface IFincraInlineCheckoutProps {
   onHostedRedirect: (redirectUrl: string) => void;
   onError: (message: string) => void;
 }
+
+const subscribeInAppBrowser = () => () => undefined;
+
+const readInAppBrowser = (): TInAppBrowser | null =>
+  detectInAppBrowser(typeof navigator === "undefined" ? null : navigator.userAgent);
+
+const readInAppBrowserOnServer = (): null => null;
 
 const parseCheckoutEnvelope = (
   raw: string,
@@ -84,13 +91,12 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   const watchdogRef = useRef<number | null>(null);
   const launchGenerationRef = useRef(0);
   const rescueShownRef = useRef(false);
-  const inAppAtStart = typeof navigator !== "undefined" && detectInAppBrowser(navigator.userAgent) !== null;
+  const inAppBrowser = useSyncExternalStore(subscribeInAppBrowser, readInAppBrowser, readInAppBrowserOnServer);
   const [preparing, setPreparing] = useState(() => !hasFincraInlineReferenceBeenOpened(checkout.reference));
   const [widgetOpen, setWidgetOpen] = useState(false);
   const [closed, setClosed] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [rescue, setRescue] = useState(false);
-  const [inAppOpening, setInAppOpening] = useState(inAppAtStart);
   if (confirming && (launchError !== null || rescue)) {
     if (launchError !== null) setLaunchError(null);
     if (rescue) setRescue(false);
@@ -123,7 +129,6 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
     widgetOpenRef.current = false;
     setWidgetOpen(false);
     setPreparing(false);
-    setInAppOpening(false);
     setClosed(false);
     setRescue(true);
     reportFincraCheckout({
@@ -195,7 +200,6 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
     } catch (err: unknown) {
       fallingBackRef.current = false;
       setPreparing(false);
-      setInAppOpening(false);
       widgetOpenRef.current = false;
       setWidgetOpen(false);
       setRescue(true);
@@ -333,7 +337,6 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
     if (inApp) {
       if (resumeStartedRef.current || widgetOpenRef.current) return;
       resumeStartedRef.current = true;
-      setInAppOpening(true);
       void fallbackToHosted();
       return;
     }
@@ -416,7 +419,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
             ) : preparing ? (
               <p className="text-muted-foreground text-center text-sm" role="status">
                 <Loader2 className="mr-2 inline size-4 animate-spin" />
-                {inAppOpening ? t("payment.fincraOpeningHosted") : t("payment.preparingCheckout")}
+                {inAppBrowser ? t("payment.fincraOpeningHosted") : t("payment.preparingCheckout")}
               </p>
             ) : (
               <div className="w-full space-y-3 text-center">
