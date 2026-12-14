@@ -12,7 +12,7 @@ interface IStaleResumeNoticeProps {
 }
 
 const resumeLinkClass =
-  "text-link text-sm font-semibold max-lg:inline-flex max-lg:min-h-11 max-lg:items-center";
+  "text-link text-sm font-semibold [@media(max-width:1024px)]:inline-flex [@media(max-width:1024px)]:min-h-11 [@media(max-width:1024px)]:items-center";
 
 const titleKey = (reason: TResumeLinkNoticeReason): string => {
   if (reason === "paid") return "resume.alreadyPaid";

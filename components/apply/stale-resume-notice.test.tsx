@@ -40,7 +40,10 @@ describe("StaleResumeNotice", () => {
       </CustomerI18nProvider>,
     );
     expect(screen.getByRole("heading", { name: "This application is already paid" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View status" })).toHaveAttribute("href", "/apply/track");
+    const status = screen.getByRole("link", { name: "View status" });
+    expect(status).toHaveAttribute("href", "/apply/track");
+    expect(status.className).toContain("[@media(max-width:1024px)]:min-h-11");
+    expect(status.className).not.toContain("max-lg:");
     expect(screen.getByTestId("stale-resume-whatsapp")).toHaveAttribute("href", SUPPORT_WHATSAPP_URL);
   });
 });
