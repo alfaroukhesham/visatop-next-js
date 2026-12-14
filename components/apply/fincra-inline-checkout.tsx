@@ -91,6 +91,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   const watchdogRef = useRef<number | null>(null);
   const launchGenerationRef = useRef(0);
   const rescueShownRef = useRef(false);
+  const unmountedRef = useRef(false);
   const inAppBrowser = useSyncExternalStore(subscribeInAppBrowser, readInAppBrowser, readInAppBrowserOnServer);
   const [preparing, setPreparing] = useState(() => !hasFincraInlineReferenceBeenOpened(checkout.reference));
   const [widgetOpen, setWidgetOpen] = useState(false);
@@ -121,7 +122,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
 
   const showRescueRef = useRef<(event: TFincraCheckoutReportEvent) => void>(() => undefined);
   showRescueRef.current = (event) => {
-    if (rescueShownRef.current) return;
+    if (unmountedRef.current || rescueShownRef.current) return;
     rescueShownRef.current = true;
     clearWatchdog();
     launchGenerationRef.current += 1;
@@ -142,12 +143,13 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
     (generation: number, startedAt: number) => {
       clearWatchdog();
       const tick = () => {
-        if (generation !== launchGenerationRef.current) return;
+        if (unmountedRef.current || generation !== launchGenerationRef.current) return;
         const painted = typeof document !== "undefined" && isFincraInlineFramePainted(document);
         const decision = decideFincraInlineWatchdog({
           elapsedMs: Date.now() - startedAt,
           painted,
         });
+        if (unmountedRef.current || generation !== launchGenerationRef.current) return;
         if (decision === "ready") {
           clearWatchdog();
           return;
@@ -156,6 +158,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
           showRescueRef.current("widget_timeout");
           return;
         }
+        if (unmountedRef.current || generation !== launchGenerationRef.current) return;
         watchdogRef.current = window.setTimeout(tick, FINCRA_INLINE_WATCHDOG_POLL_MS);
       };
       watchdogRef.current = window.setTimeout(tick, FINCRA_INLINE_WATCHDOG_POLL_MS);
@@ -327,6 +330,8 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
 
   useEffect(() => {
     return () => {
+      unmountedRef.current = true;
+      launchGenerationRef.current += 1;
       onLaunchFailedChangeRef.current?.(false);
       if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
     };

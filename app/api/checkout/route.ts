@@ -28,6 +28,7 @@ import { peekResolvedFxRateFromTx } from "@/lib/pricing/fx-usd-aed";
 import { resolveCheckoutOfferDecision } from "@/lib/payments/resolve-checkout-provider";
 import { createFincraCheckout, FincraProviderError } from "@/lib/payments/fincra-client";
 import { detectInAppBrowser, resolveFincraCheckoutMode } from "@/lib/payments/in-app-browser";
+import { fincraCheckoutReturnUrl } from "@/lib/payments/checkout-return-token";
 import { isTrustedFincraCheckoutUrl } from "@/lib/payments/fincra-embedded";
 import { fincraMinorToMajorNumber } from "@/lib/payments/fincra-amounts";
 import { buildFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
@@ -394,8 +395,7 @@ export async function POST(req: Request) {
           .where(eq(schema.payment.id, paymentId));
         await recordFincraAttemptReference(tx, { paymentId, merchantReference: attemptRef });
 
-        const encId = encodeURIComponent(primary.id);
-        const redirectUrl = appHref(`/apply/applications/${encId}/checkout/return`);
+        const redirectUrl = fincraCheckoutReturnUrl(primary.id, paymentId);
         const customerName = primary.fullName?.trim() || "VisaTop customer";
         const customerEmail = await resolveApplicantEmailTx(tx, primary);
         if (!customerEmail) {

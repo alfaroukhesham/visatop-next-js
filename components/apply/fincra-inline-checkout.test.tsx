@@ -36,6 +36,7 @@ vi.mock("@/lib/payments/fincra-inline", async () => {
   };
 });
 
+import { captureMessage } from "@sentry/nextjs";
 import { FincraInlineCheckout } from "./fincra-inline-checkout";
 import {
   FINCRA_INLINE_PAYMENT_METHODS,
@@ -351,5 +352,29 @@ describe("FincraInlineCheckout", () => {
       expect(onHostedRedirect).toHaveBeenCalledWith("https://checkout.fincra.com/pay/fb"),
     );
     userAgent.mockRestore();
+  });
+
+  it("does not rescue after the checkout unmounts", async () => {
+    vi.useFakeTimers();
+    try {
+      setFincraInlineWatchdogLimitMsForTests(0);
+      initialize.mockImplementation(() => undefined);
+      const view = render(
+        <FincraInlineCheckout
+          checkout={checkoutFor("pay_inline_retry-a1")}
+          applicationId="app-1"
+          onCompleted={() => undefined}
+          onClosed={() => undefined}
+          onHostedRedirect={() => undefined}
+          onError={() => undefined}
+        />,
+      );
+      vi.mocked(captureMessage).mockClear();
+      view.unmount();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(captureMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

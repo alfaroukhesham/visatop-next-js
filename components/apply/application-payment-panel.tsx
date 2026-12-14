@@ -18,6 +18,7 @@ import { apiHref } from "@/lib/app-href";
 import type { TResumeCheckoutSession } from "@/lib/payments/checkout-types";
 import { reportFincraCheckout } from "@/lib/payments/fincra-checkout-telemetry";
 import type { TFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
+import { isTrustedFincraCheckoutUrl } from "@/lib/payments/fincra-embedded";
 import { detectInAppBrowser } from "@/lib/payments/in-app-browser";
 
 interface IApplicationPaymentPanelProps {
@@ -104,6 +105,10 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
       }
       const data = res.data;
       if (data.kind === "fincra_redirect") {
+        if (!isTrustedFincraCheckoutUrl(data.redirectUrl)) {
+          setCheckoutError(t("checkout.errors.providerUnavailable"));
+          return;
+        }
         setFincraHostedUrl(data.redirectUrl);
         reportFincraCheckout({
           event: "hosted_redirect",
@@ -353,6 +358,10 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
           onZiinaEmbedded,
           onFincraInline,
           onFincraRedirect: (url) => {
+            if (!isTrustedFincraCheckoutUrl(url)) {
+              setCheckoutError(t("checkout.errors.providerUnavailable"));
+              return;
+            }
             setCheckoutError(null);
             setFincraInline(null);
             setFincraHostedUrl(url);

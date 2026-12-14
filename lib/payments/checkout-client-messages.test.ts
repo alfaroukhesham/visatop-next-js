@@ -59,6 +59,16 @@ describe("checkoutErrorToUserMessage", () => {
     expect(msg).toMatch(/payment partner is temporarily unavailable/i);
   });
 
+  it("maps fincra_pending_open instead of the English server sentence", () => {
+    const msg = checkoutErrorToUserMessage({
+      code: "CONFLICT",
+      message: "An open Fincra payment is still pending. Complete or wait for the existing transfer.",
+      details: { reason: "fincra_pending_open" },
+    });
+    expect(msg).toMatch(/still open/i);
+    expect(msg).not.toMatch(/An open Fincra payment/);
+  });
+
   it("ignores generic conflict server message", () => {
     const msg = checkoutErrorToUserMessage({
       code: "CONFLICT",

@@ -10,6 +10,7 @@ import { trackApplyPaymentCompleted } from "@/lib/analytics/gtag-client";
 import { fetchApiEnvelope } from "@/lib/portal/fetch-envelope";
 import { apiHref } from "@/lib/app-href";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
+import { PaymentWhatsAppHelp } from "@/components/apply/payment-whatsapp-help";
 
 type TAppPoll = {
   paymentStatus: string;
@@ -24,9 +25,17 @@ interface ICheckoutReturnClientProps {
   applicationId: string;
 }
 
+const TRANSIENT_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+const returnTokenHeaders = (): HeadersInit | undefined => {
+  if (typeof window === "undefined") return undefined;
+  const token = new URLSearchParams(window.location.search).get("crt");
+  return token ? { "x-checkout-return-token": token } : undefined;
+};
+
 export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicationId }) => {
   const t = useCustomerT();
-  const [message, setMessage] = useState(t("checkout.confirmingWithServers"));
+  const [message, setMessage] = useState(t("checkout.confirmingPayment"));
   const [observed, setObserved] = useState<{
     paymentStatus?: string | null;
     nationalityCode?: string | null;
@@ -58,17 +67,23 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
           return;
         }
 
-        await fetchApiEnvelope<{ reconciled?: boolean }>(
+        const headers = returnTokenHeaders();
+        const reconcile = await fetchApiEnvelope<{ reconciled?: boolean }>(
           apiHref(`/applications/${encodeURIComponent(applicationId)}/checkout/reconcile`),
-          { method: "POST" },
+          { method: "POST", headers },
         );
+        if (!reconcile.ok && TRANSIENT_STATUS.has(reconcile.status)) {
+          if (!cancelled) schedule(pollOnce);
+          return;
+        }
 
         const res = await fetchApiEnvelope<{ application: TAppPoll }>(
           apiHref(`/applications/${encodeURIComponent(applicationId)}`),
+          { headers },
         );
         if (cancelled) return;
         if (!res.ok) {
-          setMessage(res.error.message);
+          if (!cancelled) schedule(pollOnce);
           return;
         }
 
@@ -101,7 +116,7 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
         if (!cancelled) schedule(pollOnce);
       } catch (err) {
         if (isRedirectError(err)) throw err;
-        setMessage(t("checkout.confirmError"));
+        if (!cancelled) schedule(pollOnce);
       }
     };
 
@@ -121,6 +136,7 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
         currency={observed.currency}
       />
       <ClientCenteredStatus label={message} />
+      <PaymentWhatsAppHelp />
       <p className="text-center">
         <Link
           href={`/apply/applications/${encodeURIComponent(applicationId)}/payment`}

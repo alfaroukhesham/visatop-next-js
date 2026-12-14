@@ -12,6 +12,7 @@ export type CheckoutBlockReason =
   | "pricing_unavailable"
   | "provider_unavailable"
   | "below_minimum"
+  | "fincra_pending_open"
   | "unknown";
 
 export type CheckoutApiErrorShape = {
@@ -53,6 +54,8 @@ export const checkoutErrorToUserMessage = (
       return t("checkout.errors.providerUnavailable");
     case "below_minimum":
       return t("checkout.errors.belowMinimum");
+    case "fincra_pending_open":
+      return t("checkout.errors.fincraPendingOpen");
     case "unknown":
     default:
       if (

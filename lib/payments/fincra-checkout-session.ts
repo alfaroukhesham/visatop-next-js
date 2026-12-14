@@ -1,9 +1,9 @@
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
-import { appHref } from "@/lib/app-href";
 import type { DbTransaction } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { resolveApplicantEmailTx } from "@/lib/email/resolve-applicant-email";
 import { loadPartyMemberIds } from "@/lib/payments/ziina-checkout-session";
+import { fincraCheckoutReturnUrl } from "@/lib/payments/checkout-return-token";
 import {
   fincraCheckoutUrlFromPayCode,
   isTrustedFincraCheckoutUrl,
@@ -288,9 +288,7 @@ const createHostedCheckoutForOpenPayment = async (params: {
     return { kind: "unavailable", message: "Fincra checkout could not be prepared", httpStatus: 502 };
   }
 
-  const redirectUrl = appHref(
-    `/apply/applications/${encodeURIComponent(params.payRow.applicationId)}/checkout/return`,
-  );
+  const redirectUrl = fincraCheckoutReturnUrl(params.payRow.applicationId, params.payRow.id);
   try {
     const created = await createFincraCheckout({
       apiBaseUrl: prepared.cfg.apiBaseUrl,
