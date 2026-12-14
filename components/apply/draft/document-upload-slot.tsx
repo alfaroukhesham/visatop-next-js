@@ -8,7 +8,9 @@ import { ClientField } from "@/components/client/client-field";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
 import { apiHref, publicAsset } from "@/lib/app-href";
 import { customerUploadErrorMessage, customerUploadStateLabel } from "@/lib/apply/customer-upload-copy";
+import { passportExtractErrorCopy } from "@/lib/apply/ocr-customer-copy";
 import { formatRetryAfterWait } from "@/lib/applications/document-rate-limit";
+import { cn } from "@/lib/utils";
 import type { TDocumentUploadSource } from "@/lib/analytics/document-upload-events";
 import { MIME_BY_TYPE, type DocType, type PublicDocument, type TUploadSlotError } from "./types";
 
@@ -28,6 +30,8 @@ export interface IDocumentUploadSlotProps {
   ocrNotice?: string | null;
   /** Reading is status. A complete read is success. A partial read stays an alert. */
   ocrNoticeTone?: "status" | "success" | "alert";
+  /** Extract failure. Replaces the reading line below lg. Desktop keeps the page banner. */
+  extractError?: string | null;
   onUpload: (file: File, source: TDocumentUploadSource) => void;
   onCancelUpload: () => void;
 }
@@ -47,6 +51,7 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
   stackActions = false,
   ocrNotice = null,
   ocrNoticeTone = "alert",
+  extractError = null,
   onUpload,
   onCancelUpload,
 }) => {
@@ -68,7 +73,10 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
             }
           : undefined,
       )
-    : null;
+      : null;
+  const extractCopy = extractError ? passportExtractErrorCopy(extractError) : null;
+  const passport = docType === "passport_copy";
+  const mobileSlotError = passport ? (errorMessage ?? extractCopy) : null;
 
   useEffect(() => {
     if (!lastError) return;
@@ -145,10 +153,23 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
         </div>
       ) : null}
 
+      {mobileSlotError ? (
+        <div
+          className="text-destructive flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm lg:hidden"
+          role="alert"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="font-medium">{mobileSlotError}</span>
+        </div>
+      ) : null}
+
       {ocrNotice && !errorMessage ? (
         ocrNoticeTone === "status" ? (
           <div
-            className="text-foreground flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3 text-sm"
+            className={cn(
+              "text-foreground flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3 text-sm",
+              extractCopy && "max-lg:hidden",
+            )}
             role="status"
           >
             <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" aria-hidden />
@@ -156,7 +177,10 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
           </div>
         ) : ocrNoticeTone === "success" ? (
           <div
-            className="text-foreground flex items-start gap-2 rounded-xl border border-success/30 bg-success/10 p-3 text-sm"
+            className={cn(
+              "text-foreground flex items-start gap-2 rounded-xl border border-success/30 bg-success/10 p-3 text-sm",
+              extractCopy && "max-lg:hidden",
+            )}
             role="status"
           >
             <CheckCircle2 className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
@@ -164,8 +188,11 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
           </div>
         ) : (
           <div
-            className="text-destructive flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm"
-            role="status"
+            className={cn(
+              "text-destructive flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm",
+              extractCopy && "max-lg:hidden",
+            )}
+            role="alert"
           >
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span className="font-medium">{ocrNotice}</span>
@@ -236,12 +263,15 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
             aria-hidden
           />
           {errorMessage ? (
-            <div
-              className="text-destructive flex flex-col gap-2 py-1 text-sm"
-              role="alert"
-              aria-live="assertive"
-            >
-              <p className="flex items-start gap-2 font-medium">
+            <div className="text-destructive flex flex-col gap-2 py-1 text-sm">
+              <p
+                className={cn(
+                  "flex items-start gap-2 font-medium",
+                  passport && "max-lg:hidden",
+                )}
+                role="alert"
+                aria-live="assertive"
+              >
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{errorMessage}</span>
               </p>

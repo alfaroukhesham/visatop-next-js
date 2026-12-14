@@ -94,7 +94,12 @@ export function useApplicationDraft(applicationId: string) {
   const [error, setError] = useState<string | null>(null);
   const [lostCheckoutSession, setLostCheckoutSession] = useState(false);
   const appRef = useRef<PublicApplication | null>(null);
-  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [actionMsg, setActionMsgState] = useState<string | null>(null);
+  const [actionLive, setActionLive] = useState<"status" | "alert">("status");
+  const setActionMsg = useCallback((message: string | null, live: "status" | "alert" = "status") => {
+    setActionMsgState(message);
+    setActionLive(message ? live : "status");
+  }, []);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [nationalities, setNationalities] = useState<CatalogNationality[]>([]);
   const [wizardCursor, setWizardCursor] = useState<TApplyWizardCursor | null>(null);
@@ -304,7 +309,7 @@ export function useApplicationDraft(applicationId: string) {
       );
       updateMemberState(memberId, { extracting: false });
       if (!res.ok) {
-        setActionMsg(res.error.message);
+        setActionMsg(res.error.message, "alert");
         await load({ silent: true });
         return;
       }
@@ -327,7 +332,7 @@ export function useApplicationDraft(applicationId: string) {
     })();
     extractPromiseRef.current = work;
     await work;
-  }, [selectedMemberId, load, updateMemberState]);
+  }, [selectedMemberId, load, updateMemberState, setActionMsg]);
 
   const waitForPassportExtract = useCallback(async () => {
     await extractPromiseRef.current;
@@ -452,6 +457,7 @@ export function useApplicationDraft(applicationId: string) {
               document: translateDocumentSlot(slot, tRef.current).label,
             })
           : tRef.current("draft.actionMessages.documentUploaded"),
+        "status",
       );
       if (type === "passport_copy") {
         updateMemberState(memberId, { extractResult: null, extracting: true });
@@ -469,7 +475,7 @@ export function useApplicationDraft(applicationId: string) {
       }
       await load({ silent: true });
     },
-    [selectedMemberId, load, runExtract, updateMemberState, reportUploadFailure],
+    [selectedMemberId, load, runExtract, updateMemberState, reportUploadFailure, setActionMsg],
   );
 
   const cancelCheckout = useCallback(async () => {
@@ -485,7 +491,7 @@ export function useApplicationDraft(applicationId: string) {
     setActionMsg(tRef.current("draft.actionMessages.checkoutCancelled"));
     await load({ silent: true });
     return true;
-  }, [applicationId, load]);
+  }, [applicationId, load, setActionMsg]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -539,6 +545,7 @@ export function useApplicationDraft(applicationId: string) {
     error,
     lostCheckoutSession,
     actionMsg,
+    actionLive,
     setActionMsg,
     countdown,
     setCountdown,
