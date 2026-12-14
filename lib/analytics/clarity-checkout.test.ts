@@ -84,4 +84,34 @@ describe("trackClarityCheckout", () => {
       ["set", "in_app_browser", "facebook"],
     ]);
   });
+
+  it("tags Google and Android WebView checkouts and records render time", () => {
+    const calls: unknown[][] = [];
+    vi.stubGlobal("window", {
+      clarity: (...args: unknown[]) => {
+        calls.push(args);
+      },
+    });
+
+    trackClarityCheckout("hosted_redirect", "fincra", { path: "hosted", inApp: "google" });
+    trackClarityCheckout("widget_rendered", "fincra", {
+      path: "inline",
+      inApp: "android_webview",
+      renderMs: 840.4,
+    });
+
+    expect(calls).toEqual([
+      ["event", "hosted_redirect"],
+      ["set", "checkout_event", "hosted_redirect"],
+      ["set", "checkout_provider", "fincra"],
+      ["set", "checkout_path", "hosted"],
+      ["set", "in_app_browser", "google"],
+      ["event", "widget_rendered"],
+      ["set", "checkout_event", "widget_rendered"],
+      ["set", "checkout_provider", "fincra"],
+      ["set", "checkout_path", "inline"],
+      ["set", "in_app_browser", "android_webview"],
+      ["set", "widget_render_ms", "840"],
+    ]);
+  });
 });

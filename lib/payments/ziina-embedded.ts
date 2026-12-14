@@ -1,4 +1,7 @@
 export const ZIINA_CHECKOUT_ORIGIN = "https://pay.ziina.com";
+
+/** How long to wait after the iframe loads before treating a silent widget as not rendered. */
+export const ZIINA_WIDGET_READY_MS = 12_000;
 export const ZIINA_EMBEDDED_VERSION = "v1";
 export const ZIINA_PAYMENT_STATUS_EVENT = "ZIINA_PAYMENT_STATUS_CHANGE";
 

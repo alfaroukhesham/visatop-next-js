@@ -374,6 +374,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
           {embeddedUrl ? (
             <ZiinaEmbeddedCheckout
               embeddedUrl={embeddedUrl}
+              applicationId={applicationId}
               confirming={confirming}
               onCompleted={checkout.onZiinaCompleted}
               onFailed={checkout.onZiinaFailed}

@@ -31,6 +31,10 @@ export type TFunnelBeaconParams = {
   errorCode?: string | number | boolean | null;
   httpStatus?: string | number | boolean | null;
   reason?: string | number | boolean | null;
+  provider?: string | number | boolean | null;
+  inAppBrowser?: string | number | boolean | null;
+  checkoutPath?: string | number | boolean | null;
+  elapsedMs?: string | number | boolean | null;
 };
 
 const asOptionalString = (value: string | number | boolean | null | undefined): string | undefined => {
@@ -56,6 +60,10 @@ export const sendFunnelBeacon = (
     params.httpStatus <= 599
       ? params.httpStatus
       : undefined;
+  const elapsedMs =
+    typeof params?.elapsedMs === "number" && Number.isInteger(params.elapsedMs) && params.elapsedMs >= 0
+      ? params.elapsedMs
+      : undefined;
   const body = {
     eventId,
     eventName,
@@ -67,6 +75,10 @@ export const sendFunnelBeacon = (
     errorCode: asOptionalString(params?.errorCode),
     httpStatus,
     reason: asOptionalString(params?.reason) ?? asOptionalString(params?.failureReason),
+    provider: asOptionalString(params?.provider),
+    inAppBrowser: asOptionalString(params?.inAppBrowser),
+    checkoutPath: asOptionalString(params?.checkoutPath),
+    elapsedMs,
   };
   try {
     void fetch(apiHref("analytics/events"), {

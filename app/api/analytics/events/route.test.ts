@@ -204,6 +204,34 @@ describe("POST /api/analytics/events", () => {
     expect(recordFunnelEvent).not.toHaveBeenCalled();
   });
 
+  it("stores checkout widget context for widget_rendered", async () => {
+    const res = await POST(
+      post({
+        eventId: "11111111-1111-4111-8111-111111111111",
+        eventName: "widget_rendered",
+        sessionId: "22222222-2222-4222-8222-222222222222",
+        applicationId: "app-1",
+        provider: "fincra",
+        inAppBrowser: "google",
+        checkoutPath: "inline",
+        elapsedMs: 640,
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(recordFunnelEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        eventName: "widget_rendered",
+        applicationId: "app-1",
+        provider: "fincra",
+        inAppBrowser: "google",
+        checkoutPath: "inline",
+        elapsedMs: 640,
+        source: "client",
+      }),
+    );
+  });
+
   it("accepts upload failure fields on document_upload_failed", async () => {
     const res = await POST(
       post({
