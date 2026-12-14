@@ -77,6 +77,8 @@ export interface IApplyDocumentWizardProps {
   setSelectedMemberId: (memberId: string) => void;
   waitForPassportExtract: () => Promise<void>;
   onSaved: () => void;
+  /** Extract failure. The passport card shows it below lg; desktop keeps the banner. */
+  passportExtractError?: string | null;
 }
 
 const iconForSlot = (key: string): TReadyDocumentIcon => {
@@ -99,6 +101,7 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
   setSelectedMemberId,
   waitForPassportExtract,
   onSaved,
+  passportExtractError = null,
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
@@ -300,6 +303,7 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
             onCancelUpload={onCancelUpload}
             ocrNotice={passportSlotOcrNotice(passportOcrStatus, view.extracting, t)}
             ocrNoticeTone={passportOcrNoticeTone(view.extracting, passportOcrStatus)}
+            extractError={passportExtractError}
           />
           <div className="lg:hidden">
             <ApplyOrderTotal
