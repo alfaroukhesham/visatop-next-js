@@ -471,7 +471,7 @@ html:has([data-apply-sticky-cta]) {
   html:has([data-apply-sticky-total]) [data-wp-shell="footer"],
   html:has([data-apply-sticky-cta]) footer,
   html:has([data-apply-sticky-total]) footer {
-    margin-bottom: var(--apply-sticky-cta-height, 0px);
+    margin-bottom: calc(var(--apply-sticky-cta-height, 0px) + 3.5rem + 1rem);
   }
 
   [data-apply-ready-inline-previous] {
@@ -508,7 +508,7 @@ html:has([data-apply-sticky-cta]) {
 
   html:has([data-extras-sticky]) [data-wp-shell="footer"],
   html:has([data-extras-sticky]) footer {
-    margin-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+    margin-bottom: calc(var(--apply-sticky-cta-height, calc(9rem + env(safe-area-inset-bottom, 0px))) + 3.5rem + 1rem);
   }
 
   [data-apply-sticky-cta-portal] {

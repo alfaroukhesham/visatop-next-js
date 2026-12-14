@@ -9,11 +9,11 @@ const initialize = vi.fn();
 vi.mock("@/components/client/customer-i18n-provider", () => ({
   useCustomerT: () => (key: string) => {
     const map: Record<string, string> = {
-      "payment.preparingCheckout": "Preparing Secure Checkout...",
+      "payment.preparingCheckout": "Preparing secure checkout…",
       "payment.completeInWidget": "Complete your payment in the window.",
       "payment.fincraWindowClosed": "Payment window closed.",
-      "payment.continueFincraPayment": "Continue payment",
-      "payment.fincraLaunchFailed": "The payment window didn't open. Choose Continue payment to try again.",
+      "payment.continueFincraPayment": "Continue to checkout",
+      "payment.fincraLaunchFailed": "Checkout didn't open. Choose Continue to checkout to try again.",
       "payment.fincraOpeningHosted": "Opening secure checkout in this window.",
       "payment.fincraWatchdog": "The payment form didn't load. You can continue in this window.",
       "payment.fincraContinueHosted": "Continue to checkout",
@@ -97,7 +97,7 @@ describe("FincraInlineCheckout", () => {
       reference: "pay_inline_retry-a1",
       paymentMethods: ["card", "bank_transfer"],
     });
-    expect(screen.getByRole("button", { name: /continue payment/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /continue to checkout/i })).toBeDisabled();
   });
 
   it("POSTs /checkout for a fresh session after close instead of reusing the old reference", async () => {
@@ -133,7 +133,7 @@ describe("FincraInlineCheckout", () => {
     expect(onClosed).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Payment window closed.")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: /continue payment/i }));
+    await user.click(screen.getByRole("button", { name: /continue to checkout/i }));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     const [, init] = vi.mocked(fetch).mock.calls[0]!;
     expect(JSON.parse(String(init?.body))).toEqual({
@@ -159,7 +159,7 @@ describe("FincraInlineCheckout", () => {
     expect(onCompleted).not.toHaveBeenCalled();
   });
 
-  it("surfaces a checkout 409 as an inline error and keeps Continue payment for retry", async () => {
+  it("surfaces a checkout 409 as an inline error and keeps Continue to checkout for retry", async () => {
     const user = userEvent.setup();
     const onError = vi.fn();
     initialize.mockImplementation((options: { onClose: () => void }) => {
@@ -187,11 +187,11 @@ describe("FincraInlineCheckout", () => {
     );
 
     await waitFor(() => expect(initialize).toHaveBeenCalledTimes(1));
-    const retry = screen.getByRole("button", { name: /continue payment/i });
+    const retry = screen.getByRole("button", { name: /continue to checkout/i });
     await user.click(retry);
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
     expect(onError.mock.calls[0]?.[0]).toMatch(/cannot be started|refresh|retry/i);
-    expect(screen.getByRole("button", { name: /continue payment/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /continue to checkout/i })).toBeEnabled();
   });
 
   it("shows a failure message and leaves Continue enabled when initialize returns null", async () => {
@@ -297,7 +297,8 @@ describe("FincraInlineCheckout", () => {
       />,
     );
 
-    const fallback = await screen.findByRole("button", { name: /continue to checkout/i });
+    await screen.findByRole("alert");
+    const fallback = screen.getByRole("button", { name: /continue to checkout/i });
     await user.click(fallback);
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     const [, init] = vi.mocked(fetch).mock.calls[0]!;

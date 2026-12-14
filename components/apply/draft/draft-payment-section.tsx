@@ -20,7 +20,7 @@ import {
   APPLY_PRIMARY_CTA_ROW_CLASS,
   APPLY_STEP_PREVIOUS_CLASS,
 } from "@/components/apply/apply-primary-cta";
-import { APPLY_STICKY_CTA_MEDIA_QUERY } from "@/components/apply/apply-ready-continue";
+import { APPLY_PAYMENT_IN_VIEW_THRESHOLD, APPLY_STICKY_CTA_MEDIA_QUERY } from "@/components/apply/apply-ready-continue";
 import { useNarrowViewport } from "@/lib/client/use-narrow-viewport";
 import { FincraHostedFallback } from "../fincra-hosted-fallback";
 import { FincraInlineCheckout } from "../fincra-inline-checkout";
@@ -124,7 +124,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     if (!node || !compact) return;
     const observer = new IntersectionObserver(([entry]) => {
       setSectionInView(Boolean(entry?.isIntersecting));
-    }, { threshold: 0.2 });
+    }, { threshold: APPLY_PAYMENT_IN_VIEW_THRESHOLD });
     observer.observe(node);
     return () => observer.disconnect();
   }, [compact]);

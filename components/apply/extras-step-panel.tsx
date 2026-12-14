@@ -1,11 +1,14 @@
 import { AlertTriangle, ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import type { FC } from "react";
+import { useRef, type FC } from "react";
 import { ClientButton, ClientButtonLink } from "@/components/client/client-button";
 import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
 import { ExtrasBreakdown, type TExtrasVisaNameInput } from "@/components/apply/extras-breakdown";
 import { APPLY_STEP_PREVIOUS_CLASS } from "@/components/apply/apply-primary-cta";
+import { APPLY_STICKY_CTA_MEDIA_QUERY } from "@/components/apply/apply-ready-continue";
+import { useStickyCtaHeight } from "@/components/apply/use-sticky-cta-height";
 import { ExtrasContinueButton } from "@/components/apply/extras-continue-button";
+import { useNarrowViewport } from "@/lib/client/use-narrow-viewport";
 import { MessageWithAmounts } from "@/components/apply/message-with-amounts";
 import {
   extraByKey,
@@ -52,6 +55,9 @@ export const ExtrasStepPanel: FC<IExtrasStepPanelProps> = ({
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
+  const compact = useNarrowViewport(APPLY_STICKY_CTA_MEDIA_QUERY);
+  const stickyRef = useRef<HTMLDivElement>(null);
+  useStickyCtaHeight(stickyRef, compact);
   const pricesReady = Boolean(preview && !loading);
   const ctaDisabled = !pricesReady || updating || locked;
   const insurance = preview ? extraByKey(preview, "travel_insurance") : null;
@@ -192,8 +198,13 @@ export const ExtrasStepPanel: FC<IExtrasStepPanelProps> = ({
       <div className="hidden min-[1025px]:flex min-[1025px]:justify-end">
         <SkipExtras disabled={ctaDisabled} onClick={onSkip} />
       </div>
-      <div aria-hidden className="min-[1025px]:hidden h-[calc(9rem+env(safe-area-inset-bottom,0px))]" />
       <div
+        aria-hidden
+        className="min-[1025px]:hidden"
+        style={{ height: "var(--apply-sticky-cta-height, calc(9rem + env(safe-area-inset-bottom, 0px)))" }}
+      />
+      <div
+        ref={stickyRef}
         data-extras-sticky=""
         data-testid="extras-sticky-bar"
         className="min-[1025px]:hidden"

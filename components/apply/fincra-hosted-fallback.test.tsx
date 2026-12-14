@@ -10,8 +10,8 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "payment.fincraOpeningHosted": "Opening secure checkout in this window.",
       "payment.fincraWatchdog": "Checkout didn't load. You can continue in this window.",
       "payment.fincraContinueHosted": "Continue to checkout",
-      "payment.fincraCopyLink": "Copy payment link",
-      "payment.fincraLinkCopied": "Payment link copied.",
+      "payment.fincraCopyLink": "Copy checkout link",
+      "payment.fincraLinkCopied": "Checkout link copied.",
       "payment.fincraCopyFailed": "Couldn't copy. Press and hold the link to copy it.",
     };
     return map[key] ?? key;
@@ -77,6 +77,6 @@ describe("FincraHostedFallback", () => {
         onCopyLink={() => undefined}
       />,
     );
-    expect(document.querySelector("[aria-live='polite']")).toHaveTextContent("Payment link copied.");
+    expect(document.querySelector("[aria-live='polite']")).toHaveTextContent("Checkout link copied.");
   });
 });
