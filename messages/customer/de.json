@@ -334,7 +334,11 @@
     "fincraCopyLink": "Zahlungslink kopieren",
     "fincraLinkCopied": "Zahlungslink kopiert.",
     "fincraCopyFailed": "Kopieren fehlgeschlagen. Link gedrückt halten, um ihn zu kopieren.",
-    "fincraStillPreparing": "Das dauert meist nur wenige Sekunden. Bleiben Sie auf dieser Seite."
+    "fincraStillPreparing": "Das dauert meist nur wenige Sekunden. Bleiben Sie auf dieser Seite.",
+    "securePayment": "Sichere Zahlung",
+    "cancelPayment": "Abbrechen",
+    "editDetails": "Angaben bearbeiten",
+    "tryAgain": "Erneut versuchen"
   },
   "pay": {
     "payNowIncomplete": "Bezahlen Sie jetzt, um die Bearbeitung zu starten. Sie können verbleibende Angaben nach der Zahlung ergänzen.",

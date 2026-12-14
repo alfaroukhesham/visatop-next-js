@@ -334,7 +334,11 @@
     "fincraCopyLink": "Kwafi hanyar biya",
     "fincraLinkCopied": "An kwafi hanyar biya.",
     "fincraCopyFailed": "Ba a iya kwafe ba. Danna ka rike hanyar don kwafe ta.",
-    "fincraStillPreparing": "Wannan yana ɗaukar daƙiƙa kaɗan. Tsaya a wannan shafi."
+    "fincraStillPreparing": "Wannan yana ɗaukar daƙiƙa kaɗan. Tsaya a wannan shafi.",
+    "securePayment": "Biyan kuɗi mai tsaro",
+    "cancelPayment": "Soke",
+    "editDetails": "Gyara bayanai",
+    "tryAgain": "Sake gwadawa"
   },
   "pay": {
     "payNowIncomplete": "Biya yanzu don fara sarrafawa. Za ku iya ƙara sauran cikakkun bayanai bayan biya.",
