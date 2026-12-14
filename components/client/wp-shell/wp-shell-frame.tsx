@@ -21,6 +21,7 @@ import {
   WP_SHELL_LANG_OVERLAY_MIN_WIDTH_PX,
   resolveWpShellFrameHeight,
 } from "./wp-shell-frame-height";
+import { LANG_TRIGGER_TO_FOCUS_SOURCE } from "./wp-shell-lang-focus";
 import {
   WP_SHELL_NARROW_HEADER_CSS,
   WP_SHELL_OPEN_MENU_NARROW_CSS,
@@ -511,6 +512,14 @@ function buildSrcDoc(input: {
         return window.innerWidth >= ${WP_SHELL_LANG_OVERLAY_MIN_WIDTH_PX};
       }
 
+      ${LANG_TRIGGER_TO_FOCUS_SOURCE}
+
+      function closeLangMenuRestoreFocus() {
+        var trigger = langTriggerToFocus(document.activeElement, desktopLangOverlay());
+        closeLangMenuAndNotify();
+        if (trigger && trigger.focus) trigger.focus();
+      }
+
       injectLanguageSwitcher();
 
       // WP bakes "Time in UAE" into the cached layout HTML; refresh it live (WP format "D, d M y H:i", Asia/Dubai). en-US keeps "Sep" (en-GB gives "Sept").
@@ -563,7 +572,16 @@ function buildSrcDoc(input: {
         if (document.body.classList.contains("show-menu")) {
           setMenuOpen(false);
         }
-        if (desktopLangOverlay()) closeLangMenuAndNotify();
+        if (desktopLangOverlay()) closeLangMenuRestoreFocus();
+      });
+
+      document.addEventListener("focusout", function (e) {
+        if (!desktopLangOverlay() || !langMenuIsOpen()) return;
+        var switcher = e.target && e.target.closest ? e.target.closest("[data-vt-injected-lang-switcher]") : null;
+        if (!switcher) return;
+        var next = e.relatedTarget;
+        if (next && switcher.contains(next)) return;
+        closeLangMenuAndNotify();
       });
 
       window.addEventListener("message", function (event) {
@@ -577,7 +595,7 @@ function buildSrcDoc(input: {
             }
           }
           if (data.type === "wp-lang-menu-close") {
-            closeLangMenuAndNotify();
+            closeLangMenuRestoreFocus();
           }
         } catch (err) {}
       });
