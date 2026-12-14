@@ -1,9 +1,16 @@
-export type TInAppBrowser = "facebook" | "instagram" | "messenger" | "tiktok";
+export type TInAppBrowser =
+  | "facebook"
+  | "instagram"
+  | "messenger"
+  | "tiktok"
+  | "google"
+  | "android_webview";
 
 /**
- * Facebook, Instagram, Messenger, and TikTok webviews. Their user agents are
- * stable; the inline Fincra iframe is not. Match the in-app token, not the
- * word "Facebook" on a normal mobile browser.
+ * In-app webviews whose inline payment iframe is unreliable.
+ * Named apps are matched before the generic Android WebView token so
+ * Facebook, Instagram, Messenger, and TikTok keep their own labels.
+ * The Google app is `GSA/`. Other Android WebViews are `; wv)`.
  */
 export const detectInAppBrowser = (userAgent: string | null | undefined): TInAppBrowser | null => {
   const ua = userAgent ?? "";
@@ -14,6 +21,8 @@ export const detectInAppBrowser = (userAgent: string | null | undefined): TInApp
     return "messenger";
   }
   if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return "facebook";
+  if (/\bGSA\//i.test(ua)) return "google";
+  if (/;\s*wv\)/.test(ua)) return "android_webview";
   return null;
 };
 

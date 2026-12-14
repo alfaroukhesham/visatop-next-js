@@ -7,6 +7,7 @@ export type TClarityCheckoutEvent =
   | "widget_opened"
   | "widget_closed"
   | "widget_launch_failed"
+  | "widget_rendered"
   | "widget_timeout"
   | "fallback_hosted"
   | "hosted_redirect"
@@ -16,6 +17,8 @@ export type TClarityCheckoutEvent =
 export type TClarityCheckoutContext = {
   path?: "inline" | "hosted";
   inApp?: string;
+  /** Milliseconds from initialize (or iframe load) until the widget painted. */
+  renderMs?: number;
 };
 
 let lastSignature: string | null = null;
@@ -31,8 +34,13 @@ export const trackClarityCheckout = (
 ): void => {
   const path = context?.path;
   const inApp = context?.inApp;
-  const signature =
+  const renderMs =
+    typeof context?.renderMs === "number" && Number.isFinite(context.renderMs) && context.renderMs >= 0
+      ? Math.round(context.renderMs)
+      : undefined;
+  const base =
     path || inApp ? `${provider}:${event}:${path ?? ""}:${inApp ?? ""}` : `${provider}:${event}`;
+  const signature = renderMs === undefined ? base : `${base}:${renderMs}`;
   if (signature === lastSignature) return;
 
   const clarity = readClarity();
@@ -43,6 +51,7 @@ export const trackClarityCheckout = (
   clarity("set", "checkout_provider", provider);
   if (path) clarity("set", "checkout_path", path);
   if (inApp) clarity("set", "in_app_browser", inApp);
+  if (renderMs !== undefined) clarity("set", "widget_render_ms", String(renderMs));
 };
 
 export const resetClarityCheckoutTrackingForTests = (): void => {

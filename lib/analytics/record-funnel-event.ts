@@ -4,6 +4,7 @@ import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
 import { sanitizeAnalyticsDeviceType, type TAnalyticsDeviceType } from "@/lib/analytics/device-type";
 import { funnelEventMetadataFromFields } from "@/lib/analytics/funnel-event-metadata";
 import {
+  isCheckoutWidgetFunnelEvent,
   isPersistableFunnelEvent,
   paymentSucceededDedupEventId,
   shouldSkipClientFunnelPersist,
@@ -25,6 +26,10 @@ export type TRecordFunnelEventInput = {
   errorCode?: string | null;
   httpStatus?: number | null;
   reason?: string | null;
+  provider?: string | null;
+  inAppBrowser?: string | null;
+  checkoutPath?: string | null;
+  elapsedMs?: number | null;
   source: "client" | "server";
   occurredAt?: Date;
 };
@@ -58,6 +63,14 @@ const insertRow = async (
       errorCode: input.errorCode,
       httpStatus: input.httpStatus,
       reason: input.reason ?? input.failureReason,
+      ...(isCheckoutWidgetFunnelEvent(input.eventName)
+        ? {
+            provider: input.provider,
+            inAppBrowser: input.inAppBrowser,
+            checkoutPath: input.checkoutPath,
+            elapsedMs: input.elapsedMs,
+          }
+        : {}),
     }),
     source: input.source,
     occurredAt: input.occurredAt ?? new Date(),

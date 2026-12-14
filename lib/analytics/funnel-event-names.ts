@@ -1,8 +1,15 @@
 import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
 import {
+  sanitizeCheckoutWidgetElapsedMs,
+  sanitizeCheckoutWidgetInApp,
+  sanitizeCheckoutWidgetPath,
+  sanitizeCheckoutWidgetProvider,
   sanitizeFunnelErrorCode,
   sanitizeFunnelHttpStatus,
   sanitizeFunnelReason,
+  type TCheckoutWidgetInApp,
+  type TCheckoutWidgetPath,
+  type TCheckoutWidgetProvider,
 } from "@/lib/analytics/funnel-event-metadata";
 import { GUEST_LINK_EVENTS } from "@/lib/analytics/guest-link-events";
 import {
@@ -11,6 +18,20 @@ import {
 } from "@/lib/analytics/upload-funnel-event";
 
 export const FUNNEL_CHECKOUT_CREATED = "checkout_created";
+
+export const CHECKOUT_WIDGET_FUNNEL_EVENTS = [
+  "widget_rendered",
+  "widget_timeout",
+  "widget_launch_failed",
+  "script_failed",
+] as const;
+
+export type TCheckoutWidgetFunnelEvent = (typeof CHECKOUT_WIDGET_FUNNEL_EVENTS)[number];
+
+const CHECKOUT_WIDGET_FUNNEL_EVENT_SET = new Set<string>(CHECKOUT_WIDGET_FUNNEL_EVENTS);
+
+export const isCheckoutWidgetFunnelEvent = (eventName: string): eventName is TCheckoutWidgetFunnelEvent =>
+  CHECKOUT_WIDGET_FUNNEL_EVENT_SET.has(eventName);
 
 const APPLY_PERSISTABLE = Object.values(APPLY_FUNNEL_EVENTS).filter(
   (name) => name !== APPLY_FUNNEL_EVENTS.purchase,
@@ -21,6 +42,7 @@ const PERSISTABLE = new Set<string>([
   FUNNEL_CHECKOUT_CREATED,
   DOCUMENT_UPLOAD_FAILED,
   DOCUMENT_UPLOAD_CANCELLED,
+  ...CHECKOUT_WIDGET_FUNNEL_EVENTS,
   ...Object.values(GUEST_LINK_EVENTS),
 ]);
 
@@ -56,6 +78,10 @@ export type TBeaconPayload = {
   errorCode?: string;
   httpStatus?: number;
   reason?: string;
+  provider?: TCheckoutWidgetProvider;
+  inAppBrowser?: TCheckoutWidgetInApp;
+  checkoutPath?: TCheckoutWidgetPath;
+  elapsedMs?: number;
 };
 
 export type TParseBeaconResult =
@@ -120,6 +146,17 @@ export const parseBeaconPayload = (raw: unknown): TParseBeaconResult => {
   const errorCode = sanitizeFunnelErrorCode(rec.errorCode ?? rec.error_code);
   const httpStatus = sanitizeFunnelHttpStatus(rec.httpStatus ?? rec.http_status);
   const reason = sanitizeFunnelReason(rec.reason ?? rec.failure_reason ?? failureReason);
+  const checkoutWidget = isCheckoutWidgetFunnelEvent(eventName);
+  const provider = checkoutWidget ? sanitizeCheckoutWidgetProvider(rec.provider) : undefined;
+  const inAppBrowser = checkoutWidget
+    ? sanitizeCheckoutWidgetInApp(rec.inAppBrowser ?? rec.in_app_browser)
+    : undefined;
+  const checkoutPath = checkoutWidget
+    ? sanitizeCheckoutWidgetPath(rec.checkoutPath ?? rec.checkout_path)
+    : undefined;
+  const elapsedMs = checkoutWidget
+    ? sanitizeCheckoutWidgetElapsedMs(rec.elapsedMs ?? rec.elapsed_ms)
+    : undefined;
   return {
     ok: true,
     data: {
@@ -133,6 +170,10 @@ export const parseBeaconPayload = (raw: unknown): TParseBeaconResult => {
       ...(errorCode ? { errorCode } : {}),
       ...(httpStatus !== undefined ? { httpStatus } : {}),
       ...(reason ? { reason } : {}),
+      ...(provider ? { provider } : {}),
+      ...(inAppBrowser ? { inAppBrowser } : {}),
+      ...(checkoutPath ? { checkoutPath } : {}),
+      ...(elapsedMs !== undefined ? { elapsedMs } : {}),
     },
   };
 };

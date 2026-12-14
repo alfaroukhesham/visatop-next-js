@@ -103,6 +103,8 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   const launchGenerationRef = useRef(0);
   const rescueShownRef = useRef(false);
   const unmountedRef = useRef(false);
+  const widgetRenderedRef = useRef(false);
+  const watchdogStartedAtRef = useRef(0);
   const inAppBrowser = useSyncExternalStore(subscribeInAppBrowser, readInAppBrowser, readInAppBrowserOnServer);
   const [preparing, setPreparing] = useState(() => !hasFincraInlineReferenceBeenOpened(checkout.reference));
   const [widgetOpen, setWidgetOpen] = useState(false);
@@ -147,12 +149,27 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
       event,
       path: "inline",
       inApp: detectInAppBrowser(typeof navigator === "undefined" ? null : navigator.userAgent),
+      applicationId: applicationIdRef.current,
+    });
+  };
+
+  const reportWidgetRenderedRef = useRef<(elapsedMs: number) => void>(() => undefined);
+  reportWidgetRenderedRef.current = (elapsedMs) => {
+    if (unmountedRef.current || widgetRenderedRef.current) return;
+    widgetRenderedRef.current = true;
+    reportFincraCheckout({
+      event: "widget_rendered",
+      path: "inline",
+      inApp: detectInAppBrowser(typeof navigator === "undefined" ? null : navigator.userAgent),
+      applicationId: applicationIdRef.current,
+      elapsedMs,
     });
   };
 
   const armWatchdog = useCallback(
     (generation: number, startedAt: number) => {
       clearWatchdog();
+      watchdogStartedAtRef.current = startedAt;
       const tick = () => {
         if (unmountedRef.current || generation !== launchGenerationRef.current) return;
         const painted = typeof document !== "undefined" && isFincraInlineFramePainted(document);
@@ -163,6 +180,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
         if (unmountedRef.current || generation !== launchGenerationRef.current) return;
         if (decision === "ready") {
           clearWatchdog();
+          reportWidgetRenderedRef.current(Math.max(0, Date.now() - startedAt));
           return;
         }
         if (decision === "timeout") {
@@ -221,6 +239,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
         event: "widget_launch_failed",
         path: "hosted",
         inApp: detectInAppBrowser(typeof navigator === "undefined" ? null : navigator.userAgent),
+        applicationId: applicationIdRef.current,
       });
       onErrorRef.current(err instanceof Error ? err.message : tRef.current("checkout.errors.failedDot"));
     }
@@ -231,6 +250,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
     const generation = launchGenerationRef.current + 1;
     launchGenerationRef.current = generation;
     rescueShownRef.current = false;
+    widgetRenderedRef.current = false;
     setPreparing(true);
     setClosed(false);
     setLaunchError(null);
@@ -287,6 +307,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
       });
       if (typeof document !== "undefined" && isFincraInlineFramePainted(document)) {
         clearWatchdog();
+        reportWidgetRenderedRef.current(Math.max(0, Date.now() - watchdogStartedAtRef.current));
       }
     } catch {
       if (!stillCurrent()) return;

@@ -18,6 +18,10 @@ describe("isPersistableFunnelEvent", () => {
     expect(isPersistableFunnelEvent("document_upload_failed")).toBe(true);
     expect(isPersistableFunnelEvent("document_upload_cancelled")).toBe(true);
     expect(isPersistableFunnelEvent(FUNNEL_CHECKOUT_CREATED)).toBe(true);
+    expect(isPersistableFunnelEvent("widget_rendered")).toBe(true);
+    expect(isPersistableFunnelEvent("widget_timeout")).toBe(true);
+    expect(isPersistableFunnelEvent("widget_launch_failed")).toBe(true);
+    expect(isPersistableFunnelEvent("script_failed")).toBe(true);
     expect(isPersistableFunnelEvent(GUEST_LINK_EVENTS.submittedView)).toBe(true);
   });
 });
@@ -106,6 +110,46 @@ describe("parseBeaconPayload", () => {
         originalFilename: "IMG_1234.HEIC",
       }).ok,
     ).toBe(false);
+  });
+
+  it("keeps checkout widget context on widget_rendered", () => {
+    const parsed = parseBeaconPayload({
+      eventId: "11111111-1111-4111-8111-111111111111",
+      eventName: "widget_rendered",
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      applicationId: "app-1",
+      provider: "fincra",
+      inAppBrowser: "google",
+      checkoutPath: "inline",
+      elapsedMs: 840,
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.data).toMatchObject({
+      eventName: "widget_rendered",
+      applicationId: "app-1",
+      provider: "fincra",
+      inAppBrowser: "google",
+      checkoutPath: "inline",
+      elapsedMs: 840,
+    });
+  });
+
+  it("drops checkout context that is not on the allowlist", () => {
+    const parsed = parseBeaconPayload({
+      eventId: "11111111-1111-4111-8111-111111111111",
+      eventName: "widget_timeout",
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      applicationId: "app-1",
+      provider: "stripe",
+      inAppBrowser: "secret@mail.com",
+      checkoutPath: "popup",
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.data.provider).toBeUndefined();
+    expect(parsed.data.inAppBrowser).toBeUndefined();
+    expect(parsed.data.checkoutPath).toBeUndefined();
   });
 
   it("rejects unknown events and emails", () => {

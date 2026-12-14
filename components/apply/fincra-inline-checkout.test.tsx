@@ -396,15 +396,23 @@ describe("FincraInlineCheckout", () => {
     await screen.findByRole("alert");
     const fallback = screen.getByRole("button", { name: /continue to checkout/i });
     await user.click(fallback);
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    const hostedCalls = () =>
+      vi.mocked(fetch).mock.calls.filter(([, init]) => {
+        try {
+          return JSON.parse(String(init?.body ?? "")).fincraMode === "hosted";
+        } catch {
+          return false;
+        }
+      });
+    await waitFor(() => expect(hostedCalls()).toHaveLength(1));
+    const [, init] = hostedCalls()[0]!;
     expect(JSON.parse(String(init?.body))).toEqual({
       applicationId: "app-1",
       termsAccepted: true,
       fincraMode: "hosted",
     });
     expect(screen.getByRole("button", { name: /continue to checkout/i })).toBeDisabled();
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(hostedCalls()).toHaveLength(1);
     resolveFetch(
       new Response(JSON.stringify({ ok: true, data: { provider: "fincra", mode: "hosted", redirectUrl: "https://checkout.fincra.com/pay/x" } }), {
         status: 200,
@@ -472,6 +480,72 @@ describe("FincraInlineCheckout", () => {
       expect(captureMessage).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("records widget_rendered when the watchdog sees the fincra iframe and skips Sentry", async () => {
+    initialize.mockImplementation(() => undefined);
+    render(
+      <FincraInlineCheckout
+        checkout={checkoutFor("pay_inline_retry-a1")}
+        applicationId="app-1"
+        onCompleted={() => undefined}
+        onClosed={() => undefined}
+        onHostedRedirect={() => undefined}
+        onError={() => undefined}
+      />,
+    );
+    await waitFor(() => expect(initialize).toHaveBeenCalledTimes(1));
+
+    const modal = document.createElement("div");
+    modal.className = "fc--dist--modal";
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("src", "https://checkout.fincra.com/pay/fcr-p-abc");
+    iframe.getBoundingClientRect = () =>
+      ({
+        height: 480,
+        width: 320,
+        top: 0,
+        left: 0,
+        bottom: 480,
+        right: 320,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    modal.appendChild(iframe);
+    document.body.appendChild(modal);
+
+    try {
+      await waitFor(() => {
+        const matched = vi.mocked(fetch).mock.calls.some(([, init]) =>
+          String(init?.body ?? "").includes('"eventName":"widget_rendered"'),
+        );
+        expect(matched).toBe(true);
+      });
+      const raw = vi
+        .mocked(fetch)
+        .mock.calls.map(([, init]) => String(init?.body ?? ""))
+        .find((body) => body.includes("widget_rendered"));
+      const body = JSON.parse(raw ?? "{}") as {
+        applicationId?: string;
+        provider?: string;
+        inAppBrowser?: string;
+        checkoutPath?: string;
+        elapsedMs?: number;
+      };
+      expect(body).toMatchObject({
+        applicationId: "app-1",
+        provider: "fincra",
+        inAppBrowser: "none",
+        checkoutPath: "inline",
+      });
+      expect(body.elapsedMs).toEqual(expect.any(Number));
+      expect(body.elapsedMs).toBeGreaterThanOrEqual(0);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(captureMessage).not.toHaveBeenCalled();
+    } finally {
+      modal.remove();
     }
   });
 });

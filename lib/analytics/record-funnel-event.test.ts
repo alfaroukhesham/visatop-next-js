@@ -155,6 +155,48 @@ describe("recordFunnelEvent", () => {
     );
   });
 
+  it("stores checkout widget context on the funnel row metadata", async () => {
+    const values = vi.fn(() => ({
+      then(resolve: (value: unknown) => unknown) {
+        return Promise.resolve(resolve("awaited-without-on-conflict"));
+      },
+      onConflictDoNothing: vi.fn(() => ({
+        returning: async () => [{ eventId: "evt-widget-1" }],
+      })),
+    }));
+    const inner = {
+      insert: vi.fn(() => ({ values })),
+    };
+    const tx = {
+      transaction: vi.fn(async (fn: (sp: typeof inner) => Promise<unknown>) => fn(inner)),
+      insert: inner.insert,
+    };
+    const result = await recordFunnelEvent(tx as never, {
+      eventId: "evt-widget-1",
+      eventName: "widget_rendered",
+      sessionId: "sid-1",
+      applicationId: "app-1",
+      source: "client",
+      provider: "ziina",
+      inAppBrowser: "android_webview",
+      checkoutPath: "inline",
+      elapsedMs: 1200,
+    });
+    expect(result).toEqual({ stored: true, reason: "stored" });
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventName: "widget_rendered",
+        applicationId: "app-1",
+        metadata: {
+          provider: "ziina",
+          in_app_browser: "android_webview",
+          checkout_path: "inline",
+          elapsed_ms: 1200,
+        },
+      }),
+    );
+  });
+
   it("stores country and device, falling back country to nationality", async () => {
     const values = vi.fn(() => ({
       then(resolve: (value: unknown) => unknown) {
