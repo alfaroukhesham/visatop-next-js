@@ -53,10 +53,17 @@ describe("StickyWhatsAppButton", () => {
     }
   });
 
+  it("hides the button on home, matching main", () => {
+    for (const path of ["/", "/apply", "/visa-processing", "/visa-processing/apply"]) {
+      usePathname.mockReturnValue(path);
+      const { unmount } = render(<StickyWhatsAppButton label="WhatsApp support" />);
+      expect(screen.queryByRole("link", { name: "WhatsApp support" })).toBeNull();
+      unmount();
+    }
+  });
+
   it("renders the floating button on every apply step", () => {
     for (const path of [
-      "/",
-      "/apply",
       "/apply/start",
       "/apply/applications/app_1",
       "/apply/applications/app_1/extras",
@@ -87,7 +94,26 @@ describe("StickyWhatsAppButton", () => {
     expect(link).toHaveAttribute("href", SUPPORT_WHATSAPP_URL);
     expect(link).toHaveAttribute("aria-label", "WhatsApp support");
     expect(link).toHaveAttribute("data-whatsapp-fab-docked", "");
+    expect(link.className).toMatch(/\bsize-11\b/);
     expect(link.className).not.toMatch(/\bfixed\b/);
+    expect(link.parentElement).toHaveAttribute("data-whatsapp-fab-dock", "");
+    expect(link.parentElement?.className).toMatch(/\bpt-2\b/);
+  });
+
+  it("keeps a fixed corner button on apply routes when no sticky bar is mounted", async () => {
+    matchCompact();
+    usePathname.mockReturnValue("/apply/applications/app_1/payment");
+    const lane = document.createElement("div");
+    lane.setAttribute("data-apply-lane", "");
+    document.body.appendChild(lane);
+    render(<StickyWhatsAppButton label="WhatsApp support" />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const link = screen.getByRole("link", { name: "WhatsApp support" });
+    expect(lane.contains(link)).toBe(false);
+    expect(link.className).toMatch(/\bfixed\b/);
+    expect(link.className).toMatch(/right-4/);
   });
 
   it("keeps the corner button on non-apply routes at 1024px", () => {

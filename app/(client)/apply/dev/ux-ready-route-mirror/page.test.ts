@@ -18,8 +18,8 @@ describe("ux-ready-route-mirror fixture", () => {
     expect(source).toContain('phase="documents"');
   });
 
-  it("gives the standalone Previous the same AR documents offset as the actions row", () => {
-    expect(client).toContain('data-apply-documents-actions=""');
-    expect(client).toContain("<ApplyReadyPreviousButton");
+  it("does not render a second Previous beside the actions row", () => {
+    expect(client).not.toContain("ApplyReadyPreviousButton");
+    expect(client).toContain("previousLabel={t(\"common.previous\")}");
   });
 });
