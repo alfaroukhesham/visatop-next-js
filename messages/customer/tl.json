@@ -334,7 +334,11 @@
     "fincraCopyLink": "Kopyahin ang link ng bayad",
     "fincraLinkCopied": "Nakopya ang link ng bayad.",
     "fincraCopyFailed": "Hindi nakopya. Pindutin nang matagal ang link para kopyahin ito.",
-    "fincraStillPreparing": "Karaniwang ilang segundo lang ito. Manatili sa pahinang ito."
+    "fincraStillPreparing": "Karaniwang ilang segundo lang ito. Manatili sa pahinang ito.",
+    "securePayment": "Ligtas na pagbabayad",
+    "cancelPayment": "Kanselahin",
+    "editDetails": "I-edit ang mga detalye",
+    "tryAgain": "Subukan muli"
   },
   "pay": {
     "payNowIncomplete": "Magbayad na para magsimula ang processing. Puwede mong idagdag ang natitirang detalye pagkatapos magbayad.",

@@ -39,6 +39,7 @@ vi.mock("@/lib/payments/fincra-inline", async () => {
 import { captureMessage } from "@sentry/nextjs";
 import { FincraInlineCheckout } from "./fincra-inline-checkout";
 import {
+  claimFincraInlineReference,
   FINCRA_INLINE_PAYMENT_METHODS,
   resetFincraInlineWidgetLockForTests,
   type TFincraInlineCheckoutData,
@@ -272,6 +273,40 @@ describe("FincraInlineCheckout", () => {
 
     await waitFor(() => expect(onSession).toHaveBeenCalledWith(nextCheckout));
     expect(initialize).not.toHaveBeenCalled();
+  });
+
+  it("rotates an already launched reference and does not initialize it again", async () => {
+    claimFincraInlineReference("pay_inline_retry-a1");
+    const onSession = vi.fn();
+    const nextCheckout = checkoutFor("pay_inline_retry-a2");
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, data: nextCheckout }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(
+      <FincraInlineCheckout
+        resume
+        checkout={checkoutFor("pay_inline_retry-a1")}
+        applicationId="app-1"
+        onCompleted={() => undefined}
+        onClosed={() => undefined}
+        onSession={onSession}
+        onHostedRedirect={() => undefined}
+        onError={() => undefined}
+      />,
+    );
+
+    await waitFor(() => expect(onSession).toHaveBeenCalledWith(nextCheckout));
+    expect(initialize).not.toHaveBeenCalled();
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(JSON.parse(String(init?.body))).toEqual({
+      applicationId: "app-1",
+      termsAccepted: true,
+    });
+    expect(screen.queryByRole("button", { name: /continue to checkout/i })).not.toBeInTheDocument();
   });
 
   it("stops the spinner and posts one hosted fallback when the widget never paints", async () => {

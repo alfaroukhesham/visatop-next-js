@@ -446,9 +446,19 @@ html:has([data-apply-sticky-cta]) {
 
 /* Desktop keeps the FAB in the corner. The lift lives in the <=1024px block below. */
 
+/* The open payment form fills the content column. Hide the FAB at every width until it closes. */
+html:has([data-fincra-payment-panel]) a[data-whatsapp-fab] {
+  display: none;
+}
+
 /* Compact ready-step bar (portal, width <=1024px inclusive). Do not change theme-client-rise.
    Tailwind max-[1024px] compiles to (width < 1024px) and would miss 1024x768. */
 @media (max-width: 1024px) {
+  [data-fincra-payment-cancel] {
+    height: 2.75rem;
+    min-height: 2.75rem;
+  }
+
   /* Docked apply-route button sits in the sticky bar. The corner lift must not pull it back out. */
   a[data-whatsapp-fab-docked] {
     position: static !important;
@@ -511,11 +521,11 @@ html:has([data-apply-sticky-cta]) {
     bottom: calc(var(--apply-sticky-cta-height) + 1rem) !important;
   }
 
-  html:has(#draft-payment-section) {
+  html:has(#draft-payment-section):has([data-apply-sticky-cta]) {
     --apply-sticky-cta-height: calc(8.5rem + env(safe-area-inset-bottom, 0px));
   }
 
-  html:has(#draft-payment-section) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked]) {
+  html:has(#draft-payment-section):has([data-apply-sticky-cta]) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked]) {
     bottom: calc(var(--apply-sticky-cta-height) + 1rem) !important;
   }
 

@@ -334,7 +334,11 @@
     "fincraCopyLink": "Ödeme bağlantısını kopyala",
     "fincraLinkCopied": "Ödeme bağlantısı kopyalandı.",
     "fincraCopyFailed": "Kopyalanamadı. Kopyalamak için bağlantıya basılı tutun.",
-    "fincraStillPreparing": "Bu genellikle birkaç saniye sürer. Bu sayfada kalın."
+    "fincraStillPreparing": "Bu genellikle birkaç saniye sürer. Bu sayfada kalın.",
+    "securePayment": "Güvenli ödeme",
+    "cancelPayment": "İptal",
+    "editDetails": "Bilgileri düzenle",
+    "tryAgain": "Tekrar dene"
   },
   "pay": {
     "payNowIncomplete": "İşleme başlamak için şimdi ödeyin. Ödemeden sonra kalan bilgileri ekleyebilirsiniz.",

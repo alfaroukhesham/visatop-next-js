@@ -335,6 +335,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
       launchGenerationRef.current += 1;
       onLaunchFailedChangeRef.current?.(false);
       if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
+      releaseFincraInlineLaunch();
     };
   }, []);
 

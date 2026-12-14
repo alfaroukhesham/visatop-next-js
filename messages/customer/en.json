@@ -334,7 +334,11 @@
     "fincraCopyLink": "Copy checkout link",
     "fincraLinkCopied": "Checkout link copied.",
     "fincraCopyFailed": "Couldn't copy. Press and hold the link to copy it.",
-    "fincraStillPreparing": "This usually takes a few seconds. Stay on this page."
+    "fincraStillPreparing": "This usually takes a few seconds. Stay on this page.",
+    "securePayment": "Secure payment",
+    "cancelPayment": "Cancel",
+    "editDetails": "Edit details",
+    "tryAgain": "Try again"
   },
   "pay": {
     "payNowIncomplete": "Pay now to start processing. You can add remaining details after payment.",

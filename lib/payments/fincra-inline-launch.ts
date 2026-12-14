@@ -50,14 +50,14 @@ export const classifyFincraInlineLaunch = (input: {
 };
 
 /**
- * A page that restored an open Fincra checkout must rotate to a new `-aN` reference.
- * A reference already handed to the widget in this view launches as-is (Continue after close rotates server-side).
+ * A restored checkout, or a reference already handed to the widget, rotates to a
+ * new `-aN` reference. The consumed reference is never passed to `Fincra.initialize`.
  */
 export const decideFincraInlineResume = (params: {
   restoredOpenSession: boolean;
   referenceAlreadyLaunched: boolean;
 }): TFincraInlineResumeAction => {
-  if (params.restoredOpenSession && !params.referenceAlreadyLaunched) return "rotate";
+  if (params.restoredOpenSession || params.referenceAlreadyLaunched) return "rotate";
   return "launch";
 };
 

@@ -129,5 +129,11 @@ describe("StickyWhatsAppButton", () => {
     const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
     expect(css).not.toMatch(/\[data-apply-lane\]\s*\{[^}]*padding-right/);
     expect(css).toMatch(/a\[data-whatsapp-fab-docked\]/);
+    expect(css).toMatch(
+      /html:has\(#draft-payment-section\):has\(\[data-apply-sticky-cta\]\) a\[data-whatsapp-fab\]/,
+    );
+    expect(css).not.toMatch(
+      /html:has\(#draft-payment-section\) a\[data-whatsapp-fab\]:not\(\[data-whatsapp-fab-docked\]\) \{\s*bottom:/,
+    );
   });
 });
