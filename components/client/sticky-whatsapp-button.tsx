@@ -78,12 +78,14 @@ const DockedWhatsAppButton: FC<IDockedWhatsAppButtonProps> = ({ label }) => {
 
 const findApplyFabDock = (): HTMLElement | null => {
   const bars = document.querySelectorAll<HTMLElement>(STICKY_BAR_SELECTOR);
+  let dock: HTMLElement | null = null;
   for (const bar of bars) {
     if (bar.hidden) continue;
     if (getComputedStyle(bar).display === "none") continue;
-    return bar;
+    dock = bar;
+    break;
   }
-  return null;
+  return dock;
 };
 
 export const StickyWhatsAppButton: FC<IStickyWhatsAppButtonProps> = ({ label }) => {
@@ -110,7 +112,7 @@ export const StickyWhatsAppButton: FC<IStickyWhatsAppButtonProps> = ({ label }) 
     };
   }, [dockApply]);
 
-  if (hideOnHome) return null;
+  if (hideOnHome) return <></>;
 
   if (dockApply && dock) {
     return createPortal(<DockedWhatsAppButton label={label} />, dock);
