@@ -67,8 +67,12 @@ describe("FincraHostedFallback", () => {
         onCopyLink={() => undefined}
       />,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't copy");
-    expect(screen.getByText(href)).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't copy");
+    expect(alert).toHaveTextContent(href);
+    const linkText = alert.querySelector("span");
+    expect(linkText?.className).not.toContain("break-all");
+    expect(linkText?.querySelector("wbr")).toBeTruthy();
     rerender(
       <FincraHostedFallback
         variant="opening"

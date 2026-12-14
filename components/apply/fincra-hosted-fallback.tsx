@@ -1,8 +1,8 @@
 "use client";
 
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 import { ApplyCompactStickySlot } from "@/components/apply/apply-compact-sticky-slot";
-import { APPLY_PRIMARY_CTA_CLASS } from "@/components/apply/apply-primary-cta";
+import { APPLY_PRIMARY_CTA_CLASS, APPLY_PRIMARY_CTA_ROW_CLASS } from "@/components/apply/apply-primary-cta";
 import { APPLY_STICKY_CTA_MEDIA_QUERY } from "@/components/apply/apply-ready-continue";
 import { ClientButton } from "@/components/client/client-button";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
@@ -19,6 +19,8 @@ interface IFincraHostedFallbackProps {
   copied?: boolean;
   copyFailed?: boolean;
   onCopyLink?: () => void;
+  /** Compact only. Desktop keeps Previous outside this card. */
+  previous?: ReactNode;
 }
 
 export const FincraHostedFallback: FC<IFincraHostedFallbackProps> = ({
@@ -29,6 +31,7 @@ export const FincraHostedFallback: FC<IFincraHostedFallbackProps> = ({
   copied = false,
   copyFailed = false,
   onCopyLink,
+  previous = null,
 }) => {
   const t = useCustomerT();
   const compact = useNarrowViewport(APPLY_STICKY_CTA_MEDIA_QUERY);
@@ -57,15 +60,18 @@ export const FincraHostedFallback: FC<IFincraHostedFallbackProps> = ({
           )
         }
         sticky={
-          href ? (
-            <a href={href} className={cn(buttonVariants({ variant: "default" }), continueClass, "w-full")}>
-              {label}
-            </a>
-          ) : (
-            <ClientButton type="button" className={cn(continueClass, "w-full")} disabled={continuing} onClick={onContinue}>
-              {label}
-            </ClientButton>
-          )
+          <div className={APPLY_PRIMARY_CTA_ROW_CLASS}>
+            {href ? (
+              <a href={href} className={cn(buttonVariants({ variant: "default" }), continueClass, "w-full")}>
+                {label}
+              </a>
+            ) : (
+              <ClientButton type="button" className={cn(continueClass, "w-full")} disabled={continuing} onClick={onContinue}>
+                {label}
+              </ClientButton>
+            )}
+            {previous}
+          </div>
         }
       />
       {href && onCopyLink ? (
@@ -81,7 +87,18 @@ export const FincraHostedFallback: FC<IFincraHostedFallbackProps> = ({
       {copyFailed && href ? (
         <p role="alert" className="text-foreground text-sm">
           {t("payment.fincraCopyFailed")}
-          <span className="mt-1 block break-all text-start font-medium">{href}</span>
+          <span className="mt-1 block break-normal text-start font-medium">
+            {href.split(/([/?&=])/).map((part, index) =>
+              /[/?&=]/.test(part) ? (
+                <span key={index}>
+                  {part}
+                  <wbr />
+                </span>
+              ) : (
+                <span key={index}>{part}</span>
+              ),
+            )}
+          </span>
         </p>
       ) : null}
       <p className="sr-only" aria-live="polite">

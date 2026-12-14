@@ -152,7 +152,7 @@ export const ApplyReadyContinue: FC<IApplyReadyContinueProps> = ({
       className={APPLY_READY_CONTINUE_INLINE_CLASS}
     >
       {previousLabel && onPrevious ? (
-        <div className={APPLY_PRIMARY_CTA_ROW_CLASS}>
+        <div className={APPLY_PRIMARY_CTA_ROW_CLASS} data-apply-documents-actions="">
           <ApplyReadyPreviousButton inline onClick={onPrevious}>
             {previousLabel}
           </ApplyReadyPreviousButton>

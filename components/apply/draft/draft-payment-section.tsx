@@ -274,9 +274,9 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
           </div>
         }
         sticky={
-          <div className="flex w-full items-stretch gap-2">
-            {previousButton ? <div className="min-w-0 flex-1">{previousButton}</div> : null}
-            <div className="min-w-0 flex-[2]">{payCheckoutButton}</div>
+          <div className={APPLY_PRIMARY_CTA_ROW_CLASS}>
+            {previousButton}
+            {payCheckoutButton}
           </div>
         }
       />
@@ -360,6 +360,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
               copied={hostedLinkCopied}
               copyFailed={hostedCopyFailed}
               onCopyLink={() => void copyHostedLink()}
+              previous={compact ? previousButton : null}
             />
           ) : null}
 
@@ -398,7 +399,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         </div>
       )}
 
-      {onPrevious && !showUnpaidPay && !showPaddleRetry ? (
+      {onPrevious && !showUnpaidPay && !showPaddleRetry && !(compact && fincraHostedUrl) ? (
         <div className={cn(APPLY_PRIMARY_CTA_ROW_CLASS, "sm:justify-start")}>{previousButton}</div>
       ) : null}
 
