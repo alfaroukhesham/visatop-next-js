@@ -3,6 +3,7 @@
 import { useId, useState, type FC } from "react";
 import { AlertCircle } from "lucide-react";
 import { ClientButton } from "@/components/client/client-button";
+import { ApplyCompactStickySlot } from "@/components/apply/apply-compact-sticky-slot";
 import {
   APPLY_PRIMARY_CTA_CLASS,
   APPLY_PRIMARY_CTA_ROW_CLASS,
@@ -96,14 +97,28 @@ export const TravelDateStep: FC<ITravelDateStepProps> = ({
           <span>{error}</span>
         </p>
       ) : null}
-      <div className={APPLY_PRIMARY_CTA_ROW_CLASS}>
-        <ClientButton type="button" brand="white" className={APPLY_STEP_PREVIOUS_CLASS} onClick={onSkip}>
-          {t("start.travelDate.notSure")}
-        </ClientButton>
-        <ClientButton type="button" brand="cta" className={APPLY_PRIMARY_CTA_CLASS} onClick={continueWithDate}>
-          {t("start.travelDate.seeVisas")}
-        </ClientButton>
-      </div>
+      <ApplyCompactStickySlot
+        inline={
+          <div className={APPLY_PRIMARY_CTA_ROW_CLASS}>
+            <ClientButton type="button" brand="white" className={APPLY_STEP_PREVIOUS_CLASS} onClick={onSkip}>
+              {t("start.travelDate.notSure")}
+            </ClientButton>
+            <ClientButton type="button" brand="cta" className={APPLY_PRIMARY_CTA_CLASS} onClick={continueWithDate}>
+              {t("start.travelDate.seeVisas")}
+            </ClientButton>
+          </div>
+        }
+        sticky={
+          <div className={APPLY_PRIMARY_CTA_ROW_CLASS}>
+            <ClientButton type="button" brand="white" className={APPLY_STEP_PREVIOUS_CLASS} onClick={onSkip}>
+              {t("start.travelDate.notSure")}
+            </ClientButton>
+            <ClientButton type="button" brand="cta" className={APPLY_PRIMARY_CTA_CLASS} onClick={continueWithDate}>
+              {t("start.travelDate.seeVisas")}
+            </ClientButton>
+          </div>
+        }
+      />
     </div>
   );
 };

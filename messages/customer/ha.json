@@ -322,7 +322,9 @@
     "fincraWatchdog": "Fom ɗin biya bai loda ba. Kuna iya ci gaba a wannan taga.",
     "fincraContinueHosted": "Ci gaba zuwa biyan tsaro",
     "fincraCopyLink": "Kwafi hanyar biya",
-    "fincraLinkCopied": "An kwafi hanyar biya."
+    "fincraLinkCopied": "An kwafi hanyar biya.",
+    "fincraCopyFailed": "Ba a iya kwafe ba. Danna ka rike hanyar don kwafe ta.",
+    "fincraStillPreparing": "Wannan yana ɗaukar daƙiƙa kaɗan. Tsaya a wannan shafi."
   },
   "pay": {
     "payNowIncomplete": "Biya yanzu don fara sarrafawa. Za ku iya ƙara sauran cikakkun bayanai bayan biya.",
@@ -545,7 +547,10 @@
       "sdkFailed": "An kasa fara Paddle SDK",
       "failedDot": "Biyan kudi ya gaza.",
       "termsRequired": "Da fatan za a yarda da Sharuɗɗan Amfani na VisaTop kafin biya."
-    }
+    },
+    "stillConfirming": "Wannan yana ɗaukar daƙiƙa kaɗan. Tsaya a wannan shafi.",
+    "pollFailed": "Ba mu iya tabbatar da biyan ba. Sake gwadawa, ko rubuta mana a WhatsApp.",
+    "retry": "Sake gwadawa"
   },
   "expert": {
     "pageTitle": "Yi magana da Ƙwararren Visa",

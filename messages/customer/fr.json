@@ -322,7 +322,9 @@
     "fincraWatchdog": "Le formulaire de paiement ne s'est pas chargé. Vous pouvez continuer ici.",
     "fincraContinueHosted": "Continuer vers le paiement sécurisé",
     "fincraCopyLink": "Copier le lien de paiement",
-    "fincraLinkCopied": "Lien de paiement copié."
+    "fincraLinkCopied": "Lien de paiement copié.",
+    "fincraCopyFailed": "Copie impossible. Maintenez le lien appuyé pour le copier.",
+    "fincraStillPreparing": "Cela prend en général quelques secondes. Restez sur cette page."
   },
   "pay": {
     "payNowIncomplete": "Payez maintenant pour démarrer le traitement. Vous pourrez ajouter les informations restantes après le paiement.",
@@ -545,7 +547,10 @@
       "sdkFailed": "Échec de l'initialisation du SDK Paddle",
       "failedDot": "Le paiement a échoué.",
       "termsRequired": "Veuillez accepter les Conditions d'utilisation de VisaTop avant de payer."
-    }
+    },
+    "stillConfirming": "Cela prend en général quelques secondes. Restez sur cette page.",
+    "pollFailed": "Nous n'avons pas pu confirmer le paiement. Réessayez, ou écrivez-nous sur WhatsApp.",
+    "retry": "Réessayer"
   },
   "expert": {
     "pageTitle": "Parler à un expert visa",

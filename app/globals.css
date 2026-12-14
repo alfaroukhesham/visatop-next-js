@@ -455,7 +455,7 @@ html:has([data-apply-sticky-cta]) {
   }
 
   html:has([data-apply-sticky-cta]) a[data-whatsapp-fab] {
-    bottom: calc(7rem + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(var(--apply-sticky-cta-height, calc(5.5rem + env(safe-area-inset-bottom, 0px))) + 1rem) !important;
   }
 
   [data-apply-ready-section] {
@@ -490,12 +490,20 @@ html:has([data-apply-sticky-cta]) {
     padding-bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px));
   }
 
-  html:has([data-extras-sticky]) a[data-whatsapp-fab] {
-    bottom: calc(11rem + env(safe-area-inset-bottom, 0px)) !important;
+  html:has([data-extras-sticky]) {
+    --apply-sticky-cta-height: calc(9rem + env(safe-area-inset-bottom, 0px));
   }
 
-  html:has(#draft-payment-section) #draft-payment-section {
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  html:has([data-extras-sticky]) a[data-whatsapp-fab] {
+    bottom: calc(var(--apply-sticky-cta-height) + 1rem) !important;
+  }
+
+  html:has(#draft-payment-section) {
+    --apply-sticky-cta-height: calc(8.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  html:has(#draft-payment-section) a[data-whatsapp-fab] {
+    bottom: calc(var(--apply-sticky-cta-height) + 1rem) !important;
   }
 
   html:has([data-extras-sticky]) [data-wp-shell="footer"],
@@ -521,7 +529,7 @@ html:has([data-apply-sticky-cta]) {
   }
 
   html:has([data-apply-sticky-total]) a[data-whatsapp-fab] {
-    bottom: calc(10rem + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(var(--apply-sticky-cta-height, calc(8.5rem + env(safe-area-inset-bottom, 0px))) + 1rem) !important;
   }
 }
 

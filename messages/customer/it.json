@@ -322,7 +322,9 @@
     "fincraWatchdog": "Il modulo di pagamento non si è caricato. Può continuare in questa finestra.",
     "fincraContinueHosted": "Continua al pagamento sicuro",
     "fincraCopyLink": "Copia il link di pagamento",
-    "fincraLinkCopied": "Link di pagamento copiato."
+    "fincraLinkCopied": "Link di pagamento copiato.",
+    "fincraCopyFailed": "Copia non riuscita. Tieni premuto il link per copiarlo.",
+    "fincraStillPreparing": "Di solito bastano pochi secondi. Resti su questa pagina."
   },
   "pay": {
     "payNowIncomplete": "Paga ora per avviare l'elaborazione. Può aggiungere i dati rimanenti dopo il pagamento.",
@@ -545,7 +547,10 @@
       "sdkFailed": "Impossibile inizializzare l'SDK Paddle",
       "failedDot": "Pagamento non riuscito.",
       "termsRequired": "Accetta i Termini di utilizzo di VisaTop prima di pagare."
-    }
+    },
+    "stillConfirming": "Di solito bastano pochi secondi. Resti su questa pagina.",
+    "pollFailed": "Non siamo riusciti a confermare il pagamento. Riprovi, o scriveteci su WhatsApp.",
+    "retry": "Riprova"
   },
   "expert": {
     "pageTitle": "Parli con un esperto visti",

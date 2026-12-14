@@ -322,7 +322,9 @@
     "fincraWatchdog": "Das Zahlungsformular wurde nicht geladen. Sie können hier fortfahren.",
     "fincraContinueHosted": "Weiter zur sicheren Zahlung",
     "fincraCopyLink": "Zahlungslink kopieren",
-    "fincraLinkCopied": "Zahlungslink kopiert."
+    "fincraLinkCopied": "Zahlungslink kopiert.",
+    "fincraCopyFailed": "Kopieren fehlgeschlagen. Link gedrückt halten, um ihn zu kopieren.",
+    "fincraStillPreparing": "Das dauert meist nur wenige Sekunden. Bleiben Sie auf dieser Seite."
   },
   "pay": {
     "payNowIncomplete": "Bezahlen Sie jetzt, um die Bearbeitung zu starten. Sie können verbleibende Angaben nach der Zahlung ergänzen.",
@@ -545,7 +547,10 @@
       "sdkFailed": "Paddle-SDK konnte nicht initialisiert werden",
       "failedDot": "Zahlung fehlgeschlagen.",
       "termsRequired": "Bitte stimmen Sie den Nutzungsbedingungen von VisaTop zu, bevor Sie bezahlen."
-    }
+    },
+    "stillConfirming": "Das dauert meist nur wenige Sekunden. Bleiben Sie auf dieser Seite.",
+    "pollFailed": "Checkout konnte nicht bestätigt werden. Erneut versuchen oder uns auf WhatsApp schreiben.",
+    "retry": "Erneut versuchen"
   },
   "expert": {
     "pageTitle": "Mit einem Visa-Experten sprechen",

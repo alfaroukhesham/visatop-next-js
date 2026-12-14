@@ -7,6 +7,7 @@ import { useCustomerT } from "@/components/client/customer-i18n-provider";
 import { apiHref } from "@/lib/app-href";
 import { CheckoutErrorAlert } from "@/components/apply/checkout-error-alert";
 import { trackClarityCheckout } from "@/lib/analytics/clarity-checkout";
+import { CheckoutWaitProgress } from "@/components/apply/checkout-wait-progress";
 import { FincraHostedFallback } from "@/components/apply/fincra-hosted-fallback";
 import { checkoutErrorToUserMessage } from "@/lib/payments/checkout-client-messages";
 import { reportFincraCheckout, type TFincraCheckoutReportEvent } from "@/lib/payments/fincra-checkout-telemetry";
@@ -422,10 +423,13 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
                 onContinue={() => void fallbackToHosted()}
               />
             ) : preparing ? (
-              <p className="text-muted-foreground text-center text-sm" role="status">
-                <Loader2 className="mr-2 inline size-4 animate-spin" />
-                {inAppBrowser ? t("payment.fincraOpeningHosted") : t("payment.preparingCheckout")}
-              </p>
+              <div className="w-full space-y-3">
+                <p className="text-muted-foreground text-center text-sm" role="status">
+                  <Loader2 className="mr-2 inline size-4 animate-spin" />
+                  {inAppBrowser ? t("payment.fincraOpeningHosted") : t("payment.preparingCheckout")}
+                </p>
+                <CheckoutWaitProgress active label={t("payment.fincraStillPreparing")} />
+              </div>
             ) : (
               <div className="w-full space-y-3 text-center">
                 {launchError ? null : (

@@ -322,7 +322,9 @@
     "fincraWatchdog": "Ödeme formu yüklenmedi. Bu pencerede devam edebilirsiniz.",
     "fincraContinueHosted": "Güvenli ödemeye devam et",
     "fincraCopyLink": "Ödeme bağlantısını kopyala",
-    "fincraLinkCopied": "Ödeme bağlantısı kopyalandı."
+    "fincraLinkCopied": "Ödeme bağlantısı kopyalandı.",
+    "fincraCopyFailed": "Kopyalanamadı. Kopyalamak için bağlantıya basılı tutun.",
+    "fincraStillPreparing": "Bu genellikle birkaç saniye sürer. Bu sayfada kalın."
   },
   "pay": {
     "payNowIncomplete": "İşleme başlamak için şimdi ödeyin. Ödemeden sonra kalan bilgileri ekleyebilirsiniz.",
@@ -545,7 +547,10 @@
       "sdkFailed": "Paddle SDK başlatılamadı",
       "failedDot": "Ödeme başarısız oldu.",
       "termsRequired": "Ödemeye geçmeden önce VisaTop Kullanım Koşulları'nı kabul edin."
-    }
+    },
+    "stillConfirming": "Bu genellikle birkaç saniye sürer. Bu sayfada kalın.",
+    "pollFailed": "Ödemeyi doğrulayamadık. Yeniden deneyin veya WhatsApp'tan yazın.",
+    "retry": "Yeniden dene"
   },
   "expert": {
     "pageTitle": "Vize Uzmanıyla Konuşun",
