@@ -179,6 +179,21 @@ describe("DocumentUploadSlot", () => {
   });
 
   it("names type, size, network, and server when a replacement upload fails", () => {
+    const liveAlerts = (width: "narrow" | "wide") =>
+      screen.getAllByRole("alert").filter((node) => {
+        const classes = node.className.split(/\s+/);
+        const hiddenNarrow = classes.includes("max-lg:hidden");
+        const hiddenWide = classes.includes("lg:hidden");
+        return width === "narrow" ? !hiddenNarrow : !hiddenWide;
+      });
+    const expectOneReason = (reason: string) => {
+      for (const width of ["narrow", "wide"] as const) {
+        const live = liveAlerts(width);
+        expect(live).toHaveLength(1);
+        expect(live[0]).toHaveTextContent(reason);
+      }
+      expect(screen.getByText(/Previous file kept|تم الإبقاء على الملف السابق/i).closest("[role='alert']")).toBeNull();
+    };
     const cases = [
       ["UNSUPPORTED_TYPE", "Use a JPEG, PNG, HEIC photo, or a single-page PDF."],
       ["FILE_TOO_LARGE", "File exceeds 8MB limit."],
@@ -200,11 +215,28 @@ describe("DocumentUploadSlot", () => {
           onCancelUpload={() => undefined}
         />,
       );
-      const alert = screen.getAllByRole("alert").find((node) => node.textContent?.includes(reason));
-      expect(alert).toBeTruthy();
-      expect(alert).toHaveTextContent(/Previous file kept/i);
+      expectOneReason(reason);
       view.unmount();
     }
+
+    const passport = wrap(
+      <DocumentUploadSlot
+        label="Passport (bio page)"
+        description="JPEG"
+        currentDoc={doc}
+        docType="passport_copy"
+        applicationId="app-1"
+        uploading={false}
+        uploadPercent={null}
+        lastError={{ code: "NETWORK" }}
+        onUpload={() => undefined}
+        onCancelUpload={() => undefined}
+      />,
+    );
+    expectOneReason("Upload failed. Check your connection and try again.");
+    expect(liveAlerts("narrow")[0].className).toContain("lg:hidden");
+    expect(liveAlerts("wide")[0].className).toContain("max-lg:hidden");
+    passport.unmount();
 
     render(
       <CustomerI18nProvider locale="ar" messages={ar} fallback={en}>
@@ -222,9 +254,7 @@ describe("DocumentUploadSlot", () => {
         />
       </CustomerI18nProvider>,
     );
-    expect(
-      screen.getAllByRole("alert").some((node) => node.textContent?.includes("فشل الرفع. تحقق من الاتصال")),
-    ).toBe(true);
+    expectOneReason("فشل الرفع. تحقق من الاتصال ثم أعد المحاولة.");
   });
 
   it("uses full-width 44px-tall actions and masks the passport example", () => {

@@ -248,7 +248,6 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
         <div className="border-secondary/20 bg-secondary/5 space-y-2 rounded-xl border p-3" data-clarity-mask="true">
           <p
             className={`inline-flex items-center gap-1 text-sm font-semibold ${lastError ? "text-destructive" : "text-success"}`}
-            {...(lastError ? { role: "alert" as const } : {})}
           >
             {lastError ? (
               <AlertTriangle className="size-4 shrink-0" aria-hidden />
