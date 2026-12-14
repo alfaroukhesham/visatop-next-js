@@ -47,9 +47,11 @@ export const UxReadyRouteMirrorClient: FC = () => {
         <ShieldCheck className="size-4 shrink-0" aria-hidden />
         {t("wizard.encrypted")}
       </p>
-      <ApplyReadyPreviousButton inline hidden={compactCta} onClick={() => undefined}>
-        {t("common.previous")}
-      </ApplyReadyPreviousButton>
+      <div data-apply-documents-actions="" hidden={compactCta}>
+        <ApplyReadyPreviousButton inline onClick={() => undefined}>
+          {t("common.previous")}
+        </ApplyReadyPreviousButton>
+      </div>
       <ApplyReadyContinue
         previousLabel={t("common.previous")}
         compactShortLabel={t("common.continue")}

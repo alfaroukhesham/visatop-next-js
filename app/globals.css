@@ -449,9 +449,11 @@ html:has([data-apply-sticky-cta]) {
 /* Compact ready-step bar (portal, width <=1024px inclusive). Do not change theme-client-rise.
    Tailwind max-[1024px] compiles to (width < 1024px) and would miss 1024x768. */
 @media (max-width: 1024px) {
-  /* The FAB stays on the physical right. Keep inputs and the calendar out of that lane. */
-  [data-apply-lane] {
-    padding-right: calc(3.5rem + 1rem + 0.5rem) !important;
+  /* Docked apply-route button sits in the sticky bar. The corner lift must not pull it back out. */
+  a[data-whatsapp-fab-docked] {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
   }
 
   html:has([data-apply-sticky-cta]) {
