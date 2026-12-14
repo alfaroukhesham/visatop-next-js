@@ -19,6 +19,7 @@ import type { TResumeCheckoutSession } from "@/lib/payments/checkout-types";
 import { reportFincraCheckout } from "@/lib/payments/fincra-checkout-telemetry";
 import type { TFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
 import { isTrustedFincraCheckoutUrl } from "@/lib/payments/fincra-embedded";
+import { presentFincraResume } from "@/lib/payments/fincra-payment-frame";
 import { detectInAppBrowser } from "@/lib/payments/in-app-browser";
 
 interface IApplicationPaymentPanelProps {
@@ -44,6 +45,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   const [fincraInline, setFincraInline] = useState<TFincraInlineCheckoutData | null>(null);
   const [fincraHostedUrl, setFincraHostedUrl] = useState<string | null>(null);
   const [fincraResume, setFincraResume] = useState(false);
+  const [fincraFrameOpen, setFincraFrameOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [showPaddleRetry, setShowPaddleRetry] = useState(false);
   const draft = useApplicationDraft(applicationId);
@@ -122,6 +124,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
         setShowPaddleRetry(false);
         setFincraResume(true);
         setFincraInline(data.checkout);
+        if (presentFincraResume(data.kind) === "summary") setFincraFrameOpen(false);
         return;
       }
       if (data.kind === "open") {
@@ -216,6 +219,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
       setEmbeddedUrl(null);
       setFincraHostedUrl(null);
       setFincraResume(false);
+      setFincraFrameOpen(true);
       setFincraInline(session);
       void loadDraft({ silent: true });
     },
@@ -228,7 +232,20 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
 
   const onFincraClosed = useCallback(() => {
     setConfirming(false);
+    setFincraFrameOpen(false);
+    setFincraResume(true);
   }, []);
+
+  const onTryFincraAgain = useCallback(() => {
+    setCheckoutError(null);
+    setFincraResume(true);
+    setFincraFrameOpen(true);
+  }, []);
+
+  const onEditFincraDetails = useCallback(() => {
+    setFincraFrameOpen(false);
+    router.push(documentsPath);
+  }, [documentsPath, router]);
 
   const onZiinaCompleted = useCallback(() => {
     pollUntilPaid();
@@ -259,6 +276,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     setFincraInline(null);
     setFincraHostedUrl(null);
     setFincraResume(false);
+    setFincraFrameOpen(false);
     setConfirming(false);
     setShowPaddleRetry(false);
     pollCleanupRef.current?.();
@@ -282,14 +300,10 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
 
   useEffect(() => {
     if (!quote) return;
-    const open =
-      app?.paymentStatus === "checkout_created" ||
-      Boolean(embeddedUrl) ||
-      Boolean(fincraInline) ||
-      Boolean(fincraHostedUrl);
+    const open = Boolean(embeddedUrl) || Boolean(fincraHostedUrl) || fincraFrameOpen || confirming;
     quote.setCheckoutSessionOpen(open);
     return () => quote.setCheckoutSessionOpen(false);
-  }, [quote, app?.paymentStatus, embeddedUrl, fincraHostedUrl, fincraInline]);
+  }, [quote, embeddedUrl, fincraHostedUrl, fincraFrameOpen, confirming]);
 
   if (draft.loading) {
     return <ClientDraftPanelSkeleton />;
@@ -391,6 +405,9 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
         fincraInline={fincraInline}
         fincraHostedUrl={fincraHostedUrl}
         fincraResume={fincraResume}
+        fincraFrameOpen={fincraInline ? fincraFrameOpen : undefined}
+        onEditFincraDetails={onEditFincraDetails}
+        onTryFincraAgain={onTryFincraAgain}
         confirming={confirming}
         sessionLoading={sessionLoading}
         showPaddleRetry={app.paymentStatus === "checkout_created" && showPaddleRetry}

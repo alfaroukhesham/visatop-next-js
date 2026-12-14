@@ -334,7 +334,11 @@
     "fincraCopyLink": "نسخ رابط الدفع",
     "fincraLinkCopied": "تم نسخ رابط الدفع.",
     "fincraCopyFailed": "تعذر النسخ. اضغط مطولاً على الرابط لنسخه.",
-    "fincraStillPreparing": "يستغرق هذا عادة بضع ثوانٍ. ابق في هذه الصفحة."
+    "fincraStillPreparing": "يستغرق هذا عادة بضع ثوانٍ. ابق في هذه الصفحة.",
+    "securePayment": "دفع آمن",
+    "cancelPayment": "إلغاء",
+    "editDetails": "تعديل البيانات",
+    "tryAgain": "حاول مرة أخرى"
   },
   "pay": {
     "payNowIncomplete": "ادفع الآن لبدء المعالجة. يمكنك إضافة التفاصيل المتبقية بعد الدفع.",

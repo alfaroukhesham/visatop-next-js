@@ -21,6 +21,10 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "payment.leaveCheckoutFailed": "We couldn't cancel this payment. Stay on this page and try again.",
       "payment.confirmingLeaveBlocked": "Confirming your payment…",
       "payment.cancelAndReset": "Cancel & Reset",
+      "payment.securePayment": "Secure payment",
+      "payment.cancelPayment": "Cancel",
+      "payment.editDetails": "Edit details",
+      "payment.tryAgain": "Try again",
       "payment.initiatePaymentTitle": "Pay",
       "pay.payNowIncomplete": "Pay now",
       "checkout.errors.termsRequired": "Please agree to VisaTop's Terms of Use before paying.",
@@ -319,5 +323,56 @@ describe("DraftPaymentSection terms error", () => {
     const reset = screen.getByRole("button", { name: "Cancel & Reset" });
     expect(reset).toHaveClass("justify-start", "min-h-11", "self-start", "px-0");
     expect(reset.parentElement).toHaveClass("justify-start");
+  });
+
+  it("keeps a closed Fincra checkout on the summary and returns there after Cancel", async () => {
+    const user = userEvent.setup();
+    const onTryFincraAgain = vi.fn();
+    const onEditFincraDetails = vi.fn();
+    const onFincraClosed = vi.fn();
+    const props = {
+      applicationId: "app-1",
+      app: { ...app, paymentStatus: "checkout_created" as const },
+      paymentReadiness: "ready" as const,
+      requiredSlotKeys: [],
+      uploadedTypes: [],
+      countdown: null,
+      checkoutError: null,
+      onDismissCheckoutError: () => undefined,
+      onCancelCheckout: () => undefined,
+      checkout: { ...checkout, onFincraClosed },
+      embeddedUrl: null,
+      fincraInline: { reference: "pay_1" } as TFincraInlineCheckoutData,
+      fincraFrameOpen: false,
+      onEditFincraDetails,
+      onTryFincraAgain,
+      confirming: false,
+      sessionLoading: false,
+      showPaddleRetry: false,
+      termsAccepted: true,
+      onTermsAcceptedChange: () => undefined,
+      termsError: null,
+      onTermsError: () => undefined,
+    };
+    const view = render(<DraftPaymentSection {...props} />);
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("fincra-frame")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit details" }));
+    expect(onEditFincraDetails).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onTryFincraAgain).toHaveBeenCalledTimes(1);
+
+    view.rerender(<DraftPaymentSection {...props} fincraFrameOpen />);
+    expect(screen.getByText("Secure payment")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onFincraClosed).toHaveBeenCalledTimes(1);
+
+    view.rerender(<DraftPaymentSection {...props} fincraFrameOpen={false} />);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit details" })).toBeInTheDocument();
+    expect(screen.queryByText("Secure payment")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

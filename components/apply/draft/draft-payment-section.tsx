@@ -24,6 +24,7 @@ import { APPLY_PAYMENT_IN_VIEW_THRESHOLD, APPLY_STICKY_CTA_MEDIA_QUERY } from "@
 import { useNarrowViewport } from "@/lib/client/use-narrow-viewport";
 import { FincraHostedFallback } from "../fincra-hosted-fallback";
 import { FincraInlineCheckout } from "../fincra-inline-checkout";
+import { FincraPaymentPanel } from "../fincra-payment-panel";
 import { ZiinaEmbeddedCheckout } from "../ziina-embedded-checkout";
 import { PaymentWhatsAppHelp } from "../payment-whatsapp-help";
 import type { TFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
@@ -62,6 +63,10 @@ interface IDraftPaymentSectionProps {
   fincraHostedUrl?: string | null;
   /** Restored Fincra session: rotate the attempt reference before opening the widget. */
   fincraResume?: boolean;
+  /** True shows the in-page payment frame. False keeps the summary without opening it. */
+  fincraFrameOpen?: boolean;
+  onEditFincraDetails?: () => void;
+  onTryFincraAgain?: () => void;
   confirming: boolean;
   sessionLoading: boolean;
   showPaddleRetry: boolean;
@@ -93,6 +98,9 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   fincraInline,
   fincraHostedUrl = null,
   fincraResume = false,
+  fincraFrameOpen,
+  onEditFincraDetails,
+  onTryFincraAgain,
   confirming,
   sessionLoading,
   showPaddleRetry,
@@ -142,6 +150,8 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     !embeddedUrl &&
     !fincraInline &&
     !fincraHostedUrl;
+  const showPaymentFrame = Boolean(fincraInline) && fincraFrameOpen === true;
+  const showFincraSummary = Boolean(fincraInline) && fincraFrameOpen === false && !fincraHostedUrl;
   const showCheckoutCard =
     app.paymentStatus !== "paid" &&
     (app.paymentStatus === "checkout_created" ||
@@ -308,12 +318,30 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         </div>
       )}
 
-      {showCheckoutCard && (
+      {showPaymentFrame && fincraInline ? (
+        <FincraPaymentPanel onClose={checkout.onFincraClosed}>
+          <FincraInlineCheckout
+            key={fincraInline.reference}
+            checkout={fincraInline}
+            applicationId={applicationId}
+            confirming={confirming}
+            resume={fincraResume}
+            onCompleted={checkout.onFincraCompleted}
+            onClosed={checkout.onFincraClosed}
+            onLaunchFailedChange={setFincraWindowFailed}
+            onSession={checkout.onFincraInline}
+            onHostedRedirect={checkout.onFincraRedirect}
+            onError={checkout.onError}
+          />
+        </FincraPaymentPanel>
+      ) : null}
+
+      {showCheckoutCard && !showPaymentFrame && (
         <div className="space-y-6 rounded-[12px] border-2 border-primary bg-primary/5 p-5 shadow-[0_8px_32px_rgba(1,32,49,0.08)] sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 tabIndex={-1} className="font-heading text-base! font-semibold md:text-lg!">{t("payment.completePaymentTitle")}</h2>
-              {fincraWindowFailed || fincraHostedUrl ? null : (
+              {fincraWindowFailed || fincraHostedUrl || showFincraSummary ? null : (
                 <p className="text-sm text-muted-foreground">
                   {embeddedUrl || fincraInline ? t("payment.completeInWidget") : t("payment.checkoutInProgress")}
                 </p>
@@ -364,7 +392,30 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
             />
           ) : null}
 
-          {fincraInline && !fincraHostedUrl ? (
+          {showFincraSummary ? (
+            <div data-fincra-payment-summary="" className="flex flex-col gap-3 sm:flex-row">
+              <ClientButton
+                type="button"
+                variant="outline"
+                brand="white"
+                className="h-12 sm:flex-1"
+                disabled={confirming}
+                onClick={() => onEditFincraDetails?.()}
+              >
+                {t("payment.editDetails")}
+              </ClientButton>
+              <ClientButton
+                type="button"
+                className="h-12 text-lg font-bold sm:flex-1"
+                disabled={confirming}
+                onClick={() => onTryFincraAgain?.()}
+              >
+                {t("payment.tryAgain")}
+              </ClientButton>
+            </div>
+          ) : null}
+
+          {fincraInline && !fincraHostedUrl && !showFincraSummary && !showPaymentFrame ? (
             <FincraInlineCheckout
               key={fincraInline.reference}
               checkout={fincraInline}
@@ -399,7 +450,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         </div>
       )}
 
-      {onPrevious && !showUnpaidPay && !showPaddleRetry && !(compact && fincraHostedUrl) ? (
+      {onPrevious && !showUnpaidPay && !showPaddleRetry && !showPaymentFrame && !(compact && fincraHostedUrl) ? (
         <div className={cn(APPLY_PRIMARY_CTA_ROW_CLASS, "sm:justify-start")}>{previousButton}</div>
       ) : null}
 
