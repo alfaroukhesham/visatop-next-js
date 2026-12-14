@@ -18,6 +18,11 @@ import {
 import { classifyWpShellNavigateUrl } from "@/lib/wp-headless/classify-shell-navigate-url";
 import type { WpShellLanguageOption } from "@/lib/wp-headless/types";
 import {
+  WP_SHELL_LANG_OVERLAY_MIN_WIDTH_PX,
+  resolveWpShellFrameHeight,
+} from "./wp-shell-frame-height";
+import { LANG_TRIGGER_TO_FOCUS_SOURCE } from "./wp-shell-lang-focus";
+import {
   WP_SHELL_NARROW_HEADER_CSS,
   WP_SHELL_OPEN_MENU_NARROW_CSS,
 } from "./wp-shell-header-narrow-css";
@@ -434,10 +439,12 @@ function buildSrcDoc(input: {
             }
           }
 
+          var langMenuOpen = KIND === "header" && !!document.querySelector("[data-vt-injected-lang-switcher].open");
           post("wp-shell:height", {
             height: expandedHeight,
             baseHeight: baseHeight,
             menuOpen: menuOpen,
+            langMenuOpen: langMenuOpen,
           });
           if (KIND === "header") {
             post("wp-menu", { open: menuOpen });
@@ -485,6 +492,32 @@ function buildSrcDoc(input: {
             if (trigger) trigger.setAttribute("aria-expanded", "false");
           }
         } catch (e) {}
+      }
+
+      function langMenuIsOpen() {
+        try {
+          return !!document.querySelector("[data-vt-injected-lang-switcher].open");
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function closeLangMenuAndNotify() {
+        if (!langMenuIsOpen()) return;
+        closeLangMenus(null);
+        notifyParentLayout();
+      }
+
+      function desktopLangOverlay() {
+        return window.innerWidth >= ${WP_SHELL_LANG_OVERLAY_MIN_WIDTH_PX};
+      }
+
+      ${LANG_TRIGGER_TO_FOCUS_SOURCE}
+
+      function closeLangMenuRestoreFocus() {
+        var trigger = langTriggerToFocus(document.activeElement, desktopLangOverlay());
+        closeLangMenuAndNotify();
+        if (trigger && trigger.focus) trigger.focus();
       }
 
       injectLanguageSwitcher();
@@ -535,9 +568,20 @@ function buildSrcDoc(input: {
       }
 
       document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && document.body.classList.contains("show-menu")) {
+        if (e.key !== "Escape") return;
+        if (document.body.classList.contains("show-menu")) {
           setMenuOpen(false);
         }
+        if (desktopLangOverlay()) closeLangMenuRestoreFocus();
+      });
+
+      document.addEventListener("focusout", function (e) {
+        if (!desktopLangOverlay() || !langMenuIsOpen()) return;
+        var switcher = e.target && e.target.closest ? e.target.closest("[data-vt-injected-lang-switcher]") : null;
+        if (!switcher) return;
+        var next = e.relatedTarget;
+        if (next && switcher.contains(next)) return;
+        closeLangMenuAndNotify();
       });
 
       window.addEventListener("message", function (event) {
@@ -550,10 +594,19 @@ function buildSrcDoc(input: {
               setMenuOpen(false);
             }
           }
+          if (data.type === "wp-lang-menu-close") {
+            closeLangMenuRestoreFocus();
+          }
         } catch (err) {}
       });
 
       document.addEventListener("click", (e) => {
+        const inLangSwitcher =
+          e.target && e.target.closest
+            ? e.target.closest("[data-vt-injected-lang-switcher]")
+            : null;
+        if (!inLangSwitcher && desktopLangOverlay()) closeLangMenuAndNotify();
+
         const langTrigger =
           e.target && e.target.closest
             ? e.target.closest("[data-vt-injected-lang-switcher] > a.lang-switcher-trigger")
@@ -582,7 +635,7 @@ function buildSrcDoc(input: {
           if (slug) {
             post("wp-shell:locale", { slug: slug });
           }
-          closeLangMenus(null);
+          closeLangMenuAndNotify();
           if (document.body.classList.contains("show-menu")) {
             setMenuOpen(false);
           }
@@ -681,6 +734,7 @@ export function WpShellFrame(props: {
   const router = useRouter();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const menuOpenRef = useRef(false);
+  const langMenuOpenRef = useRef(false);
   const sameOriginObserverRef = useRef<MutationObserver | null>(null);
   const lastGoodHeightRef = useRef<number>(
     props.kind === "header" ? HEADER_SLOT_HEIGHT_PX : 400,
@@ -749,7 +803,8 @@ export function WpShellFrame(props: {
     setHeaderMenuOpen(open);
     if (props.kind !== "header") return;
     if (!open) {
-      setHeightPx(HEADER_SLOT_HEIGHT_PX);
+      // A following wp-menu close must not collapse the desktop language overlay.
+      if (!langMenuOpenRef.current) setHeightPx(HEADER_SLOT_HEIGHT_PX);
       return;
     }
     const viewportH =
@@ -816,6 +871,7 @@ export function WpShellFrame(props: {
         height?: unknown;
         baseHeight?: unknown;
         menuOpen?: unknown;
+        langMenuOpen?: unknown;
         href?: unknown;
         slug?: unknown;
         open?: unknown;
@@ -862,6 +918,7 @@ export function WpShellFrame(props: {
         const h = Number(msg.height);
         const baseH = Number(msg.baseHeight);
         const menuOpen = msg.menuOpen === true;
+        const langMenuOpen = msg.langMenuOpen === true;
         if (props.kind === "header") {
           applyHeaderMenuOpen(menuOpen);
         }
@@ -872,14 +929,24 @@ export function WpShellFrame(props: {
               document.documentElement.clientHeight ??
               0
             : 0;
-        if (menuOpen && props.kind === "header" && viewportH > 0) {
-          setHeightPx(viewportH);
-        } else if (props.kind === "header") {
-          setHeightPx(HEADER_SLOT_HEIGHT_PX);
-        } else if (Number.isFinite(h) && h > 0) {
+        const viewportW = typeof window !== "undefined" ? window.innerWidth ?? 0 : 0;
+        const nextHeight = resolveWpShellFrameHeight({
+          kind: props.kind,
+          reportedHeight: h,
+          menuOpen,
+          langMenuOpen,
+          viewportHeight: viewportH,
+          viewportWidth: viewportW,
+          slotHeightPx: HEADER_SLOT_HEIGHT_PX,
+        });
+        if (props.kind === "footer" && Number.isFinite(h) && h > 0) {
           lastGoodHeightRef.current = h;
-          setHeightPx(h);
         }
+        if (props.kind === "header") {
+          langMenuOpenRef.current =
+            !menuOpen && nextHeight !== null && nextHeight > HEADER_SLOT_HEIGHT_PX;
+        }
+        if (nextHeight !== null) setHeightPx(nextHeight);
         if (props.kind === "header" && Number.isFinite(baseH) && baseH > 0) {
           lastGoodHeightRef.current = Math.max(lastGoodHeightRef.current, baseH);
           document.documentElement.style.setProperty("--wp-shell-header-height", `${Math.ceil(baseH)}px`);
@@ -901,13 +968,30 @@ export function WpShellFrame(props: {
 
   useEffect(() => {
     if (props.kind !== "header") return;
+    const closeLangOverlay = () => {
+      if (!langMenuOpenRef.current) return;
+      langMenuOpenRef.current = false;
+      setHeightPx(HEADER_SLOT_HEIGHT_PX);
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: "wp-lang-menu-close", token: postMessageToken },
+        "*",
+      );
+    };
     const closeOverlay = () => {
       if (!menuOpenRef.current) return;
       applyHeaderMenuOpen(false);
       postMenuCloseToIframe();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeOverlay();
+      if (event.key !== "Escape") return;
+      closeOverlay();
+      closeLangOverlay();
+    };
+    const onOutsideClick = (event: MouseEvent) => {
+      if (!langMenuOpenRef.current) return;
+      const iframe = iframeRef.current;
+      if (event.target instanceof Node && iframe?.contains(event.target)) return;
+      closeLangOverlay();
     };
     const onViewportChange = () => {
       if (!menuOpenRef.current) return;
@@ -919,16 +1003,18 @@ export function WpShellFrame(props: {
       if (viewportH > 0) setHeightPx(viewportH);
     };
     window.addEventListener("keydown", onKey);
+    window.addEventListener("click", onOutsideClick);
     window.addEventListener("resize", onViewportChange);
     window.addEventListener("orientationchange", onViewportChange);
     window.visualViewport?.addEventListener("resize", onViewportChange);
     return () => {
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("click", onOutsideClick);
       window.removeEventListener("resize", onViewportChange);
       window.removeEventListener("orientationchange", onViewportChange);
       window.visualViewport?.removeEventListener("resize", onViewportChange);
     };
-  }, [applyHeaderMenuOpen, postMenuCloseToIframe, props.kind]);
+  }, [applyHeaderMenuOpen, postMenuCloseToIframe, postMessageToken, props.kind]);
 
   useEffect(() => {
     return () => {
@@ -944,6 +1030,9 @@ export function WpShellFrame(props: {
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);
   }, [assignIframeSrcDoc]);
+
+  const headerLangOverlay =
+    props.kind === "header" && !headerMenuOpen && heightPx > HEADER_SLOT_HEIGHT_PX;
 
   return (
     <>
@@ -995,8 +1084,9 @@ export function WpShellFrame(props: {
           display: "block",
           visibility:
             props.kind === "header" && compactHeader && !headerRevealed ? "hidden" : "visible",
-          overflow: compactHeader && headerMenuOpen ? "visible" : "hidden",
-          background: props.kind === "header" ? "#012031" : "transparent",
+          overflow:
+            (compactHeader && headerMenuOpen) || headerLangOverlay ? "visible" : "hidden",
+          background: props.kind === "header" && !headerLangOverlay ? "#012031" : "transparent",
           ...(props.kind === "header"
             ? compactHeader && headerMenuOpen
               ? {
