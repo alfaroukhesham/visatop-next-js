@@ -87,4 +87,20 @@ describe("pinFincraOverlayToRect", () => {
     clearFincraPaymentFrame(document);
     expect(document.querySelector(".fc--dist--modal")).toBeNull();
   });
+
+  it("resizes an iframe appended after the empty modal was pinned", () => {
+    document.body.innerHTML = '<div class="fc--dist--modal"></div>';
+    const modal = document.querySelector(".fc--dist--modal");
+    if (!(modal instanceof HTMLElement)) throw new Error("missing modal");
+    const rect = { top: 88, left: 12, width: 320, height: 480 };
+    pinFincraOverlayToRect(modal, rect);
+    const frame = document.createElement("iframe");
+    frame.setAttribute("height", String(window.innerHeight));
+    modal.appendChild(frame);
+    pinFincraOverlayToRect(modal, rect);
+    expect(frame.style.height).toBe("480px");
+    expect(frame.style.maxHeight).toBe("480px");
+    pinFincraOverlayToRect(modal, rect);
+    expect(frame.style.height).toBe("480px");
+  });
 });

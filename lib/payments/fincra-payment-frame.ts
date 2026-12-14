@@ -63,40 +63,44 @@ export const containFincraFrame = (input: {
   };
 };
 
+const iframeMatchesPanel = (frame: HTMLElement, height: string): boolean =>
+  frame.style.width === "100%" && frame.style.height === height && frame.style.maxHeight === height;
+
 export const pinFincraOverlayToRect = (modal: HTMLElement, rect: TFincraFrameRect): void => {
   const top = `${rect.top}px`;
   const left = `${rect.left}px`;
   const width = `${rect.width}px`;
   const height = `${rect.height}px`;
-  if (
+  const frame = modal.querySelector("iframe");
+  const modalMatches =
     modal.hasAttribute("data-fincra-pinned") &&
     modal.style.top === top &&
     modal.style.left === left &&
     modal.style.width === width &&
-    modal.style.height === height
-  ) {
-    return;
+    modal.style.height === height;
+  const frameMatches = !(frame instanceof HTMLElement) || iframeMatchesPanel(frame, height);
+  if (modalMatches && frameMatches) return;
+  if (!modalMatches) {
+    if (!modal.hasAttribute("data-fincra-pin-style")) {
+      modal.setAttribute("data-fincra-pin-style", modal.getAttribute("style") ?? "");
+    }
+    modal.style.position = "fixed";
+    modal.style.top = top;
+    modal.style.left = left;
+    modal.style.width = width;
+    modal.style.height = height;
+    modal.style.right = "auto";
+    modal.style.bottom = "auto";
+    modal.style.margin = "0";
+    modal.style.zIndex = "35";
+    modal.style.maxWidth = width;
+    modal.style.maxHeight = height;
+    modal.setAttribute("data-fincra-pinned", "");
   }
-  if (!modal.hasAttribute("data-fincra-pin-style")) {
-    modal.setAttribute("data-fincra-pin-style", modal.getAttribute("style") ?? "");
-  }
-  modal.style.position = "fixed";
-  modal.style.top = top;
-  modal.style.left = left;
-  modal.style.width = width;
-  modal.style.height = height;
-  modal.style.right = "auto";
-  modal.style.bottom = "auto";
-  modal.style.margin = "0";
-  modal.style.zIndex = "35";
-  modal.style.maxWidth = `${rect.width}px`;
-  modal.style.maxHeight = `${rect.height}px`;
-  modal.setAttribute("data-fincra-pinned", "");
-  const frame = modal.querySelector("iframe");
-  if (frame instanceof HTMLElement) {
+  if (frame instanceof HTMLElement && !iframeMatchesPanel(frame, height)) {
     frame.style.width = "100%";
-    frame.style.height = `${rect.height}px`;
-    frame.style.maxHeight = `${rect.height}px`;
+    frame.style.height = height;
+    frame.style.maxHeight = height;
   }
 };
 
