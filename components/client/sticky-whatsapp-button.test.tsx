@@ -32,11 +32,21 @@ describe("StickyWhatsAppButton", () => {
     }
   });
 
-  it("hides the floating button on tourist visa flow steps, including checkout", () => {
-    for (const path of ["/", "/apply/start", "/apply/applications/app_1", "/apply/applications/app_1/payment"]) {
+  it("renders the floating button on every apply step", () => {
+    for (const path of [
+      "/",
+      "/apply",
+      "/apply/start",
+      "/apply/applications/app_1",
+      "/apply/applications/app_1/extras",
+      "/apply/applications/app_1/payment",
+      "/apply/applications/app_1/checkout/return",
+    ]) {
       usePathname.mockReturnValue(path);
       const { unmount } = render(<StickyWhatsAppButton label="WhatsApp support" />);
-      expect(screen.queryByRole("link", { name: "WhatsApp support" })).toBeNull();
+      const link = screen.getByRole("link", { name: "WhatsApp support" });
+      expect(link).toHaveAttribute("href", SUPPORT_WHATSAPP_URL);
+      expect(link).toHaveAttribute("data-whatsapp-fab", "");
       unmount();
     }
   });

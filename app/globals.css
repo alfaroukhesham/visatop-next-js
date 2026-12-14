@@ -444,15 +444,7 @@ html:has([data-apply-sticky-cta]) {
   scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
-/* Keep the WhatsApp FAB above the sticky Continue bar if the A/B hide is reversed. */
-html:has([data-apply-sticky-cta]) a[data-whatsapp-fab] {
-  bottom: calc(7rem + env(safe-area-inset-bottom, 0px)) !important;
-}
-
-/* Travel-date actions sit in the step card. Hide the FAB so it cannot cover "Not sure yet". */
-html:has([data-travel-date-step]) a[data-whatsapp-fab] {
-  display: none !important;
-}
+/* Desktop keeps the FAB in the corner. The lift lives in the <=1024px block below. */
 
 /* Compact ready-step bar (portal, width <=1024px inclusive). Do not change theme-client-rise.
    Tailwind max-[1024px] compiles to (width < 1024px) and would miss 1024x768. */
@@ -499,7 +491,11 @@ html:has([data-travel-date-step]) a[data-whatsapp-fab] {
   }
 
   html:has([data-extras-sticky]) a[data-whatsapp-fab] {
-    display: none !important;
+    bottom: calc(11rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  html:has(#draft-payment-section) #draft-payment-section {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   }
 
   html:has([data-extras-sticky]) [data-wp-shell="footer"],

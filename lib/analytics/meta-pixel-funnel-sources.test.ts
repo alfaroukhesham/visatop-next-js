@@ -27,12 +27,12 @@ describe("Meta Pixel funnel sources", () => {
     expect(src).not.toContain("liveCheckoutParams({ provider: \"paddle\"");
   });
 
-  it("does not load extra marketing scripts or uncomment WhatsApp", () => {
+  it("does not load extra marketing scripts", () => {
     const pixel = read("components/analytics/meta-pixel.tsx");
     expect(pixel).toContain("strategy=\"lazyOnload\"");
     expect(pixel).toContain("buildMetaPixelBootstrapScript()");
     const wa = read("components/client/sticky-whatsapp-button.tsx");
-    expect(wa).toContain("WA-AB-TEST");
-    expect(wa).toContain("return null;");
+    expect(wa).toContain("data-whatsapp-fab");
+    expect(wa).not.toContain("return null;");
   });
 });

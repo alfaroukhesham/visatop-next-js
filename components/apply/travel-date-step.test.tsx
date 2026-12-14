@@ -143,9 +143,8 @@ describe("TravelDateStep", () => {
     expect(today).toHaveAttribute("aria-describedby", screen.getByRole("alert").id);
   });
 
-  it("hides the WhatsApp bubble while the travel-date step is open", () => {
+  it("does not hide the WhatsApp bubble on the travel-date step", () => {
     const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
-    expect(css).toMatch(/html:has\(\[data-travel-date-step\]\) a\[data-whatsapp-fab\]/);
-    expect(css).toMatch(/display:\s*none !important/);
+    expect(css).not.toMatch(/html:has\(\[data-travel-date-step\]\) a\[data-whatsapp-fab\]/);
   });
 });
