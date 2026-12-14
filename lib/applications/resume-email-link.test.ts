@@ -7,6 +7,7 @@ import {
   planGuestResumeRedeem,
   redeemLockedGuestResumeParty,
   classifyResumeEmailLink,
+  resumeLinkStopReason,
   resumeLinkSupersededByNewerSession,
   signResumeEmailLink,
   verifyResumeEmailLink,
@@ -221,5 +222,30 @@ describe("stale resume links", () => {
       }),
     ).toBe(false);
     expect(guestResumeTokenMatches(plainToken, { resumeTokenHash: hash })).toBe(true);
+  });
+
+  it("uses the latest-email notice only when a newer draft supersedes the link", () => {
+    const now = new Date("2026-06-01T12:00:00.000Z");
+    const live = { paymentStatus: "unpaid", draftExpiresAt: new Date("2026-06-03T12:00:00.000Z") };
+    expect(resumeLinkStopReason({ party: live, linkExpired: true, superseded: true, now })).toBe("stale");
+    expect(resumeLinkStopReason({ party: null, linkExpired: true, superseded: false, now })).toBe("missing");
+    expect(
+      resumeLinkStopReason({
+        party: { paymentStatus: "paid", draftExpiresAt: live.draftExpiresAt },
+        linkExpired: true,
+        superseded: false,
+        now,
+      }),
+    ).toBe("paid");
+    expect(
+      resumeLinkStopReason({
+        party: { paymentStatus: "unpaid", draftExpiresAt: new Date("2026-05-01T12:00:00.000Z") },
+        linkExpired: false,
+        superseded: false,
+        now,
+      }),
+    ).toBe("expired");
+    expect(resumeLinkStopReason({ party: live, linkExpired: true, superseded: false, now })).toBe("expired");
+    expect(resumeLinkStopReason({ party: live, linkExpired: false, superseded: false, now })).toBeNull();
   });
 });

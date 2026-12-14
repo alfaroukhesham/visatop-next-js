@@ -10,7 +10,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const invalidRedirect = () => appHref("/apply/resume?invalid=1");
-const staleRedirect = () => appHref("/apply/resume?stale=1");
+const resumeStopRedirect = (reason: string | undefined) => {
+  if (reason === "stale") return appHref("/apply/resume?stale=1");
+  if (reason === "paid") return appHref("/apply/resume?paid=1");
+  if (reason === "expired") return appHref("/apply/resume?expired=1");
+  if (reason === "missing") return appHref("/apply/resume?missing=1");
+  return invalidRedirect();
+};
 
 const resumePageRedirect = (token: string) => {
   const qs = new URLSearchParams({ t: token });
@@ -56,7 +62,7 @@ export const POST = async (req: Request) => {
   const incomingPlains = readResumeTokensFromRequestCookies(req.headers.get("cookie"));
   const consumed = await consumeResumeEmailLink(token, incomingPlains);
   if (!consumed.ok) {
-    const location = consumed.reason === "stale" ? staleRedirect() : invalidRedirect();
+    const location = resumeStopRedirect(consumed.reason);
     return Response.redirect(location, 303);
   }
 

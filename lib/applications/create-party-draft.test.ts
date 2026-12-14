@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertCreateTravelers, assertDraftCatalogCurrency } from "./create-party-draft";
+import { assertCreateTravelers, assertDraftCatalogCurrency, planReusedDraftMembers } from "./create-party-draft";
 import { normalizeCreateDraftBody } from "./create-draft-body";
 
 const catalog = [
@@ -31,6 +31,21 @@ describe("normalizeCreateDraftBody", () => {
       catalogCurrency: "USD" as const,
     };
     expect(normalizeCreateDraftBody(body).travelers).toHaveLength(2);
+  });
+});
+
+describe("planReusedDraftMembers", () => {
+  it("prices a child added to an adult draft within the reuse window", () => {
+    const plan = planReusedDraftMembers([{ id: "app-adult", travelerIndex: 0 }], [
+      { serviceId: "svc-adult", kind: "adult" },
+      { serviceId: "svc-child", kind: "child" },
+    ]);
+    expect(plan.deleteIds).toEqual([]);
+    expect(plan.updates).toEqual([
+      { id: "app-adult", serviceId: "svc-adult", kind: "adult", index: 0 },
+    ]);
+    expect(plan.inserts).toEqual([{ serviceId: "svc-child", kind: "child", index: 1 }]);
+    expect([...plan.updates, ...plan.inserts]).toHaveLength(2);
   });
 });
 

@@ -29,7 +29,13 @@
     "continueTitle": "تابع طلبك",
     "continueBody": "افتح مسودتك المحفوظة للمتابعة من حيث توقفت.",
     "continueCta": "متابعة",
-    "continuesInLatestEmail": "يتابع هذا الطلب من رابط البريد الإلكتروني الأخير"
+    "continuesInLatestEmail": "يتابع هذا الطلب من رابط البريد الإلكتروني الأخير",
+    "alreadyPaid": "تم دفع هذا الطلب بالفعل",
+    "viewStatus": "عرض الحالة",
+    "linkExpired": "انتهت صلاحية هذا الرابط. ابدأ من جديد أو اطلب رابطاً جديداً.",
+    "startAgain": "ابدأ من جديد",
+    "requestNewLink": "اطلب رابطاً جديداً",
+    "applicationMissing": "لم نعثر على هذا الطلب"
   },
   "header": {
     "loginRegister": "تسجيل الدخول / إنشاء حساب",
@@ -267,7 +273,7 @@
     "photoTip3": "الوجه في منتصف الشكل البيضاوي.",
     "noFileSelected": "لم يتم اختيار ملف، اضغط للمحاولة مرة أخرى",
     "uploadConfirmed": "تم رفع {fileName}",
-    "photoRequiredBeforePayment": "هذه الصورة مطلوبة قبل الدفع."
+    "photoRequiredBeforePayment": "يمكنك إضافة هذه الصورة بعد الدفع."
   },
   "payment": {
     "pageTitle": "الدفع | Visatop",

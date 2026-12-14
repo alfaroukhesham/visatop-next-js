@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { generateResumeToken } from "./resume-token";
 import {
   DRAFT_REUSE_WINDOW_MS,
+  callerMayReuseDraft,
   createInProcessDraftLock,
   draftReuseLockKey,
   pickReusableDraft,
@@ -18,6 +20,11 @@ const row = (overrides: Partial<TReusableDraftRow> = {}): TReusableDraftRow => (
   guestEmail: "guest@example.com",
   draftExpiresAt: new Date("2026-06-03T12:00:00.000Z"),
   serviceId: "visa-30",
+  userId: null,
+  resumeTokenHash: "hash-1",
+  previousResumeTokenHash: null,
+  previousResumeTokenExpiresAt: null,
+  checkoutBlocked: false,
   ...overrides,
 });
 
@@ -46,7 +53,66 @@ describe("pickReusableDraft", () => {
       ),
     ).toBeNull();
     expect(pickReusableDraft([row({ paymentStatus: "paid" })], query)).toBeNull();
+    expect(pickReusableDraft([row({ paymentStatus: "checkout_created" })], query)).toBeNull();
+    expect(pickReusableDraft([row({ checkoutBlocked: true })], query)).toBeNull();
     expect(pickReusableDraft([row({ guestEmail: "other@example.com" })], query)).toBeNull();
+  });
+});
+
+describe("callerMayReuseDraft", () => {
+  it("refuses a guest who does not hold this draft's resume cookie", () => {
+    const { plainToken } = generateResumeToken();
+    const draft = row();
+    expect(
+      callerMayReuseDraft({
+        row: draft,
+        isGuest: true,
+        userId: null,
+        resumeCookiePlains: [],
+        now,
+      }),
+    ).toBe(false);
+    expect(
+      callerMayReuseDraft({
+        row: { ...draft, resumeTokenHash: generateResumeToken().hash },
+        isGuest: true,
+        userId: null,
+        resumeCookiePlains: [plainToken],
+        now,
+      }),
+    ).toBe(false);
+  });
+
+  it("allows the guest cookie that matches, or the signed-in owner", () => {
+    const { plainToken, hash } = generateResumeToken();
+    const draft = row({ resumeTokenHash: hash, userId: "user-1" });
+    expect(
+      callerMayReuseDraft({
+        row: draft,
+        isGuest: true,
+        userId: null,
+        resumeCookiePlains: [plainToken],
+        now,
+      }),
+    ).toBe(true);
+    expect(
+      callerMayReuseDraft({
+        row: draft,
+        isGuest: false,
+        userId: "user-1",
+        resumeCookiePlains: [],
+        now,
+      }),
+    ).toBe(true);
+    expect(
+      callerMayReuseDraft({
+        row: draft,
+        isGuest: false,
+        userId: "someone-else",
+        resumeCookiePlains: [],
+        now,
+      }),
+    ).toBe(false);
   });
 });
 

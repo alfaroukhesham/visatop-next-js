@@ -29,7 +29,13 @@
     "continueTitle": "Continui la sua domanda",
     "continueBody": "Apri la bozza salvata per riprendere da dove hai lasciato.",
     "continueCta": "Continua",
-    "continuesInLatestEmail": "This application continues in your latest email link"
+    "continuesInLatestEmail": "This application continues in your latest email link",
+    "alreadyPaid": "This application is already paid",
+    "viewStatus": "View status",
+    "linkExpired": "This link has expired. Start again or request a new link.",
+    "startAgain": "Start again",
+    "requestNewLink": "Request a new link",
+    "applicationMissing": "We couldn't find this application"
   },
   "header": {
     "loginRegister": "Accedi / Registrati",
@@ -267,7 +273,7 @@
     "photoTip3": "Viso al centro dell'ovale.",
     "noFileSelected": "No file selected, tap to try again",
     "uploadConfirmed": "Uploaded {fileName}",
-    "photoRequiredBeforePayment": "This photo is required before payment."
+    "photoRequiredBeforePayment": "You can add this photo after payment."
   },
   "payment": {
     "pageTitle": "Pagamento | Visatop",

@@ -357,7 +357,7 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
                 uploading={view.uploading === type}
                 uploadPercent={view.uploading === type ? view.uploadPercent : null}
                 lastError={view.lastUploadErrors[type] ?? null}
-                addLater={slot.key !== "personal_photo"}
+                addLater
                 showPhotoGuidance={slot.key === "personal_photo"}
                 stackActions
                 onUpload={(file, source) => onUpload(type, file, source)}
@@ -365,7 +365,7 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
               />
             );
           })}
-          {laterSlots.some((slot) => slot.key !== "personal_photo") ? (
+          {laterSlots.length > 0 ? (
             <p className="text-muted-foreground text-center text-xs">{t("wizard.addAfterPayment")}</p>
           ) : null}
           <div className="lg:hidden">

@@ -31,4 +31,16 @@ describe("StaleResumeNotice", () => {
     );
     expect(screen.getByRole("heading", { name: "يتابع هذا الطلب من رابط البريد الإلكتروني الأخير" })).toBeInTheDocument();
   });
+
+  it("tells a paid application to view status and keeps WhatsApp secondary", () => {
+    const en = getEnglishCustomerMessages();
+    render(
+      <CustomerI18nProvider locale="en" messages={en} fallback={en}>
+        <StaleResumeNotice reason="paid" />
+      </CustomerI18nProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "This application is already paid" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View status" })).toHaveAttribute("href", "/apply/track");
+    expect(screen.getByTestId("stale-resume-whatsapp")).toHaveAttribute("href", SUPPORT_WHATSAPP_URL);
+  });
 });

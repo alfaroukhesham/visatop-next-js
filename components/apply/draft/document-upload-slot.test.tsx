@@ -165,7 +165,7 @@ describe("DocumentUploadSlot", () => {
     );
     expect(screen.getByTestId("upload-confirmation")).toHaveTextContent("Uploaded portrait.jpg");
     expect(screen.getByTestId("upload-thumb")).toBeInTheDocument();
-    expect(screen.getByText("This photo is required before payment.")).toBeInTheDocument();
+    expect(screen.getByText("You can add this photo after payment.")).toBeInTheDocument();
   });
 
   it("uses full-width 44px-tall actions and masks the passport example", () => {

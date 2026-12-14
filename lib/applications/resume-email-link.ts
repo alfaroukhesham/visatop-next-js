@@ -157,7 +157,26 @@ export type TConsumeResumeEmailLinkResult =
       rotated: boolean;
       skipCookie?: boolean;
     }
-  | { ok: false; reason?: "invalid" | "stale" };
+  | { ok: false; reason?: "invalid" | "stale" | "paid" | "expired" | "missing" };
+
+/**
+ * Superseded links use the latest-email notice. Paid, expired, and missing
+ * parties each stop with their own reason. Null means redeem can continue.
+ */
+export const resumeLinkStopReason = (input: {
+  party: { paymentStatus: string; draftExpiresAt: Date | null } | null;
+  linkExpired: boolean;
+  superseded: boolean;
+  now: Date;
+}): "stale" | "paid" | "expired" | "missing" | null => {
+  if (input.superseded) return "stale";
+  if (!input.party) return "missing";
+  if (input.party.paymentStatus === "paid") return "paid";
+  const draftExpired =
+    input.party.draftExpiresAt !== null && input.party.draftExpiresAt.getTime() <= input.now.getTime();
+  if (input.linkExpired || draftExpired) return "expired";
+  return null;
+};
 
 export type TGuestResumeRedeemPlan =
   | { action: "reuse"; plainToken: string }
@@ -287,21 +306,22 @@ export const consumeResumeEmailLink = async (
 ): Promise<TConsumeResumeEmailLinkResult> => {
   const classified = classifyResumeEmailLink(signedToken);
   if (classified === "invalid") return { ok: false, reason: "invalid" };
-  if (classified === "stale") return { ok: false, reason: "stale" };
-  const verified = verifyResumeEmailLink(signedToken);
+  const verified = verifyResumeEmailLink(signedToken, { ignoreExpiry: classified === "stale" });
   if (!verified.ok) return { ok: false, reason: "invalid" };
+  const linkExpired = classified === "stale";
 
   return withSystemDbActor(async (tx) => {
+    const now = new Date();
     const [party] = await tx
       .select()
       .from(applicationParty)
       .where(eq(applicationParty.id, verified.partyId))
       .for("update")
       .limit(1);
-    if (!party) return { ok: false, reason: "stale" };
 
     const plains = incomingResumePlains(incomingPlain ?? null);
-    if (plains.length > 0) {
+    let superseded = false;
+    if (party && plains.length > 0) {
       const hashes = [...new Set(plains.map((plain) => hashResumeToken(plain)))];
       const others = await tx
         .select({
@@ -327,9 +347,20 @@ export const consumeResumeEmailLink = async (
           parties: others,
         })
       ) {
-        return { ok: false, reason: "stale" };
+        superseded = true;
       }
     }
+
+    const stop = resumeLinkStopReason({
+      party: party
+        ? { paymentStatus: party.paymentStatus, draftExpiresAt: party.draftExpiresAt }
+        : null,
+      linkExpired,
+      superseded,
+      now,
+    });
+    if (stop) return { ok: false, reason: stop };
+    if (!party) return { ok: false, reason: "missing" };
 
     const members = await tx
       .select({ id: application.id, checkoutState: application.checkoutState })
@@ -347,7 +378,7 @@ export const consumeResumeEmailLink = async (
       primaryApplicationId: verified.primaryApplicationId,
       incomingPlain: incomingPlain ?? null,
     });
-    if (!redeemed.ok) return { ok: false, reason: "stale" };
+    if (!redeemed.ok) return { ok: false, reason: "expired" };
 
     if (redeemed.rotated) {
       const now = new Date();

@@ -83,4 +83,20 @@ describe("GET/POST /api/apply/resume", () => {
     expect(res.headers.get("location")).toContain("stale=1");
     expect(res.headers.get("location")).not.toContain("invalid=1");
   });
+
+  it("sends paid, expired, and missing links to their own notices", async () => {
+    const post = async (reason: string) => {
+      consumeMock.mockResolvedValue({ ok: false, reason });
+      const form = new FormData();
+      form.set("t", "signed");
+      const res = await POST(
+        new Request("http://localhost/api/apply/resume", { method: "POST", body: form }),
+      );
+      return res.headers.get("location") ?? "";
+    };
+    expect(await post("paid")).toContain("paid=1");
+    expect(await post("expired")).toContain("expired=1");
+    expect(await post("missing")).toContain("missing=1");
+    expect(await post("expired")).not.toContain("stale=1");
+  });
 });

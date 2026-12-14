@@ -79,8 +79,12 @@ describe("getCustomerMessages", () => {
     expect(ar("wizard.travellerProgress", { current: 1, total: 2 })).toBe("المسافر 1 من 2");
     expect(en("documents.noFileSelected")).toBe("No file selected, tap to try again");
     expect(ar("documents.noFileSelected")).toBe("لم يتم اختيار ملف، اضغط للمحاولة مرة أخرى");
-    expect(en("documents.photoRequiredBeforePayment")).toBe("This photo is required before payment.");
-    expect(ar("documents.photoRequiredBeforePayment")).toBe("هذه الصورة مطلوبة قبل الدفع.");
+    expect(en("documents.photoRequiredBeforePayment")).toBe("You can add this photo after payment.");
+    expect(ar("documents.photoRequiredBeforePayment")).toBe("يمكنك إضافة هذه الصورة بعد الدفع.");
+    expect(en("resume.alreadyPaid")).toBe("This application is already paid");
+    expect(ar("resume.alreadyPaid")).toBe("تم دفع هذا الطلب بالفعل");
+    expect(en("resume.linkExpired")).toBe("This link has expired. Start again or request a new link.");
+    expect(ar("resume.linkExpired")).toBe("انتهت صلاحية هذا الرابط. ابدأ من جديد أو اطلب رابطاً جديداً.");
     expect(en("resume.continuesInLatestEmail")).toBe("This application continues in your latest email link");
     expect(ar("resume.continuesInLatestEmail")).toBe("يتابع هذا الطلب من رابط البريد الإلكتروني الأخير");
     expect(fr("documents.noFileSelected")).toBe("No file selected, tap to try again");

@@ -22,13 +22,23 @@ export const generateMetadata = async (): Promise<Metadata> => {
 export const dynamic = "force-dynamic";
 
 interface IApplyResumePageProps {
-  searchParams: Promise<{ invalid?: string; stale?: string; t?: string }>;
+  searchParams: Promise<{
+    invalid?: string;
+    stale?: string;
+    paid?: string;
+    expired?: string;
+    missing?: string;
+    t?: string;
+  }>;
 }
 
 const ApplyResumePage = async ({ searchParams }: IApplyResumePageProps) => {
   const params = await searchParams;
   const t = createCustomerT(await readResumeLocale());
-  if (params.stale === "1") return <StaleResumeNotice />;
+  if (params.stale === "1") return <StaleResumeNotice reason="stale" />;
+  if (params.paid === "1") return <StaleResumeNotice reason="paid" />;
+  if (params.expired === "1") return <StaleResumeNotice reason="expired" />;
+  if (params.missing === "1") return <StaleResumeNotice reason="missing" />;
   const signedToken = params.t?.trim() ?? "";
 
   if (signedToken && !params.invalid) {

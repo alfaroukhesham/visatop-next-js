@@ -224,4 +224,73 @@ describe("POST /api/applications", () => {
     expect(reusedBody.data.application.id).toBe("app-1");
     expect(sendApplicationDraftStartedEmail).not.toHaveBeenCalled();
   });
+
+  it("gives a stranger with the same email a new draft and no existing PII", async () => {
+    vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
+    vi.mocked(createPartyDraft).mockImplementation(async (_tx, params) => {
+      const cookie = (params as { resumeCookiePlains?: readonly string[] }).resumeCookiePlains ?? [];
+      if (cookie.length > 0) {
+        return {
+          partyId: "victim-party",
+          primaryApplicationId: "victim-app",
+          memberIds: ["victim-app"],
+          primaryRow: { ...guestRow, id: "victim-app", passportNumber: "SECRET-PASSPORT", fullName: "Victim Name" },
+          ttlHours: 48,
+          resumeMaxAgeSeconds: 3600,
+          reused: true,
+        } as never;
+      }
+      return {
+        partyId: "new-party",
+        primaryApplicationId: "new-app",
+        memberIds: ["new-app"],
+        primaryRow: { ...guestRow, id: "new-app", guestEmail: "victim@example.com", fullName: null, passportNumber: null },
+        ttlHours: 48,
+        resumeMaxAgeSeconds: 3600,
+        reused: false,
+      } as never;
+    });
+
+    const res = await POST(
+      new Request("http://localhost/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nationalityCode: "US",
+          serviceId: "svc-1",
+          guestEmail: "victim@example.com",
+        }),
+      }),
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.data.application.id).toBe("new-app");
+    expect(JSON.stringify(body)).not.toContain("SECRET-PASSPORT");
+    expect(JSON.stringify(body)).not.toContain("Victim Name");
+    expect(vi.mocked(createPartyDraft).mock.calls[0]?.[1]).toEqual(
+      expect.objectContaining({ resumeCookiePlains: [], guestEmail: "victim@example.com" }),
+    );
+  });
+
+  it("does not reuse when a signed-in user's body email differs from the session", async () => {
+    vi.mocked(auth.api.getSession).mockResolvedValue({
+      user: { id: "user-1", email: "owner@example.com" },
+    } as never);
+
+    const res = await POST(
+      new Request("http://localhost/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nationalityCode: "US",
+          serviceId: "svc-1",
+          guestEmail: "victim@example.com",
+        }),
+      }),
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(createPartyDraft).not.toHaveBeenCalled();
+  });
 });
