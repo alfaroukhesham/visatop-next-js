@@ -19,6 +19,7 @@ import {
   APPLY_PRIMARY_CTA_ROW_CLASS,
   APPLY_STEP_PREVIOUS_CLASS,
 } from "@/components/apply/apply-primary-cta";
+import { FincraHostedFallback } from "../fincra-hosted-fallback";
 import { FincraInlineCheckout } from "../fincra-inline-checkout";
 import { ZiinaEmbeddedCheckout } from "../ziina-embedded-checkout";
 import { PaymentWhatsAppHelp } from "../payment-whatsapp-help";
@@ -54,6 +55,8 @@ interface IDraftPaymentSectionProps {
   checkout: CheckoutHandlers;
   embeddedUrl: string | null;
   fincraInline: TFincraInlineCheckoutData | null;
+  /** Same-tab Fincra hosted checkout. The customer can pay without leaving the application. */
+  fincraHostedUrl?: string | null;
   /** Restored Fincra session: rotate the attempt reference before opening the widget. */
   fincraResume?: boolean;
   confirming: boolean;
@@ -85,6 +88,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   checkout,
   embeddedUrl,
   fincraInline,
+  fincraHostedUrl = null,
   fincraResume = false,
   confirming,
   sessionLoading,
@@ -107,6 +111,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const [leavePending, setLeavePending] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const [fincraWindowFailed, setFincraWindowFailed] = useState(false);
+  const [hostedLinkCopied, setHostedLinkCopied] = useState(false);
   const payCopyComplete = customerLooksCompleteForPayCopy({
     requiredSlotKeys,
     uploadedTypes,
@@ -116,17 +121,36 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   });
 
   const showUnpaidPay =
-    paymentReadiness === "ready" && app.paymentStatus === "unpaid" && !embeddedUrl && !fincraInline;
+    paymentReadiness === "ready" &&
+    app.paymentStatus === "unpaid" &&
+    !embeddedUrl &&
+    !fincraInline &&
+    !fincraHostedUrl;
   const showCheckoutCard =
     app.paymentStatus !== "paid" &&
-    (app.paymentStatus === "checkout_created" || Boolean(embeddedUrl) || Boolean(fincraInline));
+    (app.paymentStatus === "checkout_created" ||
+      Boolean(embeddedUrl) ||
+      Boolean(fincraInline) ||
+      Boolean(fincraHostedUrl));
 
   const fincraLocalCheckout = app.checkoutOffer?.provider === "fincra";
   const localCurrencyName = fincraLocalCheckout
     ? formatLocalCheckoutCurrencyName(app.checkoutOffer?.currency ?? "", locale)
     : "";
   const checkoutOpen =
-    app.paymentStatus === "checkout_created" || Boolean(embeddedUrl) || Boolean(fincraInline);
+    app.paymentStatus === "checkout_created" ||
+    Boolean(embeddedUrl) ||
+    Boolean(fincraInline) ||
+    Boolean(fincraHostedUrl);
+  const copyHostedLink = async () => {
+    if (!fincraHostedUrl) return;
+    try {
+      await navigator.clipboard.writeText(fincraHostedUrl);
+      setHostedLinkCopied(true);
+    } catch {
+      setHostedLinkCopied(false);
+    }
+  };
   const requestPrevious = () => {
     if (!onPrevious || confirming) return;
     if (!checkoutOpen) {
@@ -256,7 +280,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 tabIndex={-1} className="font-heading text-base! font-semibold md:text-lg!">{t("payment.completePaymentTitle")}</h2>
-              {fincraWindowFailed ? null : (
+              {fincraWindowFailed || fincraHostedUrl ? null : (
                 <p className="text-sm text-muted-foreground">
                   {embeddedUrl || fincraInline ? t("payment.completeInWidget") : t("payment.checkoutInProgress")}
                 </p>
@@ -280,7 +304,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
             {confirming ? t("payment.confirmingLeaveBlocked") : ""}
           </p>
 
-          {sessionLoading && !embeddedUrl && !fincraInline && !showPaddleRetry ? (
+          {sessionLoading && !embeddedUrl && !fincraInline && !fincraHostedUrl && !showPaddleRetry ? (
             <p className="text-muted-foreground text-sm" role="status">
               {t("payment.preparingCheckout")}
             </p>
@@ -296,7 +320,16 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
             />
           ) : null}
 
-          {fincraInline ? (
+          {fincraHostedUrl ? (
+            <FincraHostedFallback
+              variant="opening"
+              continueHref={fincraHostedUrl}
+              copied={hostedLinkCopied}
+              onCopyLink={() => void copyHostedLink()}
+            />
+          ) : null}
+
+          {fincraInline && !fincraHostedUrl ? (
             <FincraInlineCheckout
               key={fincraInline.reference}
               checkout={fincraInline}
@@ -311,7 +344,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
               onError={checkout.onError}
             />
           ) : null}
-          {fincraInline && !showPaddleRetry ? <PaymentWhatsAppHelp /> : null}
+          {(fincraInline || fincraHostedUrl) && !showPaddleRetry ? <PaymentWhatsAppHelp /> : null}
 
           {showPaddleRetry ? <div className="flex-1">{payButton}</div> : null}
 

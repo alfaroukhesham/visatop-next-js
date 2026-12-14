@@ -17,6 +17,7 @@ import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
 import { checkoutRecapTotalFor } from "@/lib/analytics/checkout-recap-total";
 import { trackApplyPaymentCompleted, trackEventOnce } from "@/lib/analytics/gtag-client";
 import { checkoutErrorToUserMessage } from "@/lib/payments/checkout-client-messages";
+import { resolveFincraCheckoutMode } from "@/lib/payments/in-app-browser";
 import type { TFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
 
 interface IPaddleCheckoutButtonProps {
@@ -94,10 +95,18 @@ export function PaddleCheckoutButton({
     flushSync(() => onPayingChange?.(true));
     setIsInitializing(true);
     try {
+      const fincraMode = resolveFincraCheckoutMode({
+        requestedMode: undefined,
+        userAgent: typeof navigator === "undefined" ? null : navigator.userAgent,
+      });
       const res = await fetch(apiHref("/checkout"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicationId, termsAccepted: true }),
+        body: JSON.stringify({
+          applicationId,
+          termsAccepted: true,
+          ...(fincraMode === "hosted" ? { fincraMode: "hosted" as const } : {}),
+        }),
       });
 
       const raw = await res.text();

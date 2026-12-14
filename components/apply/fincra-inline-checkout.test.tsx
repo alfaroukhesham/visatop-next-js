@@ -14,11 +14,18 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "payment.fincraWindowClosed": "Payment window closed.",
       "payment.continueFincraPayment": "Continue payment",
       "payment.fincraLaunchFailed": "The payment window didn't open. Choose Continue payment to try again.",
+      "payment.fincraOpeningHosted": "Opening secure checkout in this window.",
+      "payment.fincraWatchdog": "The payment form didn't load. You can continue in this window.",
+      "payment.fincraContinueHosted": "Continue to checkout",
       "checkout.confirmingWithServers": "Confirming with our servers…",
       "checkout.errors.failedDot": "Checkout failed.",
     };
     return map[key] ?? key;
   },
+}));
+
+vi.mock("@sentry/nextjs", () => ({
+  captureMessage: vi.fn(),
 }));
 
 vi.mock("@/lib/payments/fincra-inline", async () => {
@@ -35,6 +42,10 @@ import {
   resetFincraInlineWidgetLockForTests,
   type TFincraInlineCheckoutData,
 } from "@/lib/payments/fincra-inline";
+import {
+  resetFincraInlineWatchdogLimitForTests,
+  setFincraInlineWatchdogLimitMsForTests,
+} from "@/lib/payments/fincra-inline-watchdog";
 
 const checkoutFor = (reference: string): TFincraInlineCheckoutData => ({
   provider: "fincra",
@@ -60,6 +71,7 @@ describe("FincraInlineCheckout", () => {
     cleanup();
     vi.unstubAllGlobals();
     resetFincraInlineWidgetLockForTests();
+    resetFincraInlineWatchdogLimitForTests();
   });
 
   it("opens the inline popup with server-computed values and paymentMethods", async () => {
@@ -195,12 +207,9 @@ describe("FincraInlineCheckout", () => {
       />,
     );
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/didn't open/i);
-    expect(alert.closest(".max-w-\\[450px\\]")).toBeNull();
-    expect(alert.parentElement).toHaveClass("text-start");
+    expect(await screen.findByText(/didn't load/i)).toBeTruthy();
     expect(screen.queryByText("Complete your payment in the window.")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /continue payment/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /continue to checkout/i })).toBeEnabled();
   });
 
   it("clears the launch error while payment is confirming and does not add a second message", async () => {
@@ -217,7 +226,7 @@ describe("FincraInlineCheckout", () => {
       />,
     );
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/didn't open/i);
+    expect(await screen.findByText(/didn't load/i)).toBeTruthy();
     view.rerender(
       <FincraInlineCheckout
         checkout={checkoutFor("pay_inline_retry-a1")}
@@ -230,8 +239,8 @@ describe("FincraInlineCheckout", () => {
       />,
     );
 
-    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
-    expect(screen.queryByText(/didn't open/i)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/didn't load/i)).not.toBeInTheDocument());
+    expect(screen.queryByText(/didn't load/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/with our servers/i)).not.toBeInTheDocument();
     expect(screen.queryByText("checkout.confirmingWithServers")).not.toBeInTheDocument();
     expect(view.container.querySelector('[class*="bg-card"]')).toBeNull();
@@ -262,5 +271,84 @@ describe("FincraInlineCheckout", () => {
 
     await waitFor(() => expect(onSession).toHaveBeenCalledWith(nextCheckout));
     expect(initialize).not.toHaveBeenCalled();
+  });
+
+  it("stops the spinner and posts one hosted fallback when the widget never paints", async () => {
+    const user = userEvent.setup();
+    setFincraInlineWatchdogLimitMsForTests(0);
+    initialize.mockImplementation(() => undefined);
+    let resolveFetch: (value: Response) => void = () => undefined;
+    vi.mocked(fetch).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+
+    render(
+      <FincraInlineCheckout
+        checkout={checkoutFor("pay_inline_retry-a1")}
+        applicationId="app-1"
+        onCompleted={() => undefined}
+        onClosed={() => undefined}
+        onHostedRedirect={() => undefined}
+        onError={() => undefined}
+      />,
+    );
+
+    const fallback = await screen.findByRole("button", { name: /continue to checkout/i });
+    await user.click(fallback);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(JSON.parse(String(init?.body))).toEqual({
+      applicationId: "app-1",
+      termsAccepted: true,
+      fincraMode: "hosted",
+    });
+    expect(screen.getByRole("button", { name: /continue to checkout/i })).toBeDisabled();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    resolveFetch(
+      new Response(JSON.stringify({ ok: true, data: { provider: "fincra", mode: "hosted", redirectUrl: "https://checkout.fincra.com/pay/x" } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+  });
+
+  it("skips the inline widget in the Facebook in-app browser and requests hosted checkout", async () => {
+    const userAgent = vi.spyOn(window.navigator, "userAgent", "get");
+    userAgent.mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/21F79 [FBAN/FBIOS;FBAV/450.0.0.32.109;]",
+    );
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          data: { provider: "fincra", mode: "hosted", redirectUrl: "https://checkout.fincra.com/pay/fb" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const onHostedRedirect = vi.fn();
+
+    render(
+      <FincraInlineCheckout
+        checkout={checkoutFor("pay_inline_retry-a1")}
+        applicationId="app-1"
+        onCompleted={() => undefined}
+        onClosed={() => undefined}
+        onHostedRedirect={onHostedRedirect}
+        onError={() => undefined}
+      />,
+    );
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(JSON.parse(String(init?.body)).fincraMode).toBe("hosted");
+    expect(initialize).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(onHostedRedirect).toHaveBeenCalledWith("https://checkout.fincra.com/pay/fb"),
+    );
+    userAgent.mockRestore();
   });
 });

@@ -317,7 +317,12 @@
     "leaveCheckoutConfirm": "Geri dön ve iptal et",
     "leaveCheckoutFailed": "Bu ödemeyi iptal edemedik. Bu sayfada kalıp yeniden deneyin.",
     "confirmingLeaveBlocked": "Ödemeniz onaylanıyor…",
-    "fincraLaunchFailed": "Ödeme penceresi açılmadı. Yeniden denemek için Ödemeye devam et'i seçin."
+    "fincraLaunchFailed": "Ödeme penceresi açılmadı. Yeniden denemek için Ödemeye devam et'i seçin.",
+    "fincraOpeningHosted": "Güvenli ödeme bu pencerede açılıyor.",
+    "fincraWatchdog": "Ödeme formu yüklenmedi. Bu pencerede devam edebilirsiniz.",
+    "fincraContinueHosted": "Güvenli ödemeye devam et",
+    "fincraCopyLink": "Ödeme bağlantısını kopyala",
+    "fincraLinkCopied": "Ödeme bağlantısı kopyalandı."
   },
   "pay": {
     "payNowIncomplete": "İşleme başlamak için şimdi ödeyin. Ödemeden sonra kalan bilgileri ekleyebilirsiniz.",

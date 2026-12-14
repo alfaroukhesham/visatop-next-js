@@ -58,4 +58,30 @@ describe("trackClarityCheckout", () => {
       ["set", "checkout_provider", "fincra"],
     ]);
   });
+
+  it("records the checkout path and in-app browser without repeating the same state", () => {
+    const calls: unknown[][] = [];
+    vi.stubGlobal("window", {
+      clarity: (...args: unknown[]) => {
+        calls.push(args);
+      },
+    });
+
+    trackClarityCheckout("widget_timeout", "fincra", { path: "inline", inApp: "none" });
+    trackClarityCheckout("widget_timeout", "fincra", { path: "inline", inApp: "none" });
+    trackClarityCheckout("hosted_redirect", "fincra", { path: "hosted", inApp: "facebook" });
+
+    expect(calls).toEqual([
+      ["event", "widget_timeout"],
+      ["set", "checkout_event", "widget_timeout"],
+      ["set", "checkout_provider", "fincra"],
+      ["set", "checkout_path", "inline"],
+      ["set", "in_app_browser", "none"],
+      ["event", "hosted_redirect"],
+      ["set", "checkout_event", "hosted_redirect"],
+      ["set", "checkout_provider", "fincra"],
+      ["set", "checkout_path", "hosted"],
+      ["set", "in_app_browser", "facebook"],
+    ]);
+  });
 });

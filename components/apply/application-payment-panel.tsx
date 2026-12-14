@@ -16,7 +16,9 @@ import { computeValidation, type Readiness } from "@/lib/documents/validation-re
 import { fetchApiEnvelope } from "@/lib/portal/fetch-envelope";
 import { apiHref } from "@/lib/app-href";
 import type { TResumeCheckoutSession } from "@/lib/payments/checkout-types";
+import { reportFincraCheckout } from "@/lib/payments/fincra-checkout-telemetry";
 import type { TFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
+import { detectInAppBrowser } from "@/lib/payments/in-app-browser";
 
 interface IApplicationPaymentPanelProps {
   applicationId: string;
@@ -39,6 +41,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   const skipResume = useRef(false);
   const [embeddedUrl, setEmbeddedUrl] = useState<string | null>(null);
   const [fincraInline, setFincraInline] = useState<TFincraInlineCheckoutData | null>(null);
+  const [fincraHostedUrl, setFincraHostedUrl] = useState<string | null>(null);
   const [fincraResume, setFincraResume] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [showPaddleRetry, setShowPaddleRetry] = useState(false);
@@ -86,7 +89,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
       skipResume.current = false;
       return;
     }
-    if (skipResume.current || embeddedUrl || fincraInline) return;
+    if (skipResume.current || embeddedUrl || fincraInline || fincraHostedUrl) return;
 
     let cancelled = false;
     const epoch = sessionEpoch.current;
@@ -101,6 +104,12 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
       }
       const data = res.data;
       if (data.kind === "fincra_redirect") {
+        setFincraHostedUrl(data.redirectUrl);
+        reportFincraCheckout({
+          event: "hosted_redirect",
+          path: "hosted",
+          inApp: detectInAppBrowser(navigator.userAgent),
+        });
         window.location.assign(data.redirectUrl);
         return;
       }
@@ -138,7 +147,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     return () => {
       cancelled = true;
     };
-  }, [app?.paymentStatus, applicationId, embeddedUrl, fincraInline, goToSubmitted, t]);
+  }, [app?.paymentStatus, applicationId, embeddedUrl, fincraHostedUrl, fincraInline, goToSubmitted, t]);
 
   useEffect(() => {
     return () => {
@@ -200,6 +209,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
       setCheckoutError(null);
       setShowPaddleRetry(false);
       setEmbeddedUrl(null);
+      setFincraHostedUrl(null);
       setFincraResume(false);
       setFincraInline(session);
       void loadDraft({ silent: true });
@@ -242,6 +252,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     setCheckoutError(null);
     setEmbeddedUrl(null);
     setFincraInline(null);
+    setFincraHostedUrl(null);
     setFincraResume(false);
     setConfirming(false);
     setShowPaddleRetry(false);
@@ -267,10 +278,13 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   useEffect(() => {
     if (!quote) return;
     const open =
-      app?.paymentStatus === "checkout_created" || Boolean(embeddedUrl) || Boolean(fincraInline);
+      app?.paymentStatus === "checkout_created" ||
+      Boolean(embeddedUrl) ||
+      Boolean(fincraInline) ||
+      Boolean(fincraHostedUrl);
     quote.setCheckoutSessionOpen(open);
     return () => quote.setCheckoutSessionOpen(false);
-  }, [quote, app?.paymentStatus, embeddedUrl, fincraInline]);
+  }, [quote, app?.paymentStatus, embeddedUrl, fincraHostedUrl, fincraInline]);
 
   if (draft.loading) {
     return <ClientDraftPanelSkeleton />;
@@ -304,6 +318,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     app.paymentStatus === "checkout_created" &&
     !embeddedUrl &&
     !fincraInline &&
+    !fincraHostedUrl &&
     !showPaddleRetry &&
     !checkoutError &&
     !confirming;
@@ -338,6 +353,14 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
           onZiinaEmbedded,
           onFincraInline,
           onFincraRedirect: (url) => {
+            setCheckoutError(null);
+            setFincraInline(null);
+            setFincraHostedUrl(url);
+            reportFincraCheckout({
+              event: "hosted_redirect",
+              path: "hosted",
+              inApp: detectInAppBrowser(navigator.userAgent),
+            });
             window.location.assign(url);
           },
           onFincraCompleted,
@@ -357,6 +380,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
         }}
         embeddedUrl={embeddedUrl}
         fincraInline={fincraInline}
+        fincraHostedUrl={fincraHostedUrl}
         fincraResume={fincraResume}
         confirming={confirming}
         sessionLoading={sessionLoading}

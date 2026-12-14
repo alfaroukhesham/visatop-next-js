@@ -317,7 +317,12 @@
     "leaveCheckoutConfirm": "Go back and cancel",
     "leaveCheckoutFailed": "We couldn't cancel this payment. Stay on this page and try again.",
     "confirmingLeaveBlocked": "Confirming your payment…",
-    "fincraLaunchFailed": "The payment window didn't open. Choose Continue payment to try again."
+    "fincraLaunchFailed": "The payment window didn't open. Choose Continue payment to try again.",
+    "fincraOpeningHosted": "Opening secure checkout in this window.",
+    "fincraWatchdog": "The payment form didn't load. You can continue in this window.",
+    "fincraContinueHosted": "Continue to checkout",
+    "fincraCopyLink": "Copy payment link",
+    "fincraLinkCopied": "Payment link copied."
   },
   "pay": {
     "payNowIncomplete": "Pay now to start processing. You can add remaining details after payment.",

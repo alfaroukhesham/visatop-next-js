@@ -207,7 +207,7 @@ describe("classifyFincraLockedCheckoutRetry", () => {
     ).toBe("conflict");
   });
 
-  it("keeps hosted unprovisioned self-heal and otherwise 409s", () => {
+  it("provisions an unprovisioned hosted retry and reuses an existing pay code", () => {
     expect(
       classifyFincraLockedCheckoutRetry({
         fincraMode: "hosted",
@@ -215,7 +215,7 @@ describe("classifyFincraLockedCheckoutRetry", () => {
         members: pendingMembers,
         nowMs: createdAt.getTime() + 60_000,
       }),
-    ).toBe("self_heal");
+    ).toBe("provision");
 
     expect(
       classifyFincraLockedCheckoutRetry({
@@ -226,6 +226,26 @@ describe("classifyFincraLockedCheckoutRetry", () => {
         },
         members: pendingMembers,
         nowMs: createdAt.getTime() + 60_000,
+      }),
+    ).toBe("reuse");
+
+    expect(
+      classifyFincraLockedCheckoutRetry({
+        fincraMode: "hosted",
+        payRow: {
+          ...openInline,
+          providerCheckoutId: "fcr-p-abc",
+        },
+        members: pendingMembers,
+        nowMs: createdAt.getTime() + FINCRA_OPEN_PAYMENT_STALE_MS,
+      }),
+    ).toBe("reuse");
+
+    expect(
+      classifyFincraLockedCheckoutRetry({
+        fincraMode: "hosted",
+        payRow: openInline,
+        members: [{ checkoutState: "pending", paymentStatus: "paid" }],
       }),
     ).toBe("conflict");
   });

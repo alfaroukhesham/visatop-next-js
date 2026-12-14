@@ -317,7 +317,12 @@
     "leaveCheckoutConfirm": "Zurückgehen und abbrechen",
     "leaveCheckoutFailed": "Wir konnten diese Zahlung nicht abbrechen. Bleiben Sie auf dieser Seite und versuchen Sie es erneut.",
     "confirmingLeaveBlocked": "Ihre Zahlung wird bestätigt…",
-    "fincraLaunchFailed": "Das Zahlungsfenster wurde nicht geöffnet. Wählen Sie „Zahlung fortsetzen“, um es erneut zu versuchen."
+    "fincraLaunchFailed": "Das Zahlungsfenster wurde nicht geöffnet. Wählen Sie „Zahlung fortsetzen“, um es erneut zu versuchen.",
+    "fincraOpeningHosted": "Sichere Zahlung wird in diesem Fenster geöffnet.",
+    "fincraWatchdog": "Das Zahlungsformular wurde nicht geladen. Sie können hier fortfahren.",
+    "fincraContinueHosted": "Weiter zur sicheren Zahlung",
+    "fincraCopyLink": "Zahlungslink kopieren",
+    "fincraLinkCopied": "Zahlungslink kopiert."
   },
   "pay": {
     "payNowIncomplete": "Bezahlen Sie jetzt, um die Bearbeitung zu starten. Sie können verbleibende Angaben nach der Zahlung ergänzen.",

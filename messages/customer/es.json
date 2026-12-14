@@ -317,7 +317,12 @@
     "leaveCheckoutConfirm": "Volver y cancelar",
     "leaveCheckoutFailed": "No pudimos cancelar este pago. Quédate en esta página e inténtalo de nuevo.",
     "confirmingLeaveBlocked": "Confirmando tu pago…",
-    "fincraLaunchFailed": "No se abrió la ventana de pago. Elige Continuar pago para intentarlo de nuevo."
+    "fincraLaunchFailed": "No se abrió la ventana de pago. Elige Continuar pago para intentarlo de nuevo.",
+    "fincraOpeningHosted": "Abriendo el pago seguro en esta ventana.",
+    "fincraWatchdog": "El formulario de pago no se cargó. Puede continuar en esta ventana.",
+    "fincraContinueHosted": "Continuar al pago seguro",
+    "fincraCopyLink": "Copiar enlace de pago",
+    "fincraLinkCopied": "Enlace de pago copiado."
   },
   "pay": {
     "payNowIncomplete": "Pague ahora para iniciar el procesamiento. Puede añadir los datos restantes después del pago.",

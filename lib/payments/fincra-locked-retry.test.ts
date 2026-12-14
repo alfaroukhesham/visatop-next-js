@@ -80,10 +80,26 @@ vi.mock("@/lib/email/resolve-applicant-email", () => ({
 }));
 
 vi.mock("@/lib/payments/resolve-payment-provider", () => ({
-  getFincraServerConfig: () => ({ publicKey: "pk_test", feeBearer: "business" }),
+  getFincraServerConfig: () => ({
+    publicKey: "pk_test",
+    feeBearer: "business",
+    apiBaseUrl: "https://sandboxapi.fincra.com",
+    secretKey: "sk_test",
+    businessId: "biz",
+    webhookSecret: "whsec",
+  }),
 }));
 
+vi.mock("@/lib/payments/fincra-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./fincra-client")>();
+  return {
+    ...actual,
+    createFincraCheckout: vi.fn(),
+  };
+});
+
 import { verifyFincraMerchantReferences } from "@/lib/payments/fincra-attempt-verify";
+import { createFincraCheckout, FincraProviderError } from "@/lib/payments/fincra-client";
 import { processFincraVerifiedPaymentInTransaction } from "@/lib/payments/process-fincra-payment";
 import { completeFincraLockedCheckoutRetry } from "@/lib/payments/fincra-checkout-session";
 import type { FincraVerifiedPayment } from "@/lib/payments/fincra-client";
@@ -104,10 +120,21 @@ const verified = (status: string): FincraVerifiedPayment => ({
   raw: {},
 });
 
+const notFound = {
+  merchantReference: "pay_1-a1",
+  kind: "not_found" as const,
+};
+
+const freshPayRow = {
+  ...payRow,
+  createdAt: new Date(),
+};
+
 describe("completeFincraLockedCheckoutRetry", () => {
   beforeEach(() => {
     vi.mocked(verifyFincraMerchantReferences).mockReset();
     vi.mocked(processFincraVerifiedPaymentInTransaction).mockReset();
+    vi.mocked(createFincraCheckout).mockReset();
   });
 
   it("processes a paid prior reference instead of minting a new checkout", async () => {
@@ -162,5 +189,83 @@ describe("completeFincraLockedCheckoutRetry", () => {
     const body = await result.response.json();
     expect(body.data.reference).toBe("pay_1-a2");
     expect(processFincraVerifiedPaymentInTransaction).not.toHaveBeenCalled();
+  });
+
+  it("provisions one hosted checkout on the open reference when Fincra has no charge yet", async () => {
+    vi.mocked(verifyFincraMerchantReferences).mockResolvedValue([notFound]);
+    vi.mocked(createFincraCheckout).mockResolvedValue({
+      link: "https://checkout.fincra.com/pay/fcr-p-new",
+      payCode: "fcr-p-new",
+      reference: "pay_1-a1",
+    });
+
+    const result = await completeFincraLockedCheckoutRetry({
+      retry: { kind: "fincra_locked_retry", action: "provision", payRow: freshPayRow as never, memberIds: ["app_1"] },
+      requestId: "req_1",
+      capiAttribution: {},
+    });
+    expect(result.kind).toBe("response");
+    if (result.kind !== "response") return;
+    const body = await result.response.json();
+    expect(body.data).toEqual({
+      provider: "fincra",
+      mode: "hosted",
+      redirectUrl: "https://checkout.fincra.com/pay/fcr-p-new",
+    });
+    expect(createFincraCheckout).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(createFincraCheckout).mock.calls[0]?.[0]).toMatchObject({
+      reference: "pay_1-a1",
+      currency: "NGN",
+    });
+  });
+
+  it("reuses the existing hosted link and does not create another session", async () => {
+    vi.mocked(verifyFincraMerchantReferences).mockResolvedValue([notFound]);
+
+    const result = await completeFincraLockedCheckoutRetry({
+      retry: {
+        kind: "fincra_locked_retry",
+        action: "reuse",
+        payRow: { ...freshPayRow, providerCheckoutId: "fcr-p-kept" } as never,
+        memberIds: ["app_1"],
+      },
+      requestId: "req_1",
+      capiAttribution: {},
+    });
+    expect(result.kind).toBe("response");
+    if (result.kind !== "response") return;
+    const body = await result.response.json();
+    expect(body.data).toEqual({
+      provider: "fincra",
+      mode: "hosted",
+      redirectUrl: "https://checkout.fincra.com/pay/fcr-p-kept",
+    });
+    expect(createFincraCheckout).not.toHaveBeenCalled();
+  });
+
+  it("replaces a duplicate reference on the same payment instead of opening a second one", async () => {
+    vi.mocked(verifyFincraMerchantReferences).mockResolvedValue([notFound]);
+    vi.mocked(createFincraCheckout).mockImplementation(async (params) => {
+      if (params.reference === "pay_1-a1") {
+        throw new FincraProviderError("duplicate payment reference", 409, "duplicate payment reference");
+      }
+      return {
+        link: "https://checkout.fincra.com/pay/fcr-p-next",
+        payCode: "fcr-p-next",
+        reference: params.reference,
+      };
+    });
+
+    const result = await completeFincraLockedCheckoutRetry({
+      retry: { kind: "fincra_locked_retry", action: "provision", payRow: freshPayRow as never, memberIds: ["app_1"] },
+      requestId: "req_1",
+      capiAttribution: {},
+    });
+    expect(result.kind).toBe("response");
+    if (result.kind !== "response") return;
+    const body = await result.response.json();
+    expect(body.data.redirectUrl).toBe("https://checkout.fincra.com/pay/fcr-p-next");
+    expect(createFincraCheckout).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(createFincraCheckout).mock.calls[1]?.[0]).toMatchObject({ reference: "pay_1-a2" });
   });
 });

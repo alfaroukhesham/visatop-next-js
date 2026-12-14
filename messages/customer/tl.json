@@ -317,7 +317,12 @@
     "leaveCheckoutConfirm": "Bumalik at kanselahin",
     "leaveCheckoutFailed": "Hindi namin nakansela ang bayad na ito. Manatili sa pahinang ito at subukan muli.",
     "confirmingLeaveBlocked": "Kinukumpirma ang bayad mo…",
-    "fincraLaunchFailed": "Hindi nabuksan ang window ng bayad. Piliin ang Ipagpatuloy ang bayad para subukan muli."
+    "fincraLaunchFailed": "Hindi nabuksan ang window ng bayad. Piliin ang Ipagpatuloy ang bayad para subukan muli.",
+    "fincraOpeningHosted": "Binubuksan ang secure na bayad sa window na ito.",
+    "fincraWatchdog": "Hindi nag-load ang form ng bayad. Maaari kang magpatuloy dito.",
+    "fincraContinueHosted": "Magpatuloy sa secure na bayad",
+    "fincraCopyLink": "Kopyahin ang link ng bayad",
+    "fincraLinkCopied": "Nakopya ang link ng bayad."
   },
   "pay": {
     "payNowIncomplete": "Magbayad na para magsimula ang processing. Puwede mong idagdag ang natitirang detalye pagkatapos magbayad.",

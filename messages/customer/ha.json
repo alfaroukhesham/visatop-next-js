@@ -317,7 +317,12 @@
     "leaveCheckoutConfirm": "Koma baya kuma soke",
     "leaveCheckoutFailed": "Ba mu iya soke wannan biyan ba. Ku zauna a wannan shafin kuma sake gwadawa.",
     "confirmingLeaveBlocked": "Ana tabbatar da biyan kuɗin ku…",
-    "fincraLaunchFailed": "Tagar biya ba ta buɗe ba. Zaɓi Ci gaba da biya don sake gwadawa."
+    "fincraLaunchFailed": "Tagar biya ba ta buɗe ba. Zaɓi Ci gaba da biya don sake gwadawa.",
+    "fincraOpeningHosted": "Ana buɗe biyan tsaro a wannan taga.",
+    "fincraWatchdog": "Fom ɗin biya bai loda ba. Kuna iya ci gaba a wannan taga.",
+    "fincraContinueHosted": "Ci gaba zuwa biyan tsaro",
+    "fincraCopyLink": "Kwafi hanyar biya",
+    "fincraLinkCopied": "An kwafi hanyar biya."
   },
   "pay": {
     "payNowIncomplete": "Biya yanzu don fara sarrafawa. Za ku iya ƙara sauran cikakkun bayanai bayan biya.",

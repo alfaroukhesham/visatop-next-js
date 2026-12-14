@@ -72,7 +72,11 @@ export const canRotateFincraInlineAttempt = (params: {
   );
 };
 
-export type TFincraLockedCheckoutRetry = "rotate" | "self_heal" | "conflict";
+export type TFincraLockedCheckoutRetry = "rotate" | "self_heal" | "provision" | "reuse" | "conflict";
+
+const membersCanContinueFincraCheckout = (members: TFincraRotateMemberLock[]): boolean =>
+  members.length > 0 &&
+  members.every((member) => member.checkoutState === "pending" && member.paymentStatus !== "paid");
 
 export const classifyFincraLockedCheckoutRetry = (params: {
   fincraMode: "inline" | "hosted";
@@ -94,11 +98,15 @@ export const classifyFincraLockedCheckoutRetry = (params: {
   }
   if (
     params.fincraMode === "hosted" &&
-    shouldSelfHealFincraOpenPayment(params.payRow, params.nowMs ?? Date.now(), {
-      treatMissingPayCodeAsFailed: true,
-    })
+    params.payRow.provider === "fincra" &&
+    params.payRow.status === "checkout_created" &&
+    membersCanContinueFincraCheckout(params.members)
   ) {
-    return "self_heal";
+    // A pay code is the same hosted session. Reuse it even after the local
+    // stale window so a bank transfer in progress is not replaced. Expired
+    // charges are abandoned later, after verify.
+    if (isFincraOpenPaymentUnprovisioned(params.payRow.providerCheckoutId)) return "provision";
+    return "reuse";
   }
   return "conflict";
 };

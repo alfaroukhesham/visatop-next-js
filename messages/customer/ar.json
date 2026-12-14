@@ -317,7 +317,12 @@
     "leaveCheckoutConfirm": "الرجوع والإلغاء",
     "leaveCheckoutFailed": "تعذر إلغاء عملية الدفع. ابقَ في هذه الصفحة وحاول مرة أخرى.",
     "confirmingLeaveBlocked": "جارٍ تأكيد عملية الدفع…",
-    "fincraLaunchFailed": "لم تُفتح نافذة الدفع. اختر متابعة الدفع للمحاولة مرة أخرى."
+    "fincraLaunchFailed": "لم تُفتح نافذة الدفع. اختر متابعة الدفع للمحاولة مرة أخرى.",
+    "fincraOpeningHosted": "جارٍ فتح الدفع الآمن في هذه النافذة.",
+    "fincraWatchdog": "لم يظهر نموذج الدفع. يمكنك المتابعة في هذه النافذة.",
+    "fincraContinueHosted": "متابعة الدفع الآمن",
+    "fincraCopyLink": "نسخ رابط الدفع",
+    "fincraLinkCopied": "تم نسخ رابط الدفع."
   },
   "pay": {
     "payNowIncomplete": "ادفع الآن لبدء المعالجة. يمكنك إضافة التفاصيل المتبقية بعد الدفع.",

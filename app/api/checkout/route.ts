@@ -27,6 +27,7 @@ import { isTrustedZiinaEmbeddedUrl } from "@/lib/payments/ziina-embedded";
 import { peekResolvedFxRateFromTx } from "@/lib/pricing/fx-usd-aed";
 import { resolveCheckoutOfferDecision } from "@/lib/payments/resolve-checkout-provider";
 import { createFincraCheckout, FincraProviderError } from "@/lib/payments/fincra-client";
+import { detectInAppBrowser, resolveFincraCheckoutMode } from "@/lib/payments/in-app-browser";
 import { isTrustedFincraCheckoutUrl } from "@/lib/payments/fincra-embedded";
 import { fincraMinorToMajorNumber } from "@/lib/payments/fincra-amounts";
 import { buildFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
@@ -84,8 +85,11 @@ export async function POST(req: Request) {
       typeof (body as { applicationId?: unknown }).applicationId === "string"
         ? (body as { applicationId: string }).applicationId
         : null;
-    const fincraMode =
-      (body as { fincraMode?: unknown }).fincraMode === "hosted" ? "hosted" : "inline";
+    const inAppBrowser = detectInAppBrowser(req.headers.get("user-agent"));
+    const fincraMode = resolveFincraCheckoutMode({
+      requestedMode: (body as { fincraMode?: unknown }).fincraMode,
+      userAgent: req.headers.get("user-agent"),
+    });
 
     if (!applicationId) return jsonError("VALIDATION_ERROR", "Missing applicationId", { status: 400, requestId });
 
@@ -181,7 +185,10 @@ export async function POST(req: Request) {
           payRow: openFincra,
           members: memberLocks,
         });
-        if ((retry === "rotate" || retry === "self_heal") && openFincra) {
+        if (
+          (retry === "rotate" || retry === "self_heal" || retry === "provision" || retry === "reuse") &&
+          openFincra
+        ) {
           const lockedRetry: TFincraLockedRetry = {
             kind: "fincra_locked_retry",
             action: retry,
@@ -426,6 +433,13 @@ export async function POST(req: Request) {
         if (fincraMode !== "hosted") {
           const data: CheckoutSessionData = inlineData;
           return jsonOk(data, { requestId });
+        }
+
+        if (inAppBrowser) {
+          log.info(
+            { inAppBrowser, currency: catalogCurrency },
+            "[api/checkout] Fincra hosted checkout for in-app browser",
+          );
         }
 
         try {

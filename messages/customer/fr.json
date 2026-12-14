@@ -317,7 +317,12 @@
     "leaveCheckoutConfirm": "Revenir et annuler",
     "leaveCheckoutFailed": "Nous n'avons pas pu annuler ce paiement. Restez sur cette page et réessayez.",
     "confirmingLeaveBlocked": "Nous confirmons votre paiement…",
-    "fincraLaunchFailed": "La fenêtre de paiement ne s'est pas ouverte. Choisissez Continuer le paiement pour réessayer."
+    "fincraLaunchFailed": "La fenêtre de paiement ne s'est pas ouverte. Choisissez Continuer le paiement pour réessayer.",
+    "fincraOpeningHosted": "Ouverture du paiement sécurisé dans cette fenêtre.",
+    "fincraWatchdog": "Le formulaire de paiement ne s'est pas chargé. Vous pouvez continuer ici.",
+    "fincraContinueHosted": "Continuer vers le paiement sécurisé",
+    "fincraCopyLink": "Copier le lien de paiement",
+    "fincraLinkCopied": "Lien de paiement copié."
   },
   "pay": {
     "payNowIncomplete": "Payez maintenant pour démarrer le traitement. Vous pourrez ajouter les informations restantes après le paiement.",

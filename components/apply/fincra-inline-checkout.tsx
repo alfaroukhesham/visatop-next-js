@@ -7,13 +7,22 @@ import { useCustomerT } from "@/components/client/customer-i18n-provider";
 import { apiHref } from "@/lib/app-href";
 import { CheckoutErrorAlert } from "@/components/apply/checkout-error-alert";
 import { trackClarityCheckout } from "@/lib/analytics/clarity-checkout";
+import { FincraHostedFallback } from "@/components/apply/fincra-hosted-fallback";
 import { checkoutErrorToUserMessage } from "@/lib/payments/checkout-client-messages";
+import { reportFincraCheckout, type TFincraCheckoutReportEvent } from "@/lib/payments/fincra-checkout-telemetry";
+import {
+  decideFincraInlineWatchdog,
+  FINCRA_INLINE_WATCHDOG_POLL_MS,
+  isFincraInlineFramePainted,
+} from "@/lib/payments/fincra-inline-watchdog";
 import { decideFincraInlineResume } from "@/lib/payments/fincra-inline-launch";
+import { detectInAppBrowser } from "@/lib/payments/in-app-browser";
 import {
   claimFincraInlineReference,
   hasFincraInlineReferenceBeenOpened,
   initializeFincraInlineCheckout,
   loadFincraInlineScript,
+  releaseFincraInlineLaunch,
   type TFincraInlineCheckoutData,
 } from "@/lib/payments/fincra-inline";
 
@@ -72,12 +81,19 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   const widgetOpenRef = useRef(false);
   const refreshingRef = useRef(false);
   const resumeStartedRef = useRef(false);
+  const watchdogRef = useRef<number | null>(null);
+  const launchGenerationRef = useRef(0);
+  const rescueShownRef = useRef(false);
+  const inAppAtStart = typeof navigator !== "undefined" && detectInAppBrowser(navigator.userAgent) !== null;
   const [preparing, setPreparing] = useState(() => !hasFincraInlineReferenceBeenOpened(checkout.reference));
   const [widgetOpen, setWidgetOpen] = useState(false);
   const [closed, setClosed] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
-  if (confirming && launchError !== null) {
-    setLaunchError(null);
+  const [rescue, setRescue] = useState(false);
+  const [inAppOpening, setInAppOpening] = useState(inAppAtStart);
+  if (confirming && (launchError !== null || rescue)) {
+    if (launchError !== null) setLaunchError(null);
+    if (rescue) setRescue(false);
   }
 
   checkoutRef.current = checkout;
@@ -90,6 +106,58 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   onErrorRef.current = onError;
   tRef.current = t;
 
+  const clearWatchdog = useCallback(() => {
+    if (watchdogRef.current !== null) {
+      window.clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+  }, []);
+
+  const showRescueRef = useRef<(event: TFincraCheckoutReportEvent) => void>(() => undefined);
+  showRescueRef.current = (event) => {
+    if (rescueShownRef.current) return;
+    rescueShownRef.current = true;
+    clearWatchdog();
+    launchGenerationRef.current += 1;
+    releaseFincraInlineLaunch();
+    widgetOpenRef.current = false;
+    setWidgetOpen(false);
+    setPreparing(false);
+    setInAppOpening(false);
+    setClosed(false);
+    setRescue(true);
+    reportFincraCheckout({
+      event,
+      path: "inline",
+      inApp: detectInAppBrowser(typeof navigator === "undefined" ? null : navigator.userAgent),
+    });
+  };
+
+  const armWatchdog = useCallback(
+    (generation: number, startedAt: number) => {
+      clearWatchdog();
+      const tick = () => {
+        if (generation !== launchGenerationRef.current) return;
+        const painted = typeof document !== "undefined" && isFincraInlineFramePainted(document);
+        const decision = decideFincraInlineWatchdog({
+          elapsedMs: Date.now() - startedAt,
+          painted,
+        });
+        if (decision === "ready") {
+          clearWatchdog();
+          return;
+        }
+        if (decision === "timeout") {
+          showRescueRef.current("widget_timeout");
+          return;
+        }
+        watchdogRef.current = window.setTimeout(tick, FINCRA_INLINE_WATCHDOG_POLL_MS);
+      };
+      watchdogRef.current = window.setTimeout(tick, FINCRA_INLINE_WATCHDOG_POLL_MS);
+    },
+    [clearWatchdog],
+  );
+
   const postCheckout = useCallback(async (fincraMode?: "hosted") => {
     const res = await fetch(apiHref("/checkout"), {
       method: "POST",
@@ -99,6 +167,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
         termsAccepted: true,
         ...(fincraMode ? { fincraMode } : {}),
       }),
+      signal: AbortSignal.timeout(15_000),
     });
     const raw = await res.text();
     const envelope = parseCheckoutEnvelope(raw);
@@ -126,30 +195,48 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
     } catch (err: unknown) {
       fallingBackRef.current = false;
       setPreparing(false);
+      setInAppOpening(false);
       widgetOpenRef.current = false;
       setWidgetOpen(false);
+      setRescue(true);
+      reportFincraCheckout({
+        event: "widget_launch_failed",
+        path: "hosted",
+        inApp: detectInAppBrowser(typeof navigator === "undefined" ? null : navigator.userAgent),
+      });
       onErrorRef.current(err instanceof Error ? err.message : tRef.current("checkout.errors.failedDot"));
     }
   }, [postCheckout]);
 
   const openPopup = useCallback(async () => {
     if (widgetOpenRef.current) return;
+    const generation = launchGenerationRef.current + 1;
+    launchGenerationRef.current = generation;
+    rescueShownRef.current = false;
     setPreparing(true);
     setClosed(false);
     setLaunchError(null);
+    setRescue(false);
+    armWatchdog(generation, Date.now());
     let settled = false;
+    const stillCurrent = () => generation === launchGenerationRef.current;
     try {
       const api = await loadFincraInlineScript();
+      if (!stillCurrent()) return;
       const outcome = await initializeFincraInlineCheckout(api, checkoutRef.current, {
         onSuccess: () => {
+          if (!stillCurrent()) return;
           settled = true;
+          clearWatchdog();
           widgetOpenRef.current = false;
           setWidgetOpen(false);
           setPreparing(false);
           onCompletedRef.current();
         },
         onClose: () => {
+          if (!stillCurrent()) return;
           settled = true;
+          clearWatchdog();
           widgetOpenRef.current = false;
           setWidgetOpen(false);
           setPreparing(false);
@@ -158,27 +245,36 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
           onClosedRef.current();
         },
       });
+      if (!stillCurrent()) return;
       if (settled) {
+        clearWatchdog();
         setPreparing(false);
         return;
       }
       if (!outcome.ok) {
-        widgetOpenRef.current = false;
-        setWidgetOpen(false);
-        setPreparing(false);
         if (outcome.failure !== "already_open") {
-          setLaunchError(tRef.current("payment.fincraLaunchFailed"));
+          showRescueRef.current(outcome.failure === "null_widget" ? "widget_launch_failed" : "script_failed");
+        } else {
+          clearWatchdog();
+          setPreparing(false);
         }
         return;
       }
       widgetOpenRef.current = true;
       setWidgetOpen(true);
       setPreparing(false);
-      trackClarityCheckout("widget_opened", "fincra");
+      trackClarityCheckout("widget_opened", "fincra", {
+        path: "inline",
+        inApp: detectInAppBrowser(navigator.userAgent) ?? "none",
+      });
+      if (typeof document !== "undefined" && isFincraInlineFramePainted(document)) {
+        clearWatchdog();
+      }
     } catch {
-      await fallbackToHosted();
+      if (!stillCurrent()) return;
+      showRescueRef.current("script_failed");
     }
-  }, [fallbackToHosted]);
+  }, [armWatchdog, clearWatchdog]);
 
   const refreshAndOpen = useCallback(async () => {
     if (widgetOpenRef.current || preparing || refreshingRef.current) return;
@@ -222,14 +318,25 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   }, [checkout.reference]);
 
   useEffect(() => {
-    onLaunchFailedChangeRef.current?.(launchError !== null);
-  }, [launchError]);
+    onLaunchFailedChangeRef.current?.(launchError !== null || rescue);
+  }, [launchError, rescue]);
 
   useEffect(() => {
-    return () => onLaunchFailedChangeRef.current?.(false);
+    return () => {
+      onLaunchFailedChangeRef.current?.(false);
+      if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
+    };
   }, []);
 
   useEffect(() => {
+    const inApp = detectInAppBrowser(typeof navigator === "undefined" ? null : navigator.userAgent);
+    if (inApp) {
+      if (resumeStartedRef.current || widgetOpenRef.current) return;
+      resumeStartedRef.current = true;
+      setInAppOpening(true);
+      void fallbackToHosted();
+      return;
+    }
     const action = decideFincraInlineResume({
       restoredOpenSession: resume,
       referenceAlreadyLaunched: hasFincraInlineReferenceBeenOpened(checkout.reference),
@@ -280,7 +387,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
       return;
     }
     void openPopupRef.current();
-  }, [checkout.reference, postCheckout, resume]);
+  }, [checkout.reference, fallbackToHosted, postCheckout, resume]);
 
   const busy = preparing || widgetOpen || confirming;
 
@@ -300,10 +407,16 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
                 : "flex min-h-[220px] flex-col items-center justify-center gap-4 px-4 py-8"
             }
           >
-            {preparing ? (
+            {rescue ? (
+              <FincraHostedFallback
+                variant="watchdog"
+                continuing={preparing}
+                onContinue={() => void fallbackToHosted()}
+              />
+            ) : preparing ? (
               <p className="text-muted-foreground text-center text-sm" role="status">
                 <Loader2 className="mr-2 inline size-4 animate-spin" />
-                {t("payment.preparingCheckout")}
+                {inAppOpening ? t("payment.fincraOpeningHosted") : t("payment.preparingCheckout")}
               </p>
             ) : (
               <div className="w-full space-y-3 text-center">
