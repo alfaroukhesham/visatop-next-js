@@ -271,7 +271,7 @@
     "photoTip1": "خلفية سادة.",
     "photoTip2": "بدون نظارات.",
     "photoTip3": "الوجه في منتصف الشكل البيضاوي.",
-    "noFileSelected": "لم يتم اختيار ملف، اضغط للمحاولة مرة أخرى",
+    "noFileSelected": "لا ملف. حاول ثانية.",
     "uploadConfirmed": "تم رفع {fileName}",
     "photoRequiredBeforePayment": "يمكنك إضافة هذه الصورة بعد الدفع."
   },

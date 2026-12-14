@@ -271,7 +271,7 @@
     "photoTip1": "Fondo liso.",
     "photoTip2": "Sin gafas.",
     "photoTip3": "Rostro centrado en el óvalo.",
-    "noFileSelected": "No file selected, tap to try again",
+    "noFileSelected": "No file. Try again.",
     "uploadConfirmed": "Uploaded {fileName}",
     "photoRequiredBeforePayment": "You can add this photo after payment."
   },

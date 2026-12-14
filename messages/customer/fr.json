@@ -271,7 +271,7 @@
     "photoTip1": "Fond uni.",
     "photoTip2": "Sans lunettes.",
     "photoTip3": "Visage centré dans l'ovale.",
-    "noFileSelected": "No file selected, tap to try again",
+    "noFileSelected": "No file. Try again.",
     "uploadConfirmed": "Uploaded {fileName}",
     "photoRequiredBeforePayment": "You can add this photo after payment."
   },

@@ -271,7 +271,7 @@
     "photoTip1": "Düz arka plan.",
     "photoTip2": "Gözlüksüz.",
     "photoTip3": "Yüz ovalin ortasında.",
-    "noFileSelected": "No file selected, tap to try again",
+    "noFileSelected": "No file. Try again.",
     "uploadConfirmed": "Uploaded {fileName}",
     "photoRequiredBeforePayment": "You can add this photo after payment."
   },

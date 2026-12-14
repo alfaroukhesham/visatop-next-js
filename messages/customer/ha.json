@@ -271,7 +271,7 @@
     "photoTip1": "Fage mai sauƙi.",
     "photoTip2": "Babu gilashi.",
     "photoTip3": "Fuska a tsakiyar zobe.",
-    "noFileSelected": "No file selected, tap to try again",
+    "noFileSelected": "No file. Try again.",
     "uploadConfirmed": "Uploaded {fileName}",
     "photoRequiredBeforePayment": "You can add this photo after payment."
   },

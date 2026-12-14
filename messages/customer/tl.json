@@ -271,7 +271,7 @@
     "photoTip1": "Payak na background.",
     "photoTip2": "Walang salamin.",
     "photoTip3": "Nakagitna ang mukha sa oval.",
-    "noFileSelected": "No file selected, tap to try again",
+    "noFileSelected": "No file. Try again.",
     "uploadConfirmed": "Uploaded {fileName}",
     "photoRequiredBeforePayment": "You can add this photo after payment."
   },

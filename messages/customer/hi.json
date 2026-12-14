@@ -271,7 +271,7 @@
     "photoTip1": "सादी पृष्ठभूमि.",
     "photoTip2": "बिना चश्मे के.",
     "photoTip3": "चेहरा अंडाकार के बीच में.",
-    "noFileSelected": "No file selected, tap to try again",
+    "noFileSelected": "No file. Try again.",
     "uploadConfirmed": "Uploaded {fileName}",
     "photoRequiredBeforePayment": "You can add this photo after payment."
   },

@@ -186,7 +186,9 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
             className="border-secondary/40 mx-auto h-32 w-24 rounded-[50%] border-2 border-dashed"
             aria-hidden
           />
-          <p className="text-foreground text-sm font-medium">{t("documents.photoRequiredBeforePayment")}</p>
+          <p className="text-foreground hidden text-sm font-medium [@media(max-width:1024px)]:block">
+            {t("documents.photoRequiredBeforePayment")}
+          </p>
           <ul className="text-muted-foreground list-disc space-y-1 ps-4 text-xs leading-relaxed">
             <li>{t("documents.photoTip1")}</li>
             <li>{t("documents.photoTip2")}</li>
@@ -246,16 +248,21 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
         <div className="border-secondary/20 bg-secondary/5 space-y-2 rounded-xl border p-3" data-clarity-mask="true">
           <p
             className={`inline-flex items-center gap-1 text-sm font-semibold ${lastError ? "text-destructive" : "text-success"}`}
+            {...(lastError ? { role: "alert" as const } : {})}
           >
             {lastError ? (
-              <AlertTriangle className="size-4" aria-hidden />
+              <AlertTriangle className="size-4 shrink-0" aria-hidden />
             ) : (
               <CheckCircle2 className="size-4" aria-hidden />
             )}
-            {lastError ? t("documents.previousFileKept") : customerUploadStateLabel(true, t)}
+            {lastError
+              ? errorMessage
+                ? `${t("documents.previousFileKept")} ${errorMessage}`
+                : t("documents.previousFileKept")
+              : customerUploadStateLabel(true, t)}
           </p>
           {!lastError ? (
-            <p className="text-foreground text-sm font-medium" data-testid="upload-confirmation">
+            <p className="sr-only" role="status" data-testid="upload-confirmation">
               {t("documents.uploadConfirmed", {
                 fileName: currentDoc.originalFilename?.trim() || localPreview?.name || label,
               })}
@@ -339,8 +346,13 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
             </div>
           ) : null}
           {noFileSelected && !uploading ? (
-            <p className="text-destructive py-1 text-sm font-medium" role="status" data-testid="no-file-selected">
-              {t("documents.noFileSelected")}
+            <p
+              className="text-destructive flex items-start gap-2 py-1 text-sm font-medium"
+              role="alert"
+              data-testid="no-file-selected"
+            >
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>{t("documents.noFileSelected")}</span>
             </p>
           ) : null}
           {uploading ? (

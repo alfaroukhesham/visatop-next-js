@@ -77,8 +77,8 @@ describe("getCustomerMessages", () => {
     expect(fr("documents.slots.personalPhoto.label")).toBe("Photo d'identité");
     expect(en("wizard.travellerProgress", { current: 1, total: 2 })).toBe("Traveler 1 of 2");
     expect(ar("wizard.travellerProgress", { current: 1, total: 2 })).toBe("المسافر 1 من 2");
-    expect(en("documents.noFileSelected")).toBe("No file selected, tap to try again");
-    expect(ar("documents.noFileSelected")).toBe("لم يتم اختيار ملف، اضغط للمحاولة مرة أخرى");
+    expect(en("documents.noFileSelected")).toBe("No file. Try again.");
+    expect(ar("documents.noFileSelected")).toBe("لا ملف. حاول ثانية.");
     expect(en("documents.photoRequiredBeforePayment")).toBe("You can add this photo after payment.");
     expect(ar("documents.photoRequiredBeforePayment")).toBe("يمكنك إضافة هذه الصورة بعد الدفع.");
     expect(en("resume.alreadyPaid")).toBe("This application is already paid");
@@ -87,7 +87,7 @@ describe("getCustomerMessages", () => {
     expect(ar("resume.linkExpired")).toBe("انتهت صلاحية هذا الرابط. ابدأ من جديد أو اطلب رابطاً جديداً.");
     expect(en("resume.continuesInLatestEmail")).toBe("This application continues in your latest email link");
     expect(ar("resume.continuesInLatestEmail")).toBe("يتابع هذا الطلب من رابط البريد الإلكتروني الأخير");
-    expect(fr("documents.noFileSelected")).toBe("No file selected, tap to try again");
+    expect(fr("documents.noFileSelected")).toBe("No file. Try again.");
   });
 
   it("maps English to en-GB for JSON-LD", () => {

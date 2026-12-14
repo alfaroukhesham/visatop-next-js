@@ -271,7 +271,7 @@
       },
       "genericAcceptHint": "JPEG / PNG / PDF · 8MB max"
     },
-    "noFileSelected": "No file selected, tap to try again",
+    "noFileSelected": "No file. Try again.",
     "uploadConfirmed": "Uploaded {fileName}",
     "photoRequiredBeforePayment": "You can add this photo after payment."
   },
