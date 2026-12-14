@@ -47,7 +47,11 @@ export async function GET(
     if (access.failure.kind === "not_found") {
       return jsonError("NOT_FOUND", "Application not found", { status: 404, requestId });
     }
-    return jsonError("FORBIDDEN", "Missing resume session", { status: 403, requestId });
+    return jsonError("FORBIDDEN", "Missing resume session", {
+      status: 403,
+      requestId,
+      details: { code: "RESUME_SESSION_MISMATCH" },
+    });
   }
 
   const listFn = async (tx: Parameters<Parameters<typeof withSystemDbActor>[0]>[0]) =>
@@ -109,7 +113,11 @@ export async function POST(
 
     const token = readResumeTokenFromRequestCookies(req.headers.get("cookie"));
     if (!token) {
-      return jsonError("FORBIDDEN", "Missing resume session", { status: 403, requestId });
+      return jsonError("FORBIDDEN", "Missing resume session", {
+        status: 403,
+        requestId,
+        details: { code: "RESUME_SESSION_MISMATCH" },
+      });
     }
     const row = await withSystemDbActor(async (tx) => {
       const apps = await tx

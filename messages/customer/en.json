@@ -28,7 +28,8 @@
     "pageTitle": "Resume application | Visatop",
     "continueTitle": "Continue your application",
     "continueBody": "Open your saved draft to pick up where you left off.",
-    "continueCta": "Continue"
+    "continueCta": "Continue",
+    "continuesInLatestEmail": "This application continues in your latest email link"
   },
   "header": {
     "loginRegister": "Login / Register",
@@ -263,7 +264,10 @@
         "description": "One PDF or image covering the last 6 months · JPEG / PNG / PDF · 8MB max"
       },
       "genericAcceptHint": "JPEG / PNG / PDF · 8MB max"
-    }
+    },
+    "noFileSelected": "No file selected, tap to try again",
+    "uploadConfirmed": "Uploaded {fileName}",
+    "photoRequiredBeforePayment": "This photo is required before payment."
   },
   "payment": {
     "pageTitle": "Payment | Visatop",
@@ -569,7 +573,7 @@
     "pleaseFill": "Please fill these in.",
     "replacePassport": "Passport photo wrong? Replace it",
     "continueToPayment": "Looks right, continue to payment",
-    "travellerProgress": "Traveller {current} of {total}",
+    "travellerProgress": "Traveler {current} of {total}",
     "readyInstruction": "Review the documents for this application. Tap a name for formats and tips, then continue when you have them ready.",
     "continueWithDocuments": "Continue",
     "jumpAheadHint": "Finish this step first, then tap Continue",

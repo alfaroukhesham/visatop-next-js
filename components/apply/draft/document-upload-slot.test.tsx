@@ -105,7 +105,7 @@ describe("DocumentUploadSlot", () => {
 
   it("shows percent progress and a cancel control while uploading", () => {
     const onCancel = vi.fn();
-    wrap(
+    const { container } = wrap(
       <DocumentUploadSlot
         label="Passport (bio page)"
         description="JPEG"
@@ -122,8 +122,50 @@ describe("DocumentUploadSlot", () => {
 
     expect(screen.getByRole("progressbar")).toHaveAttribute("value", "42");
     expect(screen.getByText(/42%/)).toBeInTheDocument();
+    expect(container.querySelector(".animate-spin")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no file selected when the picker closes without a file", () => {
+    wrap(
+      <DocumentUploadSlot
+        label="Passport (bio page)"
+        description="JPEG"
+        currentDoc={null}
+        docType="passport_copy"
+        applicationId="app-1"
+        uploading={false}
+        uploadPercent={null}
+        lastError={null}
+        onUpload={() => undefined}
+        onCancelUpload={() => undefined}
+      />,
+    );
+    const input = document.getElementById("file-passport_copy") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [] } });
+    expect(screen.getByTestId("no-file-selected")).toHaveTextContent("No file selected, tap to try again");
+  });
+
+  it("confirms a successful upload with the file name and a thumbnail", () => {
+    wrap(
+      <DocumentUploadSlot
+        label="Personal photo"
+        description="JPEG"
+        currentDoc={{ ...doc, documentType: "personal_photo", originalFilename: "portrait.jpg" }}
+        docType="personal_photo"
+        applicationId="app-1"
+        uploading={false}
+        uploadPercent={null}
+        lastError={null}
+        showPhotoGuidance
+        onUpload={() => undefined}
+        onCancelUpload={() => undefined}
+      />,
+    );
+    expect(screen.getByTestId("upload-confirmation")).toHaveTextContent("Uploaded portrait.jpg");
+    expect(screen.getByTestId("upload-thumb")).toBeInTheDocument();
+    expect(screen.getByText("This photo is required before payment.")).toBeInTheDocument();
   });
 
   it("uses full-width 44px-tall actions and masks the passport example", () => {

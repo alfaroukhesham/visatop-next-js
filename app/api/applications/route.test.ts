@@ -18,6 +18,10 @@ vi.mock("@/lib/email/send-admin-notification-emails", () => ({
   sendAdminStep2ServiceSelectedEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("@/lib/email/send-application-transactional-emails", () => ({
+  sendApplicationDraftStartedEmail: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("@/lib/auth", () => ({
   auth: {
     api: {
@@ -38,6 +42,7 @@ vi.mock("@/lib/applications/create-party-draft", () => ({
 import { auth } from "@/lib/auth";
 import * as actor from "@/lib/db/actor-context";
 import { createPartyDraft, CreatePartyDraftValidationError } from "@/lib/applications/create-party-draft";
+import { sendApplicationDraftStartedEmail } from "@/lib/email/send-application-transactional-emails";
 import { POST } from "./route";
 
 const guestRow = {
@@ -187,5 +192,36 @@ describe("POST /api/applications", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("sends one continue email for a new draft and none when the draft is reused", async () => {
+    vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
+    const body = JSON.stringify({
+      nationalityCode: "US",
+      serviceId: "svc-1",
+      guestEmail: "guest@example.com",
+    });
+    const post = () =>
+      POST(
+        new Request("http://localhost/api/applications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        }),
+      );
+
+    mockCreatePartyDraft(guestRow, { reused: false });
+    vi.mocked(sendApplicationDraftStartedEmail).mockClear();
+    const created = await post();
+    expect(created.status).toBe(201);
+    expect(sendApplicationDraftStartedEmail).toHaveBeenCalledTimes(1);
+
+    mockCreatePartyDraft(guestRow, { reused: true, primaryApplicationId: "app-1" });
+    vi.mocked(sendApplicationDraftStartedEmail).mockClear();
+    const reused = await post();
+    expect(reused.status).toBe(201);
+    const reusedBody = await reused.json();
+    expect(reusedBody.data.application.id).toBe("app-1");
+    expect(sendApplicationDraftStartedEmail).not.toHaveBeenCalled();
   });
 });

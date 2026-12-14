@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
 import { cn } from "@/lib/utils";
 import { ClientDraftPanelSkeleton } from "@/components/client/client-loading";
+import { StaleResumeNotice } from "@/components/apply/stale-resume-notice";
 import { ApplyDocumentWizard } from "./draft/apply-document-wizard";
 import { DraftPanelError } from "./draft/draft-panel-error";
 import { useApplicationDraft } from "./draft/use-application-draft";
@@ -11,6 +12,10 @@ import { useApplicationDraft } from "./draft/use-application-draft";
 export function ApplicationDraftPanel({ applicationId }: { applicationId: string }) {
   const t = useCustomerT();
   const draft = useApplicationDraft(applicationId);
+
+  if (draft.staleResume) {
+    return <StaleResumeNotice />;
+  }
 
   if (draft.loading) {
     return <ClientDraftPanelSkeleton />;

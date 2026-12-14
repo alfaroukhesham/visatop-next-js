@@ -28,7 +28,8 @@
     "pageTitle": "Başvuruya devam | Visatop",
     "continueTitle": "Başvurunuza devam edin",
     "continueBody": "Kaldığınız yerden devam etmek için kaydedilmiş taslağınızı açın.",
-    "continueCta": "Devam et"
+    "continueCta": "Devam et",
+    "continuesInLatestEmail": "This application continues in your latest email link"
   },
   "header": {
     "loginRegister": "Giriş / Kayıt",
@@ -263,7 +264,10 @@
     "examplePassportAlt": "Çekim rehberi için sahte bir pasaport kimlik sayfası örneği. Gerçek bir seyahat belgesi değildir.",
     "photoTip1": "Düz arka plan.",
     "photoTip2": "Gözlüksüz.",
-    "photoTip3": "Yüz ovalin ortasında."
+    "photoTip3": "Yüz ovalin ortasında.",
+    "noFileSelected": "No file selected, tap to try again",
+    "uploadConfirmed": "Uploaded {fileName}",
+    "photoRequiredBeforePayment": "This photo is required before payment."
   },
   "payment": {
     "pageTitle": "Ödeme | Visatop",
@@ -704,7 +708,7 @@
     "pleaseFill": "Please fill these in.",
     "replacePassport": "Passport photo wrong? Replace it",
     "continueToPayment": "Looks right, continue to payment",
-    "travellerProgress": "Traveller {current} of {total}",
+    "travellerProgress": "Traveler {current} of {total}",
     "readyInstruction": "Review the documents for this application. Tap a name for formats and tips, then continue when you have them ready.",
     "continueWithDocuments": "Devam et",
     "jumpAheadHint": "Finish this step first, then tap Continue",

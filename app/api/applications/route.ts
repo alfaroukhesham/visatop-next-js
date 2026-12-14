@@ -81,15 +81,22 @@ export async function POST(req: Request) {
     );
 
     const primaryRow = result.primaryRow;
-    queueAdminStep2Email(result.primaryApplicationId, requestId);
-    if (isGuest && guestEmail) {
-      queueApplicationDraftStartedEmail({
-        primaryApplicationId: result.primaryApplicationId,
-        partyId: result.partyId,
-        guestEmail,
-        requestId,
-        locale: readCustomerLocaleFromCookieHeader(hdrs.get("cookie")),
-      });
+    if (result.reused) {
+      createRequestLogger(requestId).info(
+        { partyId: result.partyId, applicationId: result.primaryApplicationId },
+        "[api/applications] reused unpaid draft",
+      );
+    } else {
+      queueAdminStep2Email(result.primaryApplicationId, requestId);
+      if (isGuest && guestEmail) {
+        queueApplicationDraftStartedEmail({
+          primaryApplicationId: result.primaryApplicationId,
+          partyId: result.partyId,
+          guestEmail,
+          requestId,
+          locale: readCustomerLocaleFromCookieHeader(hdrs.get("cookie")),
+        });
+      }
     }
 
     const t = createCustomerT(readCustomerLocaleFromCookieHeader(hdrs.get("cookie")));
@@ -99,7 +106,7 @@ export async function POST(req: Request) {
     };
 
     if (isGuest) {
-      const maxAge = result.ttlHours * 3600;
+      const maxAge = result.resumeMaxAgeSeconds ?? result.ttlHours * 3600;
       const cookieHeaders = buildResumeCookieHeaders(plainToken!, maxAge, {
         secure: process.env.NODE_ENV === "production",
       });

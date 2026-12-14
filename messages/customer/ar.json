@@ -28,7 +28,8 @@
     "pageTitle": "استئناف الطلب | Visatop",
     "continueTitle": "تابع طلبك",
     "continueBody": "افتح مسودتك المحفوظة للمتابعة من حيث توقفت.",
-    "continueCta": "متابعة"
+    "continueCta": "متابعة",
+    "continuesInLatestEmail": "يتابع هذا الطلب من رابط البريد الإلكتروني الأخير"
   },
   "header": {
     "loginRegister": "تسجيل الدخول / إنشاء حساب",
@@ -263,7 +264,10 @@
     "examplePassportAlt": "مثال توضيحي لصفحة بيانات جواز سفر مزيفة لإرشاد التصوير. ليست وثيقة سفر حقيقية.",
     "photoTip1": "خلفية سادة.",
     "photoTip2": "بدون نظارات.",
-    "photoTip3": "الوجه في منتصف الشكل البيضاوي."
+    "photoTip3": "الوجه في منتصف الشكل البيضاوي.",
+    "noFileSelected": "لم يتم اختيار ملف، اضغط للمحاولة مرة أخرى",
+    "uploadConfirmed": "تم رفع {fileName}",
+    "photoRequiredBeforePayment": "هذه الصورة مطلوبة قبل الدفع."
   },
   "payment": {
     "pageTitle": "الدفع | Visatop",

@@ -2,6 +2,10 @@ import { headers } from "next/headers";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import {
+  guestDraftExists,
+  resumeSessionMismatchDetails,
+} from "@/lib/applications/apply-page-access";
 import { loadGuestApplicationByResumeCookie } from "@/lib/applications/guest-resume-access";
 import { loadApplicationRowForRequest } from "@/lib/applications/load-application-row-for-request";
 import { loadPartyMembers } from "@/lib/applications/load-party-members";
@@ -87,13 +91,21 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
   const cookieHeader = req.headers.get("cookie");
   const tokens = readResumeTokensFromRequestCookies(cookieHeader);
+  const mismatch = async () =>
+    jsonError("FORBIDDEN", "Missing resume session", {
+      status: 403,
+      requestId,
+      details: resumeSessionMismatchDetails,
+    });
   if (tokens.length === 0) {
+    if (await guestDraftExists(id)) return mismatch();
     // Guest without cookie: 403 (distinct from 404) so clients can distinguish
     // “no possession proof” from unknown id. RSC `/submitted` uses unified 404.
     return jsonError("FORBIDDEN", "Missing resume session", { status: 403, requestId });
   }
   const loaded = await loadGuestApplicationByResumeCookie(id, tokens);
   if (!loaded) {
+    if (await guestDraftExists(id)) return mismatch();
     return jsonError("NOT_FOUND", "Application not found", { status: 404, requestId });
   }
   const maxAge = loaded.row.draftExpiresAt

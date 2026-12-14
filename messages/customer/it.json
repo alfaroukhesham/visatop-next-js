@@ -28,7 +28,8 @@
     "pageTitle": "Riprendi domanda | Visatop",
     "continueTitle": "Continui la sua domanda",
     "continueBody": "Apri la bozza salvata per riprendere da dove hai lasciato.",
-    "continueCta": "Continua"
+    "continueCta": "Continua",
+    "continuesInLatestEmail": "This application continues in your latest email link"
   },
   "header": {
     "loginRegister": "Accedi / Registrati",
@@ -263,7 +264,10 @@
     "examplePassportAlt": "Esempio di pagina dati di un passaporto fittizio per guidare lo scatto. Non è un documento di viaggio reale.",
     "photoTip1": "Sfondo uniforme.",
     "photoTip2": "Senza occhiali.",
-    "photoTip3": "Viso al centro dell'ovale."
+    "photoTip3": "Viso al centro dell'ovale.",
+    "noFileSelected": "No file selected, tap to try again",
+    "uploadConfirmed": "Uploaded {fileName}",
+    "photoRequiredBeforePayment": "This photo is required before payment."
   },
   "payment": {
     "pageTitle": "Pagamento | Visatop",
@@ -704,7 +708,7 @@
     "pleaseFill": "Please fill these in.",
     "replacePassport": "Passport photo wrong? Replace it",
     "continueToPayment": "Looks right, continue to payment",
-    "travellerProgress": "Traveller {current} of {total}",
+    "travellerProgress": "Traveler {current} of {total}",
     "readyInstruction": "Review the documents for this application. Tap a name for formats and tips, then continue when you have them ready.",
     "continueWithDocuments": "Continua",
     "jumpAheadHint": "Finish this step first, then tap Continue",

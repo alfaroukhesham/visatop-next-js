@@ -168,7 +168,10 @@ export async function POST(
     if (access.failure.kind === "not_found") {
       return fail("NOT_FOUND", "Application not found", { status: 404 });
     }
-    return fail("FORBIDDEN", "Missing resume session", { status: 403 });
+    return fail("FORBIDDEN", "Missing resume session", {
+      status: 403,
+      details: { code: "RESUME_SESSION_MISMATCH" },
+    });
   }
 
   const rawType = form.get("documentType");

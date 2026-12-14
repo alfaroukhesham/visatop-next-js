@@ -10,6 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const invalidRedirect = () => appHref("/apply/resume?invalid=1");
+const staleRedirect = () => appHref("/apply/resume?stale=1");
 
 const resumePageRedirect = (token: string) => {
   const qs = new URLSearchParams({ t: token });
@@ -55,7 +56,8 @@ export const POST = async (req: Request) => {
   const incomingPlains = readResumeTokensFromRequestCookies(req.headers.get("cookie"));
   const consumed = await consumeResumeEmailLink(token, incomingPlains);
   if (!consumed.ok) {
-    return Response.redirect(invalidRedirect(), 303);
+    const location = consumed.reason === "stale" ? staleRedirect() : invalidRedirect();
+    return Response.redirect(location, 303);
   }
 
   const hdrs = await headers();

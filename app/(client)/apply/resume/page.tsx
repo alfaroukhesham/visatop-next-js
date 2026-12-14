@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { ResumeRedeemForm } from "@/components/apply/resume-redeem-form";
+import { StaleResumeNotice } from "@/components/apply/stale-resume-notice";
 import { CUSTOMER_LOCALE_COOKIE, parseCustomerLocale } from "@/lib/i18n/customer-locale";
 import { createCustomerT } from "@/lib/i18n/load-customer-catalog";
 
@@ -21,12 +22,13 @@ export const generateMetadata = async (): Promise<Metadata> => {
 export const dynamic = "force-dynamic";
 
 interface IApplyResumePageProps {
-  searchParams: Promise<{ invalid?: string; t?: string }>;
+  searchParams: Promise<{ invalid?: string; stale?: string; t?: string }>;
 }
 
 const ApplyResumePage = async ({ searchParams }: IApplyResumePageProps) => {
   const params = await searchParams;
   const t = createCustomerT(await readResumeLocale());
+  if (params.stale === "1") return <StaleResumeNotice />;
   const signedToken = params.t?.trim() ?? "";
 
   if (signedToken && !params.invalid) {

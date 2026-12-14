@@ -278,8 +278,11 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
 
   return (
     <section className="space-y-5" data-clarity-mask="true">
-      {showTraveller ? (
-        <p className="text-secondary text-xs font-bold uppercase tracking-wide">
+      {showTraveller && memberIndex >= 0 ? (
+        <p
+          className="text-secondary text-xs font-bold uppercase tracking-wide"
+          data-testid="traveler-progress"
+        >
           {t("wizard.travellerProgress", { current: memberIndex + 1, total: ordered.length })}
         </p>
       ) : null}
@@ -354,7 +357,7 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
                 uploading={view.uploading === type}
                 uploadPercent={view.uploading === type ? view.uploadPercent : null}
                 lastError={view.lastUploadErrors[type] ?? null}
-                addLater
+                addLater={slot.key !== "personal_photo"}
                 showPhotoGuidance={slot.key === "personal_photo"}
                 stackActions
                 onUpload={(file, source) => onUpload(type, file, source)}
@@ -362,7 +365,9 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
               />
             );
           })}
-          <p className="text-muted-foreground text-center text-xs">{t("wizard.addAfterPayment")}</p>
+          {laterSlots.some((slot) => slot.key !== "personal_photo") ? (
+            <p className="text-muted-foreground text-center text-xs">{t("wizard.addAfterPayment")}</p>
+          ) : null}
           <div className="lg:hidden">
             <ApplyOrderTotal
               applicationId={applicationId}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type FC } from "react";
+import { useEffect, useRef, useState, type FC } from "react";
 import Image from "next/image";
 import { AlertTriangle, Camera, CheckCircle2, FileUp, Loader2 } from "lucide-react";
 import { ClientButton } from "@/components/client/client-button";
@@ -12,6 +12,7 @@ import { passportExtractErrorCopy } from "@/lib/apply/ocr-customer-copy";
 import { formatRetryAfterWait } from "@/lib/applications/document-rate-limit";
 import { cn } from "@/lib/utils";
 import type { TDocumentUploadSource } from "@/lib/analytics/document-upload-events";
+import { trackUploadPickerCancel } from "@/lib/analytics/upload-client-events";
 import { MIME_BY_TYPE, type DocType, type PublicDocument, type TUploadSlotError } from "./types";
 
 export interface IDocumentUploadSlotProps {
@@ -62,6 +63,9 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const lastFileRef = useRef<File | null>(null);
   const lastSourceRef = useRef<TDocumentUploadSource>("file");
+  const pickerPendingRef = useRef(false);
+  const [noFileSelected, setNoFileSelected] = useState(false);
+  const [localPreview, setLocalPreview] = useState<{ name: string; url: string } | null>(null);
   const cameraFacing = docType === "personal_photo" ? "user" : "environment";
   const errorMessage = lastError
     ? customerUploadErrorMessage(
@@ -83,12 +87,49 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
     rootRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }, [lastError]);
 
+  useEffect(() => {
+    const onFocus = () => {
+      window.setTimeout(() => {
+        if (!pickerPendingRef.current) return;
+        pickerPendingRef.current = false;
+        setNoFileSelected(true);
+        trackUploadPickerCancel(docType);
+      }, 300);
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [docType]);
+
+  const markPickerCancelled = () => {
+    pickerPendingRef.current = false;
+    setNoFileSelected(true);
+    trackUploadPickerCancel(docType);
+  };
+
+  const armPicker = (input: HTMLInputElement | null) => {
+    pickerPendingRef.current = true;
+    input?.click();
+  };
+
   const handleFileChosen = (source: TDocumentUploadSource) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
     e.target.value = "";
-    if (!file) return;
+    if (!file) {
+      markPickerCancelled();
+      return;
+    }
+    pickerPendingRef.current = false;
+    setNoFileSelected(false);
     lastFileRef.current = file;
     lastSourceRef.current = source;
+    setLocalPreview((current) => {
+      if (current?.url && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(current.url);
+      const url =
+        file.type.startsWith("image/") && typeof URL.createObjectURL === "function"
+          ? URL.createObjectURL(file)
+          : "";
+      return { name: file.name, url };
+    });
     onUpload(file, source);
   };
 
@@ -145,6 +186,7 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
             className="border-secondary/40 mx-auto h-32 w-24 rounded-[50%] border-2 border-dashed"
             aria-hidden
           />
+          <p className="text-foreground text-sm font-medium">{t("documents.photoRequiredBeforePayment")}</p>
           <ul className="text-muted-foreground list-disc space-y-1 ps-4 text-xs leading-relaxed">
             <li>{t("documents.photoTip1")}</li>
             <li>{t("documents.photoTip2")}</li>
@@ -212,15 +254,26 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
             )}
             {lastError ? t("documents.previousFileKept") : customerUploadStateLabel(true, t)}
           </p>
-          {currentDoc.contentType?.startsWith("image/") ? (
+          {!lastError ? (
+            <p className="text-foreground text-sm font-medium" data-testid="upload-confirmation">
+              {t("documents.uploadConfirmed", {
+                fileName: currentDoc.originalFilename?.trim() || localPreview?.name || label,
+              })}
+            </p>
+          ) : null}
+          {currentDoc.contentType?.startsWith("image/") || localPreview?.url ? (
             <Image
-              src={apiHref(`/applications/${applicationId}/documents/${currentDoc.id}/preview`)}
+              src={
+                localPreview?.url ||
+                apiHref(`/applications/${applicationId}/documents/${currentDoc.id}/preview`)
+              }
               alt=""
               width={96}
               height={128}
               unoptimized
               className="h-24 w-auto rounded-lg border border-border object-cover"
               data-clarity-mask="true"
+              data-testid="upload-thumb"
             />
           ) : null}
           <a
@@ -285,10 +338,14 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
               </ClientButton>
             </div>
           ) : null}
+          {noFileSelected && !uploading ? (
+            <p className="text-destructive py-1 text-sm font-medium" role="status" data-testid="no-file-selected">
+              {t("documents.noFileSelected")}
+            </p>
+          ) : null}
           {uploading ? (
             <div className="space-y-3 py-1">
-              <output className="text-muted-foreground flex items-center gap-2 text-xs">
-                <Loader2 className="size-4 animate-spin" aria-hidden />
+              <output className="text-muted-foreground text-xs">
                 {uploadPercent === null
                   ? t("documents.uploading")
                   : t("documents.uploadingPercent", { percent: uploadPercent })}
@@ -296,7 +353,7 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
               <progress
                 className="bg-muted h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
                 max={100}
-                value={uploadPercent ?? undefined}
+                value={uploadPercent ?? 0}
               />
               <ClientButton
                 type="button"
@@ -313,7 +370,7 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
                 type="button"
                 brand="blue"
                 className="h-11 min-h-11 w-full rounded-xl sm:flex-1"
-                onClick={() => cameraInputRef.current?.click()}
+                onClick={() => armPicker(cameraInputRef.current)}
                 aria-label={t("documents.takePhotoAria", { label })}
               >
                 <Camera className="size-4" aria-hidden />
@@ -323,7 +380,7 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
                 type="button"
                 variant="outline"
                 className="h-11 min-h-11 w-full rounded-xl sm:flex-1"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => armPicker(fileInputRef.current)}
                 aria-label={t("documents.chooseFileAria", { label })}
               >
                 {currentDoc ? t("documents.replace") : t("documents.chooseFile")}

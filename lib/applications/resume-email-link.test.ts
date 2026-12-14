@@ -6,6 +6,8 @@ import {
   computeResumeEmailLinkExpSec,
   planGuestResumeRedeem,
   redeemLockedGuestResumeParty,
+  classifyResumeEmailLink,
+  resumeLinkSupersededByNewerSession,
   signResumeEmailLink,
   verifyResumeEmailLink,
 } from "./resume-email-link";
@@ -164,5 +166,60 @@ describe("guest resume redeem", () => {
       now,
     });
     expect(redeemed.ok).toBe(false);
+  });
+});
+
+describe("stale resume links", () => {
+  it("treats an expired signature as stale and a bad signature as invalid", () => {
+    const draftExpiresAt = new Date((1_000_000 + 3600) * 1000);
+    const token = signResumeEmailLink("party-1", "app-1", draftExpiresAt, {
+      secret,
+      nowSec: 1_000_000,
+    });
+    expect(classifyResumeEmailLink(token, { secret, nowSec: 1_000_000 + 10 })).toBe("valid");
+    expect(classifyResumeEmailLink(token, { secret, nowSec: 1_000_000 + 3601 })).toBe("stale");
+    expect(classifyResumeEmailLink("not-a-token", { secret, nowSec: 1_000_000 })).toBe("invalid");
+  });
+
+  it("is superseded when the browser cookie belongs to a newer live draft", () => {
+    const now = new Date("2026-06-01T12:00:00.000Z");
+    const { plainToken, hash } = generateResumeToken();
+    expect(
+      resumeLinkSupersededByNewerSession({
+        partyId: "older",
+        partyCreatedAt: new Date("2026-06-01T11:00:00.000Z"),
+        incomingPlains: [plainToken],
+        parties: [
+          {
+            id: "newer",
+            createdAt: new Date("2026-06-01T11:40:00.000Z"),
+            paymentStatus: "unpaid",
+            resumeTokenHash: hash,
+            previousResumeTokenHash: null,
+            previousResumeTokenExpiresAt: null,
+          },
+        ],
+        now,
+      }),
+    ).toBe(true);
+    expect(
+      resumeLinkSupersededByNewerSession({
+        partyId: "newer",
+        partyCreatedAt: new Date("2026-06-01T11:40:00.000Z"),
+        incomingPlains: [plainToken],
+        parties: [
+          {
+            id: "older",
+            createdAt: new Date("2026-06-01T11:00:00.000Z"),
+            paymentStatus: "unpaid",
+            resumeTokenHash: hash,
+            previousResumeTokenHash: null,
+            previousResumeTokenExpiresAt: null,
+          },
+        ],
+        now,
+      }),
+    ).toBe(false);
+    expect(guestResumeTokenMatches(plainToken, { resumeTokenHash: hash })).toBe(true);
   });
 });

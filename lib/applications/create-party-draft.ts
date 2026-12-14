@@ -23,6 +23,16 @@ import { getTravelDateSettingsFromTx } from "@/lib/checkout-extras/travel-date-s
 import { loadCheckoutExtraCatalog } from "@/lib/checkout-extras/party-checkout-quote";
 import { availabilityForCurrency } from "@/lib/pricing/resolve-checkout-extras";
 import { resolveDraftProcessingSpeed } from "@/lib/checkout-extras/trip-rules";
+import { RESUME_TOKEN_GRACE_MS } from "@/lib/applications/resume-email-link";
+import {
+  clearStaleDraftReuseKeys,
+  draftReuseLockKey,
+  loadDraftReuseCandidates,
+  lockDraftReuseKey,
+  pickReusableDraft,
+  reuseOrCreateDraft,
+} from "@/lib/applications/reuse-unpaid-draft";
+import { asc, eq, sql } from "drizzle-orm";
 
 export type TCatalogServiceRow = { id: string; travelerKind: TTravelerKind };
 
@@ -102,6 +112,10 @@ export type TCreatePartyDraftResult = {
   memberIds: string[];
   primaryRow: typeof application.$inferSelect;
   ttlHours: number;
+  /** Seconds the guest resume cookie should live. Remaining draft TTL when reused. */
+  resumeMaxAgeSeconds: number;
+  /** True when an unpaid draft for this email, visa, and nationality was reused. */
+  reused: boolean;
 };
 
 /**
@@ -165,94 +179,172 @@ export const createPartyDraft = async (
 
   const draftExpiresAt = computeDraftExpiresAt(now, ttlHours);
   const email = params.guestEmail?.trim() ? params.guestEmail.trim().toLowerCase() : null;
+  const visaServiceId = params.travelers[0]?.serviceId ?? "";
+  const lockKey = email && visaServiceId ? draftReuseLockKey(email, params.nationalityCode, visaServiceId) : null;
 
-  const party = await tx
-    .insert(applicationParty)
-    .values({
-      userId: params.userId,
-      isGuest: params.isGuest,
-      guestEmail: email,
-      nationalityCode: params.nationalityCode,
-      catalogCurrency: params.catalogCurrency,
-      resumeTokenHash: params.resumeTokenHash,
-      draftExpiresAt,
-      paymentStatus: "unpaid",
-      travelDate,
-      processingSpeed,
-      processingSpeedSource,
-    })
-    .returning();
-
-  const partyId = party[0]?.id;
-  if (!partyId) throw new Error("Failed to create party");
-
-  const members = await tx
-    .insert(application)
-    .values(
-      params.travelers.map((t, index) => ({
-        userId: params.userId,
-        isGuest: params.isGuest,
-        guestEmail: email,
-        nationalityCode: params.nationalityCode,
-        serviceId: t.serviceId,
-        catalogCurrency: params.catalogCurrency,
-        partyId,
-        travelerRole: index === 0 ? "primary" : "additional",
-        travelerKind: t.kind,
-        travelerIndex: index,
-        applicationStatus: "draft",
-        paymentStatus: "unpaid",
-        fulfillmentStatus: "not_started",
-        draftExpiresAt,
-        resumeTokenHash: params.resumeTokenHash,
-      })),
-    )
-    .returning();
-
-  const primary = members.find((m) => m.travelerRole === "primary");
-  if (!primary) throw new Error("Failed to create primary application");
-
-  if (fastTrackExtraId && processingSpeed) {
-    const extraId = fastTrackExtraId;
-    await tx.insert(applicationExtraSelection).values(
-      members.map((member) => ({
-        applicationId: member.id,
-        extraId,
-        selected: processingSpeed === "fast_track",
-      })),
-    );
-  }
-
-  for (const member of members) {
-    await recordFunnelEvent(tx, {
-      eventId: serverFunnelEventId(member.id, APPLY_FUNNEL_EVENTS.visaSelected),
-      eventName: APPLY_FUNNEL_EVENTS.visaSelected,
-      sessionId: `server:${member.id}`,
-      applicationId: member.id,
-      nationalityCode: params.nationalityCode,
-      serviceId: member.serviceId,
-      source: "server",
-    });
-    if (email) {
-      await recordFunnelEvent(tx, {
-        eventId: serverFunnelEventId(member.id, APPLY_FUNNEL_EVENTS.applicationLinkSaved),
-        eventName: APPLY_FUNNEL_EVENTS.applicationLinkSaved,
-        sessionId: `server:${member.id}`,
-        applicationId: member.id,
-        nationalityCode: params.nationalityCode,
-        serviceId: member.serviceId,
-        source: "server",
-      });
+  const loadReused = async (partyId: string): Promise<TCreatePartyDraftResult> => {
+    const [party] = await tx
+      .select()
+      .from(applicationParty)
+      .where(eq(applicationParty.id, partyId))
+      .limit(1);
+    if (!party) throw new Error("Failed to load reusable draft");
+    if (params.resumeTokenHash && params.resumeTokenHash !== party.resumeTokenHash) {
+      const previousExpiresAt = new Date(now.getTime() + RESUME_TOKEN_GRACE_MS);
+      await tx
+        .update(applicationParty)
+        .set({
+          resumeTokenHash: params.resumeTokenHash,
+          previousResumeTokenHash: party.resumeTokenHash,
+          previousResumeTokenExpiresAt: previousExpiresAt,
+          updatedAt: now,
+        })
+        .where(eq(applicationParty.id, partyId));
+      await tx
+        .update(application)
+        .set({
+          resumeTokenHash: params.resumeTokenHash,
+          previousResumeTokenHash: party.resumeTokenHash,
+          previousResumeTokenExpiresAt: previousExpiresAt,
+          updatedAt: now,
+        })
+        .where(eq(application.partyId, partyId));
     }
-  }
-
-  return {
-    partyId,
-    primaryApplicationId: primary.id,
-    memberIds: members.map((m) => m.id),
-    primaryRow: primary,
-    ttlHours,
+    const members = await tx
+      .select()
+      .from(application)
+      .where(eq(application.partyId, partyId))
+      .orderBy(asc(application.travelerIndex));
+    const primary = members.find((member) => member.travelerRole === "primary") ?? members[0];
+    if (!primary) throw new Error("Failed to load reusable draft");
+    if (params.resumeTokenHash) primary.resumeTokenHash = params.resumeTokenHash;
+    const resumeMaxAgeSeconds = party.draftExpiresAt
+      ? Math.max(0, Math.floor((party.draftExpiresAt.getTime() - now.getTime()) / 1000))
+      : ttlHours * 3600;
+    return {
+      partyId,
+      primaryApplicationId: primary.id,
+      memberIds: members.map((member) => member.id),
+      primaryRow: primary,
+      ttlHours,
+      resumeMaxAgeSeconds,
+      reused: true,
+    };
   };
+
+  const claim = await reuseOrCreateDraft({
+    lockKey,
+    runLocked: async (key, fn) => {
+      await lockDraftReuseKey(tx, key);
+      return fn();
+    },
+    find: async () => {
+      if (!email || !visaServiceId) return null;
+      const rows = await loadDraftReuseCandidates(tx, email);
+      const picked = pickReusableDraft(rows, {
+        email,
+        nationalityCode: params.nationalityCode,
+        serviceId: visaServiceId,
+        now,
+      });
+      return picked ? picked.partyId : null;
+    },
+    create: async () => {
+      await tx.execute(sql`SAVEPOINT draft_reuse_insert`);
+      try {
+        if (lockKey) await clearStaleDraftReuseKeys(tx, lockKey, now);
+        const party = await tx
+          .insert(applicationParty)
+          .values({
+            userId: params.userId,
+            isGuest: params.isGuest,
+            guestEmail: email,
+            nationalityCode: params.nationalityCode,
+            catalogCurrency: params.catalogCurrency,
+            resumeTokenHash: params.resumeTokenHash,
+            draftExpiresAt,
+            paymentStatus: "unpaid",
+            travelDate,
+            processingSpeed,
+            processingSpeedSource,
+            draftReuseKey: lockKey,
+          })
+          .returning();
+
+        const partyId = party[0]?.id;
+        if (!partyId) throw new Error("Failed to create party");
+
+        const members = await tx
+          .insert(application)
+          .values(
+            params.travelers.map((t, index) => ({
+              userId: params.userId,
+              isGuest: params.isGuest,
+              guestEmail: email,
+              nationalityCode: params.nationalityCode,
+              serviceId: t.serviceId,
+              catalogCurrency: params.catalogCurrency,
+              partyId,
+              travelerRole: index === 0 ? "primary" : "additional",
+              travelerKind: t.kind,
+              travelerIndex: index,
+              applicationStatus: "draft",
+              paymentStatus: "unpaid",
+              fulfillmentStatus: "not_started",
+              draftExpiresAt,
+              resumeTokenHash: params.resumeTokenHash,
+            })),
+          )
+          .returning();
+
+        const primary = members.find((m) => m.travelerRole === "primary");
+        if (!primary) throw new Error("Failed to create primary application");
+
+        if (fastTrackExtraId && processingSpeed) {
+          const extraId = fastTrackExtraId;
+          await tx.insert(applicationExtraSelection).values(
+            members.map((member) => ({
+              applicationId: member.id,
+              extraId,
+              selected: processingSpeed === "fast_track",
+            })),
+          );
+        }
+
+        for (const member of members) {
+          await recordFunnelEvent(tx, {
+            eventId: serverFunnelEventId(member.id, APPLY_FUNNEL_EVENTS.visaSelected),
+            eventName: APPLY_FUNNEL_EVENTS.visaSelected,
+            sessionId: `server:${member.id}`,
+            applicationId: member.id,
+            nationalityCode: params.nationalityCode,
+            serviceId: member.serviceId,
+            source: "server",
+          });
+          if (email) {
+            await recordFunnelEvent(tx, {
+              eventId: serverFunnelEventId(member.id, APPLY_FUNNEL_EVENTS.applicationLinkSaved),
+              eventName: APPLY_FUNNEL_EVENTS.applicationLinkSaved,
+              sessionId: `server:${member.id}`,
+              applicationId: member.id,
+              nationalityCode: params.nationalityCode,
+              serviceId: member.serviceId,
+              source: "server",
+            });
+          }
+        }
+
+        return partyId;
+      } catch (error) {
+        await tx.execute(sql`ROLLBACK TO SAVEPOINT draft_reuse_insert`);
+        throw error;
+      }
+    },
+  });
+
+  if (claim.reused) return loadReused(claim.value);
+  const created = await loadReused(claim.value);
+  return { ...created, reused: false, resumeMaxAgeSeconds: ttlHours * 3600 };
 }
 
 export class CreatePartyDraftValidationError extends Error {

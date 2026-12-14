@@ -71,4 +71,16 @@ describe("GET/POST /api/apply/resume", () => {
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toContain("invalid=1");
   });
+
+  it("POST with a stale resume session redirects to the latest-link notice", async () => {
+    consumeMock.mockResolvedValue({ ok: false, reason: "stale" });
+    const form = new FormData();
+    form.set("t", "old-signed");
+    const res = await POST(
+      new Request("http://localhost/api/apply/resume", { method: "POST", body: form }),
+    );
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toContain("stale=1");
+    expect(res.headers.get("location")).not.toContain("invalid=1");
+  });
 });
