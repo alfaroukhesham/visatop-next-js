@@ -3,6 +3,7 @@
 import { useEffect, useState, type FC, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
+import { ApplyCompactStickySlot } from "@/components/apply/apply-compact-sticky-slot";
 import { DoubleDecision } from "@/components/client/double-decision";
 import { ClientInput } from "@/components/client/client-input";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
@@ -554,26 +555,53 @@ export const ApplicantReview: FC<IApplicantReviewProps> = ({
 
       <div className="space-y-2 pt-2">
         {orderTotal}
-        <DoubleDecision
-          dismissClassName="text-[15px]"
-          dismissLabel={t("draft.previous")}
-          onDismiss={() => (onPrevious ? onPrevious() : router.back())}
-          confirmLabel={
-            locked
-              ? undefined
-              : saving
-                ? t("draft.saving")
-                : extractPending
-                  ? t("documents.readingPassport")
-                  : destination === "payment"
-                    ? t("draft.continueToPayment")
-                    : t("common.continue")
+        <ApplyCompactStickySlot
+          inline={
+            <DoubleDecision
+              dismissClassName="text-[15px]"
+              dismissLabel={t("draft.previous")}
+              onDismiss={() => (onPrevious ? onPrevious() : router.back())}
+              confirmLabel={
+                locked
+                  ? undefined
+                  : saving
+                    ? t("draft.saving")
+                    : extractPending
+                      ? t("documents.readingPassport")
+                      : destination === "payment"
+                        ? t("draft.continueToPayment")
+                        : t("common.continue")
+              }
+              onConfirm={locked ? undefined : () => void onNext()}
+              confirmDisabled={
+                saving || extractPending || (destination === "payment" && !canContinueToPayment)
+              }
+              confirmPending={saving || extractPending}
+            />
           }
-          onConfirm={locked ? undefined : () => void onNext()}
-          confirmDisabled={
-            saving || extractPending || (destination === "payment" && !canContinueToPayment)
+          sticky={
+            <DoubleDecision
+              dismissClassName="text-[15px]"
+              dismissLabel={t("draft.previous")}
+              onDismiss={() => (onPrevious ? onPrevious() : router.back())}
+              confirmLabel={
+                locked
+                  ? undefined
+                  : saving
+                    ? t("draft.saving")
+                    : extractPending
+                      ? t("documents.readingPassport")
+                      : destination === "payment"
+                        ? t("draft.continueToPayment")
+                        : t("common.continue")
+              }
+              onConfirm={locked ? undefined : () => void onNext()}
+              confirmDisabled={
+                saving || extractPending || (destination === "payment" && !canContinueToPayment)
+              }
+              confirmPending={saving || extractPending}
+            />
           }
-          confirmPending={saving || extractPending}
         />
         {!locked && saveMsg ? <p className="text-success text-xs">{saveMsg}</p> : null}
         {!locked && saveError ? <p className="text-error text-xs" role="alert">{saveError}</p> : null}

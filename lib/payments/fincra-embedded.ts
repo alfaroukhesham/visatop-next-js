@@ -1,6 +1,10 @@
+const FINCRA_CHECKOUT_HOST = "checkout.fincra.com";
+const FINCRA_SANDBOX_CHECKOUT_HOST = "sandbox-checkout.fincra.com";
+
 const isFincraCheckoutHostname = (hostname: string): boolean => {
   const host = hostname.trim().toLowerCase();
-  return host === "checkout.fincra.com" || host.endsWith(".checkout.fincra.com");
+  if (host === FINCRA_CHECKOUT_HOST) return true;
+  return process.env.NODE_ENV !== "production" && host === FINCRA_SANDBOX_CHECKOUT_HOST;
 };
 
 export const isTrustedFincraCheckoutUrl = (raw: string): boolean => {

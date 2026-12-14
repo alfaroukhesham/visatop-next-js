@@ -13,6 +13,7 @@ import {
   Repeat2,
   UserRound,
 } from "lucide-react";
+import { ApplyCompactStickySlot } from "@/components/apply/apply-compact-sticky-slot";
 import { ClientButton } from "@/components/client/client-button";
 import { APPLY_PROGRAMMATIC_HEADING_CLASS } from "@/components/apply/apply-primary-cta";
 import { customerFacingServiceName } from "@/lib/apply/customer-service-name";
@@ -501,17 +502,34 @@ export const GuidedVisaChooser: FC<IGuidedVisaChooserProps> = ({
             <p className="text-muted-foreground text-sm" role="status">
               {t("start.loading")}
             </p>
-            <ClientButton
-              type="button"
-              brand="white"
-              className="min-h-11"
-              onClick={() => {
-                if (!choicesLocked) onTravelDateChange?.("");
-                setPhase("results");
-              }}
-            >
-              {t("start.travelDate.notSure")}
-            </ClientButton>
+            <ApplyCompactStickySlot
+              inline={
+                <ClientButton
+                  type="button"
+                  brand="white"
+                  className="min-h-11"
+                  onClick={() => {
+                    if (!choicesLocked) onTravelDateChange?.("");
+                    setPhase("results");
+                  }}
+                >
+                  {t("start.travelDate.notSure")}
+                </ClientButton>
+              }
+              sticky={
+                <ClientButton
+                  type="button"
+                  brand="white"
+                  className="h-12 w-full"
+                  onClick={() => {
+                    if (!choicesLocked) onTravelDateChange?.("");
+                    setPhase("results");
+                  }}
+                >
+                  {t("start.travelDate.notSure")}
+                </ClientButton>
+              }
+            />
           </div>
         ) : null}
         {view.phase === "results" ? (

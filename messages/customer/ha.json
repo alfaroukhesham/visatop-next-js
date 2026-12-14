@@ -317,7 +317,14 @@
     "leaveCheckoutConfirm": "Koma baya kuma soke",
     "leaveCheckoutFailed": "Ba mu iya soke wannan biyan ba. Ku zauna a wannan shafin kuma sake gwadawa.",
     "confirmingLeaveBlocked": "Ana tabbatar da biyan kuɗin ku…",
-    "fincraLaunchFailed": "Tagar biya ba ta buɗe ba. Zaɓi Ci gaba da biya don sake gwadawa."
+    "fincraLaunchFailed": "Tagar biya ba ta buɗe ba. Zaɓi Ci gaba da biya don sake gwadawa.",
+    "fincraOpeningHosted": "Ana buɗe biyan tsaro a wannan taga.",
+    "fincraWatchdog": "Fom ɗin biya bai loda ba. Kuna iya ci gaba a wannan taga.",
+    "fincraContinueHosted": "Ci gaba zuwa biyan tsaro",
+    "fincraCopyLink": "Kwafi hanyar biya",
+    "fincraLinkCopied": "An kwafi hanyar biya.",
+    "fincraCopyFailed": "Ba a iya kwafe ba. Danna ka rike hanyar don kwafe ta.",
+    "fincraStillPreparing": "Wannan yana ɗaukar daƙiƙa kaɗan. Tsaya a wannan shafi."
   },
   "pay": {
     "payNowIncomplete": "Biya yanzu don fara sarrafawa. Za ku iya ƙara sauran cikakkun bayanai bayan biya.",
@@ -517,12 +524,14 @@
     "cancelTitle": "An soke biya",
     "cancelBody": "Ba a kammala cajin ba. Za ku iya komawa neman ku don duba cikakkun bayanai ko sake gwadawa lokacin da kuka shirya.",
     "backToPayment": "Komawa biya",
+    "confirmingPayment": "Muna tabbatar da biyan kuɗin ku.",
     "confirmingWithServers": "Ana tabbatar da biya tare da uwar garkenmu…",
     "takingLonger": "Wannan yana ɗaukar lokaci fiye da yadda ake tsammani. Biyan kuɗi na iya ci gaba — buɗe neman ku kuma wartsake, ko tuntubi tallafi idan cajin ya bayyana a bayanin ku.",
     "notConfirmedYet": "Ba mu iya tabbatar da biyan da aka kammala ba tukuna. Koma neman ku don duba matsayi ko sake gwadawa.",
     "confirmError": "Wani abu ya faru yayin tabbatar da biya. Da fatan za a wartsake ko tuntubi tallafi.",
     "errors": {
       "genericStart": "Ba mu iya fara biya ba. Da fatan za a sake gwadawa cikin ɗan lokaci.",
+      "fincraPendingOpen": "Akwai biya da ke buɗe. Kammala shi, ko jira har sai canja ya kare.",
       "checkoutInProgress": "Kun riga kun buɗe zaman biya don wannan nema. Yi amfani da Kammala biyan kuɗi a ƙasa don ci gaba, ko zaɓi Soke & Sake saiti don fara daga farko.",
       "notReady": "Wannan nema bai shirya don biya ba tukuna. Wartsake shafin — idan kuka adana cikakkun bayanai kwanan nan, jira ɗan lokaci kuma sake gwadawa.",
       "originBlocked": "Ba za a iya fara biya daga wannan adireshin ba (misali localhost ba tare da HTTPS ba). Yi amfani da hanyar https da aka buga don wannan shafin, ko nemi mai haɓakawa ya kunna gwajin biya na gida.",
@@ -538,7 +547,10 @@
       "sdkFailed": "An kasa fara Paddle SDK",
       "failedDot": "Biyan kudi ya gaza.",
       "termsRequired": "Da fatan za a yarda da Sharuɗɗan Amfani na VisaTop kafin biya."
-    }
+    },
+    "stillConfirming": "Wannan yana ɗaukar daƙiƙa kaɗan. Tsaya a wannan shafi.",
+    "pollFailed": "Ba mu iya tabbatar da biyan ba. Sake gwadawa, ko rubuta mana a WhatsApp.",
+    "retry": "Sake gwadawa"
   },
   "expert": {
     "pageTitle": "Yi magana da Ƙwararren Visa",

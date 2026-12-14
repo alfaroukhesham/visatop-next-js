@@ -13,6 +13,7 @@ export const useNarrowViewport = (query: string = NARROW_VIEWPORT_MEDIA_QUERY): 
   const [matches, setMatches] = useState(false);
 
   useLayoutEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
     const media = window.matchMedia(query);
     const sync = () => {
       setMatches(media.matches);

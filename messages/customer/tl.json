@@ -317,7 +317,14 @@
     "leaveCheckoutConfirm": "Bumalik at kanselahin",
     "leaveCheckoutFailed": "Hindi namin nakansela ang bayad na ito. Manatili sa pahinang ito at subukan muli.",
     "confirmingLeaveBlocked": "Kinukumpirma ang bayad mo…",
-    "fincraLaunchFailed": "Hindi nabuksan ang window ng bayad. Piliin ang Ipagpatuloy ang bayad para subukan muli."
+    "fincraLaunchFailed": "Hindi nabuksan ang window ng bayad. Piliin ang Ipagpatuloy ang bayad para subukan muli.",
+    "fincraOpeningHosted": "Binubuksan ang secure na bayad sa window na ito.",
+    "fincraWatchdog": "Hindi nag-load ang form ng bayad. Maaari kang magpatuloy dito.",
+    "fincraContinueHosted": "Magpatuloy sa secure na bayad",
+    "fincraCopyLink": "Kopyahin ang link ng bayad",
+    "fincraLinkCopied": "Nakopya ang link ng bayad.",
+    "fincraCopyFailed": "Hindi nakopya. Pindutin nang matagal ang link para kopyahin ito.",
+    "fincraStillPreparing": "Karaniwang ilang segundo lang ito. Manatili sa pahinang ito."
   },
   "pay": {
     "payNowIncomplete": "Magbayad na para magsimula ang processing. Puwede mong idagdag ang natitirang detalye pagkatapos magbayad.",
@@ -517,12 +524,14 @@
     "cancelTitle": "Kinansela ang payment",
     "cancelBody": "Walang natapos na singil. Puwede kang bumalik sa application mo para suriin ang detalye o subukan ulit kapag handa ka na.",
     "backToPayment": "Bumalik sa payment",
+    "confirmingPayment": "Kinukumpirma namin ang iyong bayad.",
     "confirmingWithServers": "Kinukumpirma ang payment sa aming mga server…",
     "takingLonger": "Mas matagal kaysa karaniwan. Maaaring pinoproseso pa ang payment mo—buksan ang application mo at i-refresh, o makipag-ugnayan sa support kung lumabas ang singil sa statement mo.",
     "notConfirmedYet": "Hindi pa namin makumpirma ang natapos na payment. Bumalik sa application mo para tingnan ang status o subukan ulit.",
     "confirmError": "May nangyaring mali habang kinukumpirma ang payment. Paki-refresh o makipag-ugnayan sa support.",
     "errors": {
       "genericStart": "Hindi namin masimulan ang checkout. Subukan ulit sa ilang sandali.",
+      "fincraPendingOpen": "May bukas pang bayad. Tapusin ito, o hintayin ang transfer.",
       "checkoutInProgress": "May bukas ka nang payment session para sa application na ito. Gamitin ang Kumpletuhin ang payment mo sa ibaba para magpatuloy, o piliin ang Kanselahin at i-reset para magsimula ulit.",
       "notReady": "Hindi pa handa ang application na ito para sa payment. I-refresh ang page—kung kakasave mo lang ng detalye, maghintay sandali at subukan ulit.",
       "originBlocked": "Hindi maaaring simulan ang payment mula sa address na ito (hal. localhost nang walang HTTPS). Gamitin ang published https link ng site na ito, o hilingin sa developer mo na i-enable ang local payment testing.",
@@ -538,7 +547,10 @@
       "sdkFailed": "Hindi na-initialize ang Paddle SDK",
       "failedDot": "Hindi natuloy ang checkout.",
       "termsRequired": "Pakisang-ayunan ang Mga Tuntunin ng Paggamit ng VisaTop bago magbayad."
-    }
+    },
+    "stillConfirming": "Karaniwang ilang segundo lang ito. Manatili sa pahinang ito.",
+    "pollFailed": "Hindi namin makumpirma ang bayad. Subukan ulit, o i-message kami sa WhatsApp.",
+    "retry": "Subukan ulit"
   },
   "expert": {
     "pageTitle": "Makipag-usap sa Visa Expert",

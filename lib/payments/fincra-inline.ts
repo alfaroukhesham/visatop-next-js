@@ -331,6 +331,13 @@ export const resetFincraInlineScriptLoaderForTests = (): void => {
   inflightLoad = null;
 };
 
+/** Drop a launch that never became usable so a later hosted checkout can proceed. */
+export const releaseFincraInlineLaunch = (): void => {
+  widgetOpen = false;
+  releaseFincraInlineMessageListener();
+  if (typeof document !== "undefined") concealFincraWidgetShell(document);
+};
+
 export const resetFincraInlineWidgetLockForTests = (): void => {
   widgetOpen = false;
   openedInlineReferences.clear();

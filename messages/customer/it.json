@@ -317,7 +317,14 @@
     "leaveCheckoutConfirm": "Torna indietro e annulla",
     "leaveCheckoutFailed": "Non siamo riusciti ad annullare questo pagamento. Resta su questa pagina e riprova.",
     "confirmingLeaveBlocked": "Stiamo confermando il pagamento…",
-    "fincraLaunchFailed": "La finestra di pagamento non si è aperta. Scegli Continua il pagamento per riprovare."
+    "fincraLaunchFailed": "La finestra di pagamento non si è aperta. Scegli Continua il pagamento per riprovare.",
+    "fincraOpeningHosted": "Apertura del pagamento sicuro in questa finestra.",
+    "fincraWatchdog": "Il modulo di pagamento non si è caricato. Può continuare in questa finestra.",
+    "fincraContinueHosted": "Continua al pagamento sicuro",
+    "fincraCopyLink": "Copia il link di pagamento",
+    "fincraLinkCopied": "Link di pagamento copiato.",
+    "fincraCopyFailed": "Copia non riuscita. Tieni premuto il link per copiarlo.",
+    "fincraStillPreparing": "Di solito bastano pochi secondi. Resti su questa pagina."
   },
   "pay": {
     "payNowIncomplete": "Paga ora per avviare l'elaborazione. Può aggiungere i dati rimanenti dopo il pagamento.",
@@ -517,12 +524,14 @@
     "cancelTitle": "Pagamento annullato",
     "cancelBody": "Nessun addebito è stato effettuato. Può tornare alla domanda per verificare i dati o riprovare quando è pronto.",
     "backToPayment": "Torna al pagamento",
+    "confirmingPayment": "Stiamo confermando il pagamento.",
     "confirmingWithServers": "Conferma pagamento con i nostri server…",
     "takingLonger": "Sta richiedendo più tempo del solito. Il pagamento potrebbe essere ancora in elaborazione — apra la domanda e aggiorni, oppure contatti l'assistenza se l'addebito compare sull'estratto conto.",
     "notConfirmedYet": "Non siamo ancora riusciti a confermare un pagamento completato. Torni alla domanda per verificare lo stato o riprovi.",
     "confirmError": "Si è verificato un errore durante la conferma del pagamento. Aggiorni la pagina o contatti l'assistenza.",
     "errors": {
       "genericStart": "Non siamo riusciti ad avviare il checkout. Riprovi tra un momento.",
+      "fincraPendingOpen": "Un pagamento è ancora aperto. Completatelo, oppure attendete il bonifico.",
       "checkoutInProgress": "Ha già una sessione di pagamento aperta per questa domanda. Utilizzi Completi il pagamento di seguito per continuare, oppure scelga Annulla e reimposta per ricominciare.",
       "notReady": "Questa domanda non è ancora pronta per il pagamento. Aggiorni la pagina — se ha appena salvato i dati, attenda un momento e riprovi.",
       "originBlocked": "I pagamenti non possono essere avviati da questo indirizzo (ad esempio localhost senza HTTPS). Utilizzi il link https pubblicato per questo sito o chieda allo sviluppatore di abilitare i test di pagamento locali.",
@@ -538,7 +547,10 @@
       "sdkFailed": "Impossibile inizializzare l'SDK Paddle",
       "failedDot": "Pagamento non riuscito.",
       "termsRequired": "Accetta i Termini di utilizzo di VisaTop prima di pagare."
-    }
+    },
+    "stillConfirming": "Di solito bastano pochi secondi. Resti su questa pagina.",
+    "pollFailed": "Non siamo riusciti a confermare il pagamento. Riprovi, o scriveteci su WhatsApp.",
+    "retry": "Riprova"
   },
   "expert": {
     "pageTitle": "Parli con un esperto visti",

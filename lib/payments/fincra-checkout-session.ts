@@ -3,11 +3,14 @@ import type { DbTransaction } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { resolveApplicantEmailTx } from "@/lib/email/resolve-applicant-email";
 import { loadPartyMemberIds } from "@/lib/payments/ziina-checkout-session";
+import { fincraCheckoutReturnUrl } from "@/lib/payments/checkout-return-token";
 import {
   fincraCheckoutUrlFromPayCode,
   isTrustedFincraCheckoutUrl,
 } from "@/lib/payments/fincra-embedded";
+import { createFincraCheckout, FincraProviderError } from "@/lib/payments/fincra-client";
 import { buildFincraInlineCheckoutData, type TFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
+import { isFincraDuplicateReferenceFailure } from "@/lib/payments/fincra-inline-launch";
 import { nextFincraAttemptReference } from "@/lib/payments/fincra-attempt-reference";
 import {
   listFincraMerchantReferencesForPayment,
@@ -223,9 +226,103 @@ export const resolveFincraCheckoutSession = async (
 
 export type TFincraLockedRetry = {
   kind: "fincra_locked_retry";
-  action: "rotate" | "self_heal";
+  action: "rotate" | "self_heal" | "provision" | "reuse";
   payRow: typeof schema.payment.$inferSelect;
   memberIds: string[];
+};
+
+const hostedCheckoutRedirectUrl = (payCode: string | null | undefined): string | null => {
+  const code = payCode?.trim() ?? "";
+  if (!code) return null;
+  const redirectUrl = fincraCheckoutUrlFromPayCode(code);
+  return isTrustedFincraCheckoutUrl(redirectUrl) ? redirectUrl : null;
+};
+
+const persistFincraHostedPayCode = async (
+  paymentId: string,
+  payCode: string,
+  requestId: string | null,
+): Promise<void> => {
+  await withSystemDbActor(async (tx) => {
+    await tx
+      .update(schema.payment)
+      .set({ providerCheckoutId: payCode })
+      .where(and(eq(schema.payment.id, paymentId), eq(schema.payment.status, "checkout_created")));
+    await tx.insert(schema.auditLog).values({
+      actorType: "system",
+      actorId: null,
+      action: "payment_fincra_hosted_provisioned",
+      entityType: "payment",
+      entityId: paymentId,
+      afterJson: JSON.stringify({ payCode, requestId }),
+    });
+  });
+};
+
+type THostedProvisionResult =
+  | { kind: "redirect"; redirectUrl: string }
+  | { kind: "duplicate" }
+  | { kind: "unavailable"; message: string; httpStatus: number };
+
+const createHostedCheckoutForOpenPayment = async (params: {
+  payRow: typeof schema.payment.$inferSelect;
+  reference: string;
+  requestId: string | null;
+}): Promise<THostedProvisionResult> => {
+  let prepared: { inline: TFincraInlineCheckoutData; cfg: ReturnType<typeof getFincraServerConfig> } | null;
+  try {
+    prepared = await withSystemDbActor(async (tx) => {
+      const cfg = getFincraServerConfig();
+      const inline = await buildFincraInlineCheckoutDataForPayment(tx, {
+        ...params.payRow,
+        providerOperationId: params.reference,
+      });
+      if (!inline) return null;
+      return { inline, cfg };
+    });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Fincra is not configured";
+    return { kind: "unavailable", message, httpStatus: 503 };
+  }
+  if (!prepared) {
+    return { kind: "unavailable", message: "Fincra checkout could not be prepared", httpStatus: 502 };
+  }
+
+  const redirectUrl = fincraCheckoutReturnUrl(params.payRow.applicationId, params.payRow.id);
+  try {
+    const created = await createFincraCheckout({
+      apiBaseUrl: prepared.cfg.apiBaseUrl,
+      secretKey: prepared.cfg.secretKey,
+      publicKey: prepared.cfg.publicKey,
+      amountMajor: prepared.inline.amount,
+      currency: prepared.inline.currency,
+      reference: params.reference,
+      redirectUrl,
+      customer: prepared.inline.customer,
+      feeBearer: prepared.cfg.feeBearer,
+      metadata: prepared.inline.metadata,
+      paymentMethods: prepared.inline.paymentMethods,
+      timeoutMs: 8000,
+    });
+    if (!isTrustedFincraCheckoutUrl(created.link)) {
+      return { kind: "unavailable", message: "Fincra checkout link is not a trusted host", httpStatus: 502 };
+    }
+    await persistFincraHostedPayCode(params.payRow.id, created.payCode, params.requestId);
+    return { kind: "redirect", redirectUrl: created.link };
+  } catch (e) {
+    const body = e instanceof FincraProviderError ? `${e.message} ${e.fincraBody ?? ""}` : "";
+    if (e instanceof FincraProviderError && isFincraDuplicateReferenceFailure(body)) {
+      return { kind: "duplicate" };
+    }
+    const message = e instanceof Error ? e.message : "Fincra checkout failed";
+    const httpStatus = e instanceof FincraProviderError && e.httpStatus >= 500 ? 502 : 502;
+    return { kind: "unavailable", message, httpStatus };
+  }
+};
+
+const hostedCheckoutResponse = (redirectUrl: string, requestId: string | null) => {
+  const data: CheckoutSessionData = { provider: "fincra", mode: "hosted", redirectUrl };
+  return jsonOk(data, { requestId });
 };
 
 export const completeFincraLockedCheckoutRetry = async (params: {
@@ -399,6 +496,81 @@ export const completeFincraLockedCheckoutRetry = async (params: {
       response: jsonError("CONFLICT", "Checkout cannot be started for this application", {
         status: 409,
         requestId,
+      }),
+    };
+  }
+
+  if ((retry.action === "reuse" || retry.action === "provision") && !summary.allAbandonable) {
+    if (retry.action === "reuse") {
+      const existing = hostedCheckoutRedirectUrl(retry.payRow.providerCheckoutId);
+      if (existing) {
+        return { kind: "response", response: hostedCheckoutResponse(existing, requestId) };
+      }
+    }
+
+    if (summary.hasPending) {
+      const pending = results.find(
+        (result) => result.kind === "verified" && result.decision.kind === "pending",
+      );
+      const pendingCode = pending && pending.kind === "verified" ? pending.verified.reference : null;
+      const pendingUrl = hostedCheckoutRedirectUrl(pendingCode);
+      if (pendingUrl && pendingCode) {
+        await persistFincraHostedPayCode(retry.payRow.id, pendingCode, requestId);
+        return { kind: "response", response: hostedCheckoutResponse(pendingUrl, requestId) };
+      }
+      return {
+        kind: "response",
+        response: jsonError(
+          "CONFLICT",
+          "An open Fincra payment is still pending. Complete or wait for the existing transfer.",
+          {
+            status: 409,
+            requestId,
+            details: { reason: "fincra_pending_open" },
+          },
+        ),
+      };
+    }
+
+    let reference = retry.payRow.providerOperationId?.trim() || retry.payRow.id;
+    let created = await createHostedCheckoutForOpenPayment({
+      payRow: retry.payRow,
+      reference,
+      requestId,
+    });
+    if (created.kind === "duplicate") {
+      const rotated = await withSystemDbActor(async (tx) =>
+        rotateOpenFincraInlineAttempt(tx, {
+          payRow: retry.payRow,
+          memberIds: retry.memberIds,
+          requestId,
+        }),
+      );
+      if (!rotated) {
+        return {
+          kind: "response",
+          response: jsonError("CONFLICT", "Checkout cannot be started for this application", {
+            status: 409,
+            requestId,
+          }),
+        };
+      }
+      reference = rotated.reference;
+      created = await createHostedCheckoutForOpenPayment({
+        payRow: { ...retry.payRow, providerOperationId: reference },
+        reference,
+        requestId,
+      });
+    }
+    if (created.kind === "redirect") {
+      return { kind: "response", response: hostedCheckoutResponse(created.redirectUrl, requestId) };
+    }
+    return {
+      kind: "response",
+      response: jsonError("FINCRA_UNAVAILABLE", created.kind === "unavailable" ? created.message : "Fincra checkout failed", {
+        status: created.kind === "unavailable" ? created.httpStatus : 502,
+        requestId,
+        details: { reason: "provider_unavailable" },
       }),
     };
   }

@@ -317,7 +317,14 @@
     "leaveCheckoutConfirm": "Revenir et annuler",
     "leaveCheckoutFailed": "Nous n'avons pas pu annuler ce paiement. Restez sur cette page et réessayez.",
     "confirmingLeaveBlocked": "Nous confirmons votre paiement…",
-    "fincraLaunchFailed": "La fenêtre de paiement ne s'est pas ouverte. Choisissez Continuer le paiement pour réessayer."
+    "fincraLaunchFailed": "La fenêtre de paiement ne s'est pas ouverte. Choisissez Continuer le paiement pour réessayer.",
+    "fincraOpeningHosted": "Ouverture du paiement sécurisé dans cette fenêtre.",
+    "fincraWatchdog": "Le formulaire de paiement ne s'est pas chargé. Vous pouvez continuer ici.",
+    "fincraContinueHosted": "Continuer vers le paiement sécurisé",
+    "fincraCopyLink": "Copier le lien de paiement",
+    "fincraLinkCopied": "Lien de paiement copié.",
+    "fincraCopyFailed": "Copie impossible. Maintenez le lien appuyé pour le copier.",
+    "fincraStillPreparing": "Cela prend en général quelques secondes. Restez sur cette page."
   },
   "pay": {
     "payNowIncomplete": "Payez maintenant pour démarrer le traitement. Vous pourrez ajouter les informations restantes après le paiement.",
@@ -517,12 +524,14 @@
     "cancelTitle": "Paiement annulé",
     "cancelBody": "Aucun débit n'a été effectué. Vous pouvez retourner à votre demande pour vérifier les informations ou réessayer lorsque vous serez prêt.",
     "backToPayment": "Retour au paiement",
+    "confirmingPayment": "Nous confirmons votre paiement.",
     "confirmingWithServers": "Confirmation du paiement auprès de nos serveurs…",
     "takingLonger": "Cela prend plus de temps que d'habitude. Votre paiement est peut-être encore en cours — ouvrez votre demande et actualisez, ou contactez le support si le débit apparaît sur votre relevé.",
     "notConfirmedYet": "Nous n'avons pas encore pu confirmer un paiement finalisé. Retournez à votre demande pour vérifier le statut ou réessayer.",
     "confirmError": "Une erreur s'est produite lors de la confirmation du paiement. Actualisez la page ou contactez le support.",
     "errors": {
       "genericStart": "Nous n'avons pas pu démarrer le paiement. Veuillez réessayer dans un instant.",
+      "fincraPendingOpen": "Un paiement est encore ouvert. Terminez-le, ou attendez la fin du virement.",
       "checkoutInProgress": "Vous avez déjà une session de paiement ouverte pour cette demande. Utilisez Finaliser votre paiement ci-dessous pour continuer, ou choisissez Annuler et réinitialiser pour recommencer.",
       "notReady": "Cette demande n'est pas encore prête pour le paiement. Actualisez la page — si vous venez d'enregistrer vos informations, attendez un instant et réessayez.",
       "originBlocked": "Les paiements ne peuvent pas être lancés depuis cette adresse (par exemple localhost sans HTTPS). Utilisez le lien https publié pour ce site, ou demandez à votre développeur d'activer les tests de paiement en local.",
@@ -538,7 +547,10 @@
       "sdkFailed": "Échec de l'initialisation du SDK Paddle",
       "failedDot": "Le paiement a échoué.",
       "termsRequired": "Veuillez accepter les Conditions d'utilisation de VisaTop avant de payer."
-    }
+    },
+    "stillConfirming": "Cela prend en général quelques secondes. Restez sur cette page.",
+    "pollFailed": "Nous n'avons pas pu confirmer le paiement. Réessayez, ou écrivez-nous sur WhatsApp.",
+    "retry": "Réessayer"
   },
   "expert": {
     "pageTitle": "Parler à un expert visa",

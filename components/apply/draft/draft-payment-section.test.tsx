@@ -47,7 +47,7 @@ vi.mock("../fincra-inline-checkout", () => ({
     return (
       <>
         <p role="alert">{"The payment window didn't open. Choose Continue payment to try again."}</p>
-        <button type="button">Continue payment</button>
+        <button type="button">Continue to checkout</button>
       </>
     );
   },
@@ -315,7 +315,7 @@ describe("DraftPaymentSection terms error", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/didn't open/i);
     expect(screen.getByRole("heading", { name: "Complete your payment" })).toBeInTheDocument();
     expect(screen.queryByText(/Enter your payment details below/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continue payment" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Continue to checkout" })).toBeEnabled();
     const reset = screen.getByRole("button", { name: "Cancel & Reset" });
     expect(reset).toHaveClass("justify-start", "min-h-11", "self-start", "px-0");
     expect(reset.parentElement).toHaveClass("justify-start");

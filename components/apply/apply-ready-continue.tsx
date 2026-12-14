@@ -17,6 +17,9 @@ import { ensureApplyStickyCtaVisible, useApplyJumpAhead } from "./apply-jump-ahe
 export const APPLY_STICKY_CTA_MAX_WIDTH_PX = 1024;
 export const APPLY_STICKY_CTA_MEDIA_QUERY = `(max-width: ${APPLY_STICKY_CTA_MAX_WIDTH_PX}px)`;
 
+/** Shared so the order-total bar and the pay row swap at the same moment. */
+export const APPLY_PAYMENT_IN_VIEW_THRESHOLD = 0.25;
+
 /** Side rail starts at lg (1024px). The bar total stops one pixel earlier so 1024px has one total. */
 export const APPLY_BAR_TOTAL_MAX_WIDTH_PX = 1023;
 export const APPLY_BAR_TOTAL_MEDIA_QUERY = `(max-width: ${APPLY_BAR_TOTAL_MAX_WIDTH_PX}px)`;
@@ -149,7 +152,7 @@ export const ApplyReadyContinue: FC<IApplyReadyContinueProps> = ({
       className={APPLY_READY_CONTINUE_INLINE_CLASS}
     >
       {previousLabel && onPrevious ? (
-        <div className={APPLY_PRIMARY_CTA_ROW_CLASS}>
+        <div className={APPLY_PRIMARY_CTA_ROW_CLASS} data-apply-documents-actions="">
           <ApplyReadyPreviousButton inline onClick={onPrevious}>
             {previousLabel}
           </ApplyReadyPreviousButton>

@@ -317,7 +317,14 @@
     "leaveCheckoutConfirm": "Geri dön ve iptal et",
     "leaveCheckoutFailed": "Bu ödemeyi iptal edemedik. Bu sayfada kalıp yeniden deneyin.",
     "confirmingLeaveBlocked": "Ödemeniz onaylanıyor…",
-    "fincraLaunchFailed": "Ödeme penceresi açılmadı. Yeniden denemek için Ödemeye devam et'i seçin."
+    "fincraLaunchFailed": "Ödeme penceresi açılmadı. Yeniden denemek için Ödemeye devam et'i seçin.",
+    "fincraOpeningHosted": "Güvenli ödeme bu pencerede açılıyor.",
+    "fincraWatchdog": "Ödeme formu yüklenmedi. Bu pencerede devam edebilirsiniz.",
+    "fincraContinueHosted": "Güvenli ödemeye devam et",
+    "fincraCopyLink": "Ödeme bağlantısını kopyala",
+    "fincraLinkCopied": "Ödeme bağlantısı kopyalandı.",
+    "fincraCopyFailed": "Kopyalanamadı. Kopyalamak için bağlantıya basılı tutun.",
+    "fincraStillPreparing": "Bu genellikle birkaç saniye sürer. Bu sayfada kalın."
   },
   "pay": {
     "payNowIncomplete": "İşleme başlamak için şimdi ödeyin. Ödemeden sonra kalan bilgileri ekleyebilirsiniz.",
@@ -517,12 +524,14 @@
     "cancelTitle": "Ödeme iptal edildi",
     "cancelBody": "Herhangi bir ücret tahsil edilmedi. Hazır olduğunuzda ayrıntıları gözden geçirmek veya tekrar denemek için başvurunuza dönebilirsiniz.",
     "backToPayment": "Ödemeye dön",
+    "confirmingPayment": "Ödemenizi doğruluyoruz.",
     "confirmingWithServers": "Ödeme sunucularımızla onaylanıyor…",
     "takingLonger": "Bu olağandan uzun sürüyor. Ödemeniz hâlâ işleniyor olabilir — başvurunuzu açıp yenileyin veya ekstrede ücret görünüyorsa destekle iletişime geçin.",
     "notConfirmedYet": "Henüz tamamlanmış bir ödemeyi onaylayamadık. Durumu kontrol etmek veya tekrar denemek için başvurunuza dönün.",
     "confirmError": "Ödeme onaylanırken bir sorun oluştu. Lütfen yenileyin veya destekle iletişime geçin.",
     "errors": {
       "genericStart": "Ödeme başlatılamadı. Lütfen kısa süre sonra tekrar deneyin.",
+      "fincraPendingOpen": "Açık bir ödeme var. Bitirin veya havale tamamlanana kadar bekleyin.",
       "checkoutInProgress": "Bu başvuru için zaten açık bir ödeme oturumunuz var. Devam etmek için aşağıdaki Ödemenizi tamamlayın seçeneğini kullanın veya baştan başlamak için İptal et ve sıfırla seçeneğini kullanın.",
       "notReady": "Bu başvuru henüz ödemeye hazır değil. Sayfayı yenileyin — bilgilerinizi yeni kaydettiyseniz bir an bekleyip tekrar deneyin.",
       "originBlocked": "Bu adresten ödeme başlatılamaz (örneğin HTTPS olmadan localhost). Sitenin yayınlanmış https bağlantısını kullanın veya yerel ödeme testi için geliştiricinizden etkinleştirmesini isteyin.",
@@ -538,7 +547,10 @@
       "sdkFailed": "Paddle SDK başlatılamadı",
       "failedDot": "Ödeme başarısız oldu.",
       "termsRequired": "Ödemeye geçmeden önce VisaTop Kullanım Koşulları'nı kabul edin."
-    }
+    },
+    "stillConfirming": "Bu genellikle birkaç saniye sürer. Bu sayfada kalın.",
+    "pollFailed": "Ödemeyi doğrulayamadık. Yeniden deneyin veya WhatsApp'tan yazın.",
+    "retry": "Yeniden dene"
   },
   "expert": {
     "pageTitle": "Vize Uzmanıyla Konuşun",

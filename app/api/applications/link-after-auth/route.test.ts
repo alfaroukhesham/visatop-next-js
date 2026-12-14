@@ -29,6 +29,7 @@ vi.mock("@/lib/db/actor-context", () => ({
 import { auth } from "@/lib/auth";
 import { signGuestLinkIntent } from "@/lib/applications/guest-link-intent";
 import { __resetGuestLinkRateLimiterForTests } from "@/lib/applications/guest-link-rate-limit";
+import { signCheckoutReturnToken } from "@/lib/payments/checkout-return-token";
 import { POST } from "./route";
 
 const appId = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
@@ -137,6 +138,31 @@ describe("POST /api/applications/link-after-auth", () => {
     const body = await res.json();
     expect(body.error?.details?.code).toBe("GUEST_LINK_INTENT_INVALID");
     expect(res.headers.get("set-cookie")).toContain("vt_link_intent=");
+  });
+
+  it("returns 422 when the intent cookie is a checkout return token", async () => {
+    const crt = signCheckoutReturnToken({
+      applicationId: appId,
+      paymentId: "pay_1",
+      secret: "01234567890123456789012345678901",
+      nowSec: Math.floor(Date.now() / 1000),
+    });
+    vi.mocked(auth.api.getSession).mockResolvedValue({
+      user: { id: "user-1", email: "a@test.com" },
+    } as never);
+    const res = await POST(
+      new Request("http://localhost:3000/api/applications/link-after-auth", {
+        method: "POST",
+        headers: {
+          Origin: "http://localhost:3000",
+          Cookie: `vt_link_intent=${encodeURIComponent(crt)}`,
+        },
+      }),
+    );
+    expect(res.status).toBe(422);
+    const body = await res.json();
+    expect(body.error?.details?.code).toBe("GUEST_LINK_INTENT_INVALID");
+    expect(withSystemMock).not.toHaveBeenCalled();
   });
 
   it("returns 200 alreadyLinked when owner non-guest", async () => {

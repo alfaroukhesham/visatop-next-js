@@ -313,7 +313,7 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
               serviceIds={ordered.map((member) => member.serviceId)}
             />
           </div>
-          <div className={APPLY_PRIMARY_CTA_ROW_CLASS}>
+          <div className={APPLY_PRIMARY_CTA_ROW_CLASS} data-apply-documents-actions="">
             <ClientButton
               variant="outline"
               brand="white"
@@ -371,7 +371,7 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
               serviceIds={ordered.map((member) => member.serviceId)}
             />
           </div>
-          <div className={APPLY_PRIMARY_CTA_ROW_CLASS}>
+          <div className={APPLY_PRIMARY_CTA_ROW_CLASS} data-apply-documents-actions="">
             <ClientButton
               variant="outline"
               brand="white"

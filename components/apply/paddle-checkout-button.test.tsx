@@ -8,7 +8,7 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
   useCustomerT: () => (key: string) => {
     const map: Record<string, string> = {
       "payment.payAndSubmit": "Proceed to payment",
-      "payment.preparingCheckout": "Preparing Secure Checkout...",
+      "payment.preparingCheckout": "Preparing secure checkout…",
       "checkout.errors.termsRequired": "Please agree to VisaTop's Terms of Use before paying.",
       "checkout.errors.failedDot": "Checkout failed.",
     };

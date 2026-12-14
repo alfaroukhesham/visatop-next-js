@@ -317,7 +317,14 @@
     "leaveCheckoutConfirm": "Volver y cancelar",
     "leaveCheckoutFailed": "No pudimos cancelar este pago. Quédate en esta página e inténtalo de nuevo.",
     "confirmingLeaveBlocked": "Confirmando tu pago…",
-    "fincraLaunchFailed": "No se abrió la ventana de pago. Elige Continuar pago para intentarlo de nuevo."
+    "fincraLaunchFailed": "No se abrió la ventana de pago. Elige Continuar pago para intentarlo de nuevo.",
+    "fincraOpeningHosted": "Abriendo el pago seguro en esta ventana.",
+    "fincraWatchdog": "El formulario de pago no se cargó. Puede continuar en esta ventana.",
+    "fincraContinueHosted": "Continuar al pago seguro",
+    "fincraCopyLink": "Copiar enlace de pago",
+    "fincraLinkCopied": "Enlace de pago copiado.",
+    "fincraCopyFailed": "No se pudo copiar. Mantenga pulsado el enlace para copiarlo.",
+    "fincraStillPreparing": "Suele tardar unos segundos. Quédese en esta página."
   },
   "pay": {
     "payNowIncomplete": "Pague ahora para iniciar el procesamiento. Puede añadir los datos restantes después del pago.",
@@ -517,12 +524,14 @@
     "cancelTitle": "Pago cancelado",
     "cancelBody": "No se realizó ningún cargo. Puede volver a su solicitud para revisar los datos o intentarlo de nuevo cuando esté listo.",
     "backToPayment": "Volver al pago",
+    "confirmingPayment": "Estamos confirmando su pago.",
     "confirmingWithServers": "Confirmando el pago con nuestros servidores…",
     "takingLonger": "Está tardando más de lo habitual. Su pago puede seguir procesándose — abra su solicitud y actualice, o contacte con soporte si el cargo aparece en su extracto.",
     "notConfirmedYet": "Aún no pudimos confirmar un pago completado. Vuelva a su solicitud para consultar el estado o inténtelo de nuevo.",
     "confirmError": "Algo salió mal al confirmar el pago. Actualice la página o contacte con soporte.",
     "errors": {
       "genericStart": "No pudimos iniciar el pago. Inténtelo de nuevo en un momento.",
+      "fincraPendingOpen": "Hay un pago abierto. Termínelo o espere a que se complete la transferencia.",
       "checkoutInProgress": "Ya tiene una sesión de pago abierta para esta solicitud. Use Complete su pago abajo para continuar, o elija Cancelar y restablecer para empezar de nuevo.",
       "notReady": "Esta solicitud aún no está lista para el pago. Actualice la página — si acaba de guardar sus datos, espere un momento e inténtelo de nuevo.",
       "originBlocked": "No se pueden iniciar pagos desde esta dirección (por ejemplo localhost sin HTTPS). Use el enlace https publicado de este sitio o pida a su desarrollador que habilite pruebas de pago locales.",
@@ -538,7 +547,10 @@
       "sdkFailed": "No se pudo inicializar el SDK de Paddle",
       "failedDot": "El pago ha fallado.",
       "termsRequired": "Acepte los Términos de uso de VisaTop para continuar con el pago."
-    }
+    },
+    "stillConfirming": "Suele tardar unos segundos. Quédese en esta página.",
+    "pollFailed": "No pudimos confirmar el pago. Inténtelo de nuevo o escríbanos por WhatsApp.",
+    "retry": "Intentar de nuevo"
   },
   "expert": {
     "pageTitle": "Hable con un experto en visados",

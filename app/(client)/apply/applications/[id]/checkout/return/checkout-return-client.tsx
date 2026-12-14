@@ -4,12 +4,15 @@ import { useEffect, useRef, useState, type FC } from "react";
 import Link from "next/link";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { redirectToSubmittedApplication } from "./actions";
+import { CheckoutWaitProgress } from "@/components/apply/checkout-wait-progress";
+import { ClientButton } from "@/components/client/client-button";
 import { ClientCenteredStatus } from "@/components/client/client-loading";
 import { ClarityApplicationTracker } from "@/components/analytics/clarity-application-tracker";
 import { trackApplyPaymentCompleted } from "@/lib/analytics/gtag-client";
 import { fetchApiEnvelope } from "@/lib/portal/fetch-envelope";
 import { apiHref } from "@/lib/app-href";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
+import { PaymentWhatsAppHelp } from "@/components/apply/payment-whatsapp-help";
 
 type TAppPoll = {
   paymentStatus: string;
@@ -24,9 +27,19 @@ interface ICheckoutReturnClientProps {
   applicationId: string;
 }
 
+const TRANSIENT_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+const returnTokenHeaders = (): HeadersInit | undefined => {
+  if (typeof window === "undefined") return undefined;
+  const token = new URLSearchParams(window.location.search).get("crt");
+  return token ? { "x-checkout-return-token": token } : undefined;
+};
+
 export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicationId }) => {
   const t = useCustomerT();
-  const [message, setMessage] = useState(t("checkout.confirmingWithServers"));
+  const [message, setMessage] = useState(t("checkout.confirmingPayment"));
+  const [hardFailure, setHardFailure] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [observed, setObserved] = useState<{
     paymentStatus?: string | null;
     nationalityCode?: string | null;
@@ -37,9 +50,8 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
   const paymentCompletedFired = useRef(false);
 
   useEffect(() => {
-    if (startedAt.current === 0) {
-      startedAt.current = Date.now();
-    }
+    startedAt.current = Date.now();
+    nextDelayMs.current = 1000;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -58,17 +70,31 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
           return;
         }
 
-        await fetchApiEnvelope<{ reconciled?: boolean }>(
+        const headers = returnTokenHeaders();
+        const reconcile = await fetchApiEnvelope<{ reconciled?: boolean }>(
           apiHref(`/applications/${encodeURIComponent(applicationId)}/checkout/reconcile`),
-          { method: "POST" },
+          { method: "POST", headers },
         );
+        if (!reconcile.ok) {
+          if (TRANSIENT_STATUS.has(reconcile.status)) {
+            if (!cancelled) schedule(pollOnce);
+            return;
+          }
+          if (!cancelled) setHardFailure(true);
+          return;
+        }
 
         const res = await fetchApiEnvelope<{ application: TAppPoll }>(
           apiHref(`/applications/${encodeURIComponent(applicationId)}`),
+          { headers },
         );
         if (cancelled) return;
         if (!res.ok) {
-          setMessage(res.error.message);
+          if (TRANSIENT_STATUS.has(res.status)) {
+            if (!cancelled) schedule(pollOnce);
+            return;
+          }
+          if (!cancelled) setHardFailure(true);
           return;
         }
 
@@ -101,7 +127,7 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
         if (!cancelled) schedule(pollOnce);
       } catch (err) {
         if (isRedirectError(err)) throw err;
-        setMessage(t("checkout.confirmError"));
+        if (!cancelled) schedule(pollOnce);
       }
     };
 
@@ -110,7 +136,7 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [applicationId, t]);
+  }, [applicationId, attempt, t]);
 
   return (
     <div className="mx-auto max-w-lg px-4">
@@ -120,7 +146,26 @@ export const CheckoutReturnClient: FC<ICheckoutReturnClientProps> = ({ applicati
         nationalityCode={observed.nationalityCode}
         currency={observed.currency}
       />
-      <ClientCenteredStatus label={message} />
+      {hardFailure ? (
+        <div className="space-y-3 py-8 text-center">
+          <p role="alert" className="text-foreground text-sm">
+            {t("checkout.pollFailed")}
+          </p>
+          <ClientButton type="button" className="mx-auto h-12 min-h-12 px-6" onClick={() => {
+            setHardFailure(false);
+            setMessage(t("checkout.confirmingPayment"));
+            setAttempt((current) => current + 1);
+          }}>
+            {t("checkout.retry")}
+          </ClientButton>
+        </div>
+      ) : (
+        <>
+          <ClientCenteredStatus label={message} />
+          <CheckoutWaitProgress active label={t("checkout.stillConfirming")} />
+        </>
+      )}
+      <PaymentWhatsAppHelp />
       <p className="text-center">
         <Link
           href={`/apply/applications/${encodeURIComponent(applicationId)}/payment`}

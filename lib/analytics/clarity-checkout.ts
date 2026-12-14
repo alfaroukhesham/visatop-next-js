@@ -6,8 +6,17 @@ export type TClarityCheckoutEvent =
   | "checkout_open"
   | "widget_opened"
   | "widget_closed"
+  | "widget_launch_failed"
+  | "widget_timeout"
+  | "fallback_hosted"
+  | "hosted_redirect"
   | "3ds_started"
   | "3ds_finished";
+
+export type TClarityCheckoutContext = {
+  path?: "inline" | "hosted";
+  inApp?: string;
+};
 
 let lastSignature: string | null = null;
 
@@ -18,8 +27,12 @@ let lastSignature: string | null = null;
 export const trackClarityCheckout = (
   event: TClarityCheckoutEvent,
   provider: TClarityCheckoutProvider,
+  context?: TClarityCheckoutContext,
 ): void => {
-  const signature = `${provider}:${event}`;
+  const path = context?.path;
+  const inApp = context?.inApp;
+  const signature =
+    path || inApp ? `${provider}:${event}:${path ?? ""}:${inApp ?? ""}` : `${provider}:${event}`;
   if (signature === lastSignature) return;
 
   const clarity = readClarity();
@@ -28,6 +41,8 @@ export const trackClarityCheckout = (
   clarity("event", event);
   clarity("set", "checkout_event", event);
   clarity("set", "checkout_provider", provider);
+  if (path) clarity("set", "checkout_path", path);
+  if (inApp) clarity("set", "in_app_browser", inApp);
 };
 
 export const resetClarityCheckoutTrackingForTests = (): void => {

@@ -444,26 +444,31 @@ html:has([data-apply-sticky-cta]) {
   scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
-/* Keep the WhatsApp FAB above the sticky Continue bar if the A/B hide is reversed. */
-html:has([data-apply-sticky-cta]) a[data-whatsapp-fab] {
-  bottom: calc(7rem + env(safe-area-inset-bottom, 0px)) !important;
-}
-
-/* Travel-date actions sit in the step card. Hide the FAB so it cannot cover "Not sure yet". */
-html:has([data-travel-date-step]) a[data-whatsapp-fab] {
-  display: none !important;
-}
+/* Desktop keeps the FAB in the corner. The lift lives in the <=1024px block below. */
 
 /* Compact ready-step bar (portal, width <=1024px inclusive). Do not change theme-client-rise.
    Tailwind max-[1024px] compiles to (width < 1024px) and would miss 1024x768. */
 @media (max-width: 1024px) {
+  /* Docked apply-route button sits in the sticky bar. The corner lift must not pull it back out. */
+  a[data-whatsapp-fab-docked] {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+  }
+
+  [data-apply-sticky-cta-portal],
+  [data-extras-sticky] {
+    display: flex;
+    flex-direction: column;
+  }
+
   html:has([data-apply-sticky-cta]) {
     --apply-sticky-cta-height: calc(5.5rem + env(safe-area-inset-bottom, 0px));
     scroll-padding-bottom: var(--apply-sticky-cta-height);
   }
 
-  html:has([data-apply-sticky-cta]) a[data-whatsapp-fab] {
-    bottom: calc(7rem + env(safe-area-inset-bottom, 0px)) !important;
+  html:has([data-apply-sticky-cta]) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked]) {
+    bottom: calc(var(--apply-sticky-cta-height, calc(5.5rem + env(safe-area-inset-bottom, 0px))) + 1rem) !important;
   }
 
   [data-apply-ready-section] {
@@ -479,7 +484,7 @@ html:has([data-travel-date-step]) a[data-whatsapp-fab] {
   html:has([data-apply-sticky-total]) [data-wp-shell="footer"],
   html:has([data-apply-sticky-cta]) footer,
   html:has([data-apply-sticky-total]) footer {
-    margin-bottom: var(--apply-sticky-cta-height, 0px);
+    margin-bottom: calc(var(--apply-sticky-cta-height, 0px) + 3.5rem + 1rem);
   }
 
   [data-apply-ready-inline-previous] {
@@ -498,13 +503,25 @@ html:has([data-travel-date-step]) a[data-whatsapp-fab] {
     padding-bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px));
   }
 
-  html:has([data-extras-sticky]) a[data-whatsapp-fab] {
-    display: none !important;
+  html:has([data-extras-sticky]) {
+    --apply-sticky-cta-height: calc(9rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  html:has([data-extras-sticky]) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked]) {
+    bottom: calc(var(--apply-sticky-cta-height) + 1rem) !important;
+  }
+
+  html:has(#draft-payment-section) {
+    --apply-sticky-cta-height: calc(8.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  html:has(#draft-payment-section) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked]) {
+    bottom: calc(var(--apply-sticky-cta-height) + 1rem) !important;
   }
 
   html:has([data-extras-sticky]) [data-wp-shell="footer"],
   html:has([data-extras-sticky]) footer {
-    margin-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+    margin-bottom: calc(var(--apply-sticky-cta-height, calc(9rem + env(safe-area-inset-bottom, 0px))) + 3.5rem + 1rem);
   }
 
   [data-apply-sticky-cta-portal] {
@@ -524,14 +541,19 @@ html:has([data-travel-date-step]) a[data-whatsapp-fab] {
     --apply-sticky-cta-height: calc(8.5rem + env(safe-area-inset-bottom, 0px));
   }
 
-  html:has([data-apply-sticky-total]) a[data-whatsapp-fab] {
-    bottom: calc(10rem + env(safe-area-inset-bottom, 0px)) !important;
+  html:has([data-apply-sticky-total]) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked]) {
+    bottom: calc(var(--apply-sticky-cta-height, calc(8.5rem + env(safe-area-inset-bottom, 0px))) + 1rem) !important;
   }
 }
 
 @media (min-width: 1025px) {
   [data-apply-sticky-cta-portal] {
     display: none;
+  }
+
+  /* AR documents: Previous sits on the physical right, under the corner FAB. */
+  html[dir="rtl"] [data-apply-documents-actions] {
+    padding-right: calc(3.5rem + 1.5rem - 1rem + 0.25rem);
   }
 }
 
