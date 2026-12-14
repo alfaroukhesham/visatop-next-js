@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { and, eq, isNotNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, lte, or, sql } from "drizzle-orm";
 import type { DbTransaction } from "@/lib/db";
-import { application, applicationParty } from "@/lib/db/schema";
+import { application, applicationParty, payment } from "@/lib/db/schema";
 import { isUniqueViolation } from "@/lib/db/pg-errors";
 import { guestResumeTokenMatches } from "@/lib/applications/resume-token";
 
@@ -41,13 +41,13 @@ export const draftReuseLockKey = (
     .update(`${email.trim().toLowerCase()}\n${nationalityCode.trim().toUpperCase()}\n${serviceId}`)
     .digest("hex");
 
-export const pickReusableDraft = (
+const eligibleReusableDrafts = (
   rows: readonly TReusableDraftRow[],
   input: TDraftReuseQuery,
-): TReusableDraftRow | null => {
+): TReusableDraftRow[] => {
   const email = input.email.trim().toLowerCase();
   const nationality = input.nationalityCode.trim().toUpperCase();
-  if (!nationality || !input.serviceId) return null;
+  if (!nationality || !input.serviceId) return [];
   const cutoff = input.now.getTime() - DRAFT_REUSE_WINDOW_MS;
   const matches = rows.filter((row) => {
     if (row.paymentStatus === "checkout_created") return false;
@@ -61,8 +61,39 @@ export const pickReusableDraft = (
     return true;
   });
   matches.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  return matches[0] ?? null;
+  return matches;
 };
+
+export const pickReusableDraft = (
+  rows: readonly TReusableDraftRow[],
+  input: TDraftReuseQuery,
+): TReusableDraftRow | null => eligibleReusableDrafts(rows, input)[0] ?? null;
+
+/** Newest eligible draft this caller may reuse. Skips rows they do not own. */
+export const firstReusableDraftForCaller = (
+  rows: readonly TReusableDraftRow[],
+  input: TDraftReuseQuery,
+  mayReuse: (row: TReusableDraftRow) => boolean,
+): TReusableDraftRow | null => eligibleReusableDrafts(rows, input).find((row) => mayReuse(row)) ?? null;
+
+/** Pending checkout, or a payment row that is still in flight. A failed payment is not in flight. */
+export const checkoutBlocksReuse = (input: {
+  checkoutState: string | null | undefined;
+  paymentStillOpen: boolean;
+}): boolean => input.checkoutState === "pending" || input.paymentStillOpen;
+
+const checkoutInFlightExists = () => sql<boolean>`exists (
+  select 1 from "application" a
+  where a.party_id = ${applicationParty.id}
+    and (
+      a.checkout_state = 'pending'
+      or exists (
+        select 1 from "payment" p
+        where p.application_id = a.id
+          and p.status = 'checkout_created'
+      )
+    )
+)`;
 
 /** Guest reuse requires this draft's resume cookie. Signed-in reuse requires ownership. */
 export const callerMayReuseDraft = (input: {
@@ -80,6 +111,34 @@ export const callerMayReuseDraft = (input: {
   }
   return input.resumeCookiePlains.some((plain) =>
     guestResumeTokenMatches(plain, input.row, input.now),
+  );
+};
+
+/** Same rule as `checkoutBlocksReuse`, loaded for token rotation on reuse. */
+export const partyCheckoutInFlight = async (tx: DbTransaction, partyId: string): Promise<boolean> => {
+  const members = await tx
+    .select({ id: application.id, checkoutState: application.checkoutState })
+    .from(application)
+    .where(eq(application.partyId, partyId));
+  if (members.length === 0) return false;
+  const open = await tx
+    .select({ applicationId: payment.applicationId })
+    .from(payment)
+    .where(
+      and(
+        inArray(
+          payment.applicationId,
+          members.map((member) => member.id),
+        ),
+        eq(payment.status, "checkout_created"),
+      ),
+    );
+  const openIds = new Set(open.map((row) => row.applicationId));
+  return members.some((member) =>
+    checkoutBlocksReuse({
+      checkoutState: member.checkoutState,
+      paymentStillOpen: openIds.has(member.id),
+    }),
   );
 };
 
@@ -112,14 +171,7 @@ export const loadDraftReuseCandidates = async (
       resumeTokenHash: applicationParty.resumeTokenHash,
       previousResumeTokenHash: applicationParty.previousResumeTokenHash,
       previousResumeTokenExpiresAt: applicationParty.previousResumeTokenExpiresAt,
-      checkoutBlocked: sql<boolean>`exists (
-        select 1 from "application" a
-        where a.party_id = ${applicationParty.id}
-          and (
-            a.payment_status = 'checkout_created'
-            or a.checkout_state = 'pending'
-          )
-      )`.as("checkout_blocked"),
+      checkoutBlocked: checkoutInFlightExists().as("checkout_blocked"),
     })
     .from(applicationParty)
     .innerJoin(
@@ -146,14 +198,7 @@ export const clearStaleDraftReuseKeys = async (
           sql`${applicationParty.paymentStatus} <> 'unpaid'`,
           lt(applicationParty.createdAt, cutoff),
           and(isNotNull(applicationParty.draftExpiresAt), lte(applicationParty.draftExpiresAt, now)),
-          sql`exists (
-            select 1 from "application" a
-            where a.party_id = ${applicationParty.id}
-              and (
-                a.payment_status = 'checkout_created'
-                or a.checkout_state = 'pending'
-              )
-          )`,
+          checkoutInFlightExists(),
         ),
       ),
     );

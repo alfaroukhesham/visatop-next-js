@@ -28,9 +28,10 @@ import {
   callerMayReuseDraft,
   clearStaleDraftReuseKeys,
   draftReuseLockKey,
+  firstReusableDraftForCaller,
   loadDraftReuseCandidates,
+  partyCheckoutInFlight,
   lockDraftReuseKey,
-  pickReusableDraft,
   reuseOrCreateDraft,
 } from "@/lib/applications/reuse-unpaid-draft";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -232,9 +233,7 @@ export const createPartyDraft = async (
       .from(application)
       .where(eq(application.partyId, partyId))
       .orderBy(asc(application.travelerIndex));
-    const checkoutBlocked = existingMembers.some(
-      (member) => member.paymentStatus === "checkout_created" || member.checkoutState === "pending",
-    );
+    const checkoutBlocked = await partyCheckoutInFlight(tx, partyId);
     const rotate =
       !checkoutBlocked &&
       Boolean(params.resumeTokenHash) &&
@@ -457,21 +456,24 @@ export const createPartyDraft = async (
     find: async () => {
       if (!visaServiceId || (!email && !params.userId)) return null;
       const rows = await loadDraftReuseCandidates(tx, { email, userId: params.userId });
-      const picked = pickReusableDraft(rows, {
-        email: email ?? "",
-        nationalityCode: params.nationalityCode,
-        serviceId: visaServiceId,
-        now,
-      });
-      if (!picked) return null;
-      const allowed = callerMayReuseDraft({
-        row: picked,
-        isGuest: params.isGuest,
-        userId: params.userId,
-        resumeCookiePlains: params.resumeCookiePlains ?? [],
-        now,
-      });
-      return allowed ? picked.partyId : null;
+      const picked = firstReusableDraftForCaller(
+        rows,
+        {
+          email: email ?? "",
+          nationalityCode: params.nationalityCode,
+          serviceId: visaServiceId,
+          now,
+        },
+        (candidate) =>
+          callerMayReuseDraft({
+            row: candidate,
+            isGuest: params.isGuest,
+            userId: params.userId,
+            resumeCookiePlains: params.resumeCookiePlains ?? [],
+            now,
+          }),
+      );
+      return picked ? picked.partyId : null;
     },
     create: () => insertDraft(lockKey),
     createUnkeyed: () => insertDraft(null),

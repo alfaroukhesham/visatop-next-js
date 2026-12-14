@@ -3,8 +3,10 @@ import { generateResumeToken } from "./resume-token";
 import {
   DRAFT_REUSE_WINDOW_MS,
   callerMayReuseDraft,
+  checkoutBlocksReuse,
   createInProcessDraftLock,
   draftReuseLockKey,
+  firstReusableDraftForCaller,
   pickReusableDraft,
   reuseOrCreateDraft,
   type TReusableDraftRow,
@@ -56,6 +58,40 @@ describe("pickReusableDraft", () => {
     expect(pickReusableDraft([row({ paymentStatus: "checkout_created" })], query)).toBeNull();
     expect(pickReusableDraft([row({ checkoutBlocked: true })], query)).toBeNull();
     expect(pickReusableDraft([row({ guestEmail: "other@example.com" })], query)).toBeNull();
+  });
+});
+
+describe("firstReusableDraftForCaller", () => {
+  it("skips a newer guest draft and reuses the signed-in owner's older draft", () => {
+    const guest = row({
+      partyId: "guest-new",
+      userId: null,
+      createdAt: new Date(now.getTime() - 60 * 1000),
+    });
+    const owner = row({
+      partyId: "owner-old",
+      userId: "user-1",
+      createdAt: new Date(now.getTime() - 5 * 60 * 1000),
+    });
+    const mayReuse = (candidate: TReusableDraftRow) =>
+      callerMayReuseDraft({
+        row: candidate,
+        isGuest: false,
+        userId: "user-1",
+        resumeCookiePlains: [],
+        now,
+      });
+    expect(firstReusableDraftForCaller([guest, owner], query, mayReuse)?.partyId).toBe("owner-old");
+    expect(firstReusableDraftForCaller([guest], query, mayReuse)).toBeNull();
+  });
+});
+
+describe("checkoutBlocksReuse", () => {
+  it("blocks a pending checkout or an in-flight payment, not a failed one", () => {
+    expect(checkoutBlocksReuse({ checkoutState: "pending", paymentStillOpen: false })).toBe(true);
+    expect(checkoutBlocksReuse({ checkoutState: "none", paymentStillOpen: true })).toBe(true);
+    expect(checkoutBlocksReuse({ checkoutState: "none", paymentStillOpen: false })).toBe(false);
+    expect(checkoutBlocksReuse({ checkoutState: null, paymentStillOpen: false })).toBe(false);
   });
 });
 
