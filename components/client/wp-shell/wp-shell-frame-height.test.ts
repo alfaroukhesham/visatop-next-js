@@ -5,14 +5,7 @@ import {
   WP_SHELL_LANG_OVERLAY_MIN_WIDTH_PX,
   resolveWpShellFrameHeight,
 } from "./wp-shell-frame-height";
-import { LANG_TRIGGER_TO_FOCUS_SOURCE } from "./wp-shell-lang-focus";
-
-const langTriggerToFocus = new Function(
-  `${LANG_TRIGGER_TO_FOCUS_SOURCE}; return langTriggerToFocus;`,
-)() as (
-  active: { closest?: (selector: string) => unknown } | null,
-  desktop: boolean,
-) => { focus?: () => void } | null;
+import { LANG_TRIGGER_TO_FOCUS_SOURCE, langTriggerToFocus } from "./wp-shell-lang-focus";
 
 const SLOT_PX = 130;
 
