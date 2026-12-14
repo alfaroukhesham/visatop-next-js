@@ -28,7 +28,14 @@
     "pageTitle": "आवेदन जारी रखें | Visatop",
     "continueTitle": "अपना आवेदन जारी रखें",
     "continueBody": "जहाँ छोड़ा था वहीं से जारी रखने के लिए अपना सहेजा हुआ ड्राफ्ट खोलें।",
-    "continueCta": "जारी रखें"
+    "continueCta": "जारी रखें",
+    "continuesInLatestEmail": "This application continues in your latest email link",
+    "alreadyPaid": "This application is already paid",
+    "viewStatus": "View status",
+    "linkExpired": "This link has expired. Start again or request a new link.",
+    "startAgain": "Start again",
+    "requestNewLink": "Request a new link",
+    "applicationMissing": "We couldn't find this application"
   },
   "header": {
     "loginRegister": "लॉगिन / रजिस्टर",
@@ -263,7 +270,10 @@
     "examplePassportAlt": "कैमरा मार्गदर्शन के लिए नकली पासपोर्ट बायो पेज का उदाहरण। यह वास्तविक यात्रा दस्तावेज़ नहीं है।",
     "photoTip1": "सादी पृष्ठभूमि.",
     "photoTip2": "बिना चश्मे के.",
-    "photoTip3": "चेहरा अंडाकार के बीच में."
+    "photoTip3": "चेहरा अंडाकार के बीच में.",
+    "noFileSelected": "No file. Try again.",
+    "uploadConfirmed": "Uploaded {fileName}",
+    "photoRequiredBeforePayment": "You can add this photo after payment."
   },
   "payment": {
     "pageTitle": "भुगतान | Visatop",
@@ -716,7 +726,7 @@
     "pleaseFill": "Please fill these in.",
     "replacePassport": "Passport photo wrong? Replace it",
     "continueToPayment": "Looks right, continue to payment",
-    "travellerProgress": "Traveller {current} of {total}",
+    "travellerProgress": "Traveler {current} of {total}",
     "readyInstruction": "Review the documents for this application. Tap a name for formats and tips, then continue when you have them ready.",
     "continueWithDocuments": "जारी रखें",
     "jumpAheadHint": "Finish this step first, then tap Continue",

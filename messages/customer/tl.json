@@ -28,7 +28,14 @@
     "pageTitle": "Ituloy ang application | Visatop",
     "continueTitle": "Ituloy ang application mo",
     "continueBody": "Buksan ang naka-save mong draft para ituloy kung saan ka tumigil.",
-    "continueCta": "Ituloy"
+    "continueCta": "Ituloy",
+    "continuesInLatestEmail": "This application continues in your latest email link",
+    "alreadyPaid": "This application is already paid",
+    "viewStatus": "View status",
+    "linkExpired": "This link has expired. Start again or request a new link.",
+    "startAgain": "Start again",
+    "requestNewLink": "Request a new link",
+    "applicationMissing": "We couldn't find this application"
   },
   "header": {
     "loginRegister": "Login / Register",
@@ -263,7 +270,10 @@
     "examplePassportAlt": "Halimbawa ng pekeng passport bio page para sa gabay sa pagkuha ng litrato. Hindi ito tunay na travel document.",
     "photoTip1": "Payak na background.",
     "photoTip2": "Walang salamin.",
-    "photoTip3": "Nakagitna ang mukha sa oval."
+    "photoTip3": "Nakagitna ang mukha sa oval.",
+    "noFileSelected": "No file. Try again.",
+    "uploadConfirmed": "Uploaded {fileName}",
+    "photoRequiredBeforePayment": "You can add this photo after payment."
   },
   "payment": {
     "pageTitle": "Payment | Visatop",
@@ -716,7 +726,7 @@
     "pleaseFill": "Please fill these in.",
     "replacePassport": "Passport photo wrong? Replace it",
     "continueToPayment": "Looks right, continue to payment",
-    "travellerProgress": "Traveller {current} of {total}",
+    "travellerProgress": "Traveler {current} of {total}",
     "readyInstruction": "Review the documents for this application. Tap a name for formats and tips, then continue when you have them ready.",
     "continueWithDocuments": "Ituloy",
     "jumpAheadHint": "Finish this step first, then tap Continue",

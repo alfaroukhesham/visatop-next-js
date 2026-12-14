@@ -4,11 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { CustomerI18nProvider } from "@/components/client/customer-i18n-provider";
-import { getEnglishCustomerMessages } from "@/lib/i18n/load-customer-catalog";
+import { getCustomerMessages, getEnglishCustomerMessages } from "@/lib/i18n/load-customer-catalog";
 import { DocumentUploadSlot } from "./document-upload-slot";
 import type { PublicDocument } from "./types";
 
 const en = getEnglishCustomerMessages();
+const ar = getCustomerMessages("ar");
 
 const wrap = (ui: ReactElement) =>
   render(
@@ -105,7 +106,7 @@ describe("DocumentUploadSlot", () => {
 
   it("shows percent progress and a cancel control while uploading", () => {
     const onCancel = vi.fn();
-    wrap(
+    const { container } = wrap(
       <DocumentUploadSlot
         label="Passport (bio page)"
         description="JPEG"
@@ -122,8 +123,143 @@ describe("DocumentUploadSlot", () => {
 
     expect(screen.getByRole("progressbar")).toHaveAttribute("value", "42");
     expect(screen.getByText(/42%/)).toBeInTheDocument();
+    expect(container.querySelector(".animate-spin")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no file selected when the picker closes without a file", () => {
+    wrap(
+      <DocumentUploadSlot
+        label="Passport (bio page)"
+        description="JPEG"
+        currentDoc={null}
+        docType="passport_copy"
+        applicationId="app-1"
+        uploading={false}
+        uploadPercent={null}
+        lastError={null}
+        onUpload={() => undefined}
+        onCancelUpload={() => undefined}
+      />,
+    );
+    const input = document.getElementById("file-passport_copy") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [] } });
+    const alert = screen.getByTestId("no-file-selected");
+    expect(alert).toHaveAttribute("role", "alert");
+    expect(alert).toHaveTextContent("No file. Try again.");
+    expect(alert.querySelector("svg")).toBeTruthy();
+  });
+
+  it("confirms a successful upload with the file name and a thumbnail", () => {
+    wrap(
+      <DocumentUploadSlot
+        label="Personal photo"
+        description="JPEG"
+        currentDoc={{ ...doc, documentType: "personal_photo", originalFilename: "portrait.jpg" }}
+        docType="personal_photo"
+        applicationId="app-1"
+        uploading={false}
+        uploadPercent={null}
+        lastError={null}
+        showPhotoGuidance
+        onUpload={() => undefined}
+        onCancelUpload={() => undefined}
+      />,
+    );
+    const confirmation = screen.getByTestId("upload-confirmation");
+    expect(confirmation).toHaveTextContent("Uploaded portrait.jpg");
+    expect(confirmation).toHaveClass("sr-only");
+    expect(confirmation).toHaveAttribute("role", "status");
+    expect(screen.getByText(/^Uploaded$/)).toBeInTheDocument();
+    expect(screen.getByTestId("upload-thumb")).toBeInTheDocument();
+    const photoNote = screen.getByText("You can add this photo after payment.");
+    expect(photoNote.className).toContain("hidden");
+    expect(photoNote.className).toContain("max-width:1024px");
+  });
+
+  it("names type, size, network, and server when a replacement upload fails", () => {
+    const liveAlerts = (width: "narrow" | "wide") =>
+      screen.getAllByRole("alert").filter((node) => {
+        const classes = node.className.split(/\s+/);
+        const hiddenNarrow = classes.includes("max-lg:hidden");
+        const hiddenWide = classes.includes("lg:hidden");
+        return width === "narrow" ? !hiddenNarrow : !hiddenWide;
+      });
+    const expectOneReason = (reason: string) => {
+      for (const width of ["narrow", "wide"] as const) {
+        const live = liveAlerts(width);
+        expect(live).toHaveLength(1);
+        expect(live[0]).toHaveTextContent(reason);
+      }
+      const kept =
+        screen.queryByText("Previous file kept — new upload failed") ??
+        screen.getByText("تم الإبقاء على الملف السابق — فشل الرفع الجديد");
+      expect(kept).not.toHaveAttribute("role");
+      expect(kept.closest("[role='alert']")).toBeNull();
+      expect(kept.textContent).not.toContain(reason);
+    };
+    const cases = [
+      ["UNSUPPORTED_TYPE", "Use a JPEG, PNG, HEIC photo, or a single-page PDF."],
+      ["FILE_TOO_LARGE", "File exceeds 8MB limit."],
+      ["NETWORK", "Upload failed. Check your connection and try again."],
+      ["UPLOAD_FAILED", "Upload failed. Please try again."],
+    ] as const;
+    for (const [code, reason] of cases) {
+      const view = wrap(
+        <DocumentUploadSlot
+          label="Personal photo"
+          description="JPEG"
+          currentDoc={{ ...doc, documentType: "personal_photo" }}
+          docType="personal_photo"
+          applicationId="app-1"
+          uploading={false}
+          uploadPercent={null}
+          lastError={{ code }}
+          onUpload={() => undefined}
+          onCancelUpload={() => undefined}
+        />,
+      );
+      expectOneReason(reason);
+      view.unmount();
+    }
+
+    const passport = wrap(
+      <DocumentUploadSlot
+        label="Passport (bio page)"
+        description="JPEG"
+        currentDoc={doc}
+        docType="passport_copy"
+        applicationId="app-1"
+        uploading={false}
+        uploadPercent={null}
+        lastError={{ code: "NETWORK" }}
+        onUpload={() => undefined}
+        onCancelUpload={() => undefined}
+      />,
+    );
+    expectOneReason("Upload failed. Check your connection and try again.");
+    expect(liveAlerts("narrow")[0].className).toContain("lg:hidden");
+    expect(liveAlerts("wide")[0].className).toContain("max-lg:hidden");
+    passport.unmount();
+
+    render(
+      <CustomerI18nProvider locale="ar" messages={ar} fallback={en}>
+        <DocumentUploadSlot
+          label="صورة شخصية"
+          description="JPEG"
+          currentDoc={{ ...doc, documentType: "personal_photo" }}
+          docType="personal_photo"
+          applicationId="app-1"
+          uploading={false}
+          uploadPercent={null}
+          lastError={{ code: "NETWORK" }}
+          onUpload={() => undefined}
+          onCancelUpload={() => undefined}
+        />
+      </CustomerI18nProvider>,
+    );
+    expectOneReason("فشل الرفع. تحقق من الاتصال ثم أعد المحاولة.");
   });
 
   it("uses full-width 44px-tall actions and masks the passport example", () => {
@@ -203,7 +339,8 @@ describe("DocumentUploadSlot", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("We couldn't read your passport. Upload a clearer photo of the bio page.");
     expect(alert.className).toMatch(/lg:hidden/);
-    const reading = screen.getByRole("status");
+    const reading = screen.getAllByRole("status").find((node) => node.textContent?.includes("Reading your passport"));
+    expect(reading).toBeTruthy();
     expect(reading).toHaveTextContent("Reading your passport…");
     expect(reading.className).toMatch(/max-lg:hidden/);
   });
@@ -226,7 +363,8 @@ describe("DocumentUploadSlot", () => {
       />,
     );
 
-    const status = screen.getByRole("status");
+    const status = screen.getAllByRole("status").find((node) => /details filled in/i.test(node.textContent ?? ""));
+    expect(status).toBeTruthy();
     expect(status).toHaveTextContent(/details filled in/i);
     expect(status).toHaveClass("text-foreground");
     expect(status).not.toHaveClass("text-success");

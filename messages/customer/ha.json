@@ -28,7 +28,14 @@
     "pageTitle": "Ci gaba da nema | Visatop",
     "continueTitle": "Ci gaba da neman ku",
     "continueBody": "Buɗe daftarin da kuka adana don ci gaba daga inda kuka tsaya.",
-    "continueCta": "Ci gaba"
+    "continueCta": "Ci gaba",
+    "continuesInLatestEmail": "This application continues in your latest email link",
+    "alreadyPaid": "This application is already paid",
+    "viewStatus": "View status",
+    "linkExpired": "This link has expired. Start again or request a new link.",
+    "startAgain": "Start again",
+    "requestNewLink": "Request a new link",
+    "applicationMissing": "We couldn't find this application"
   },
   "header": {
     "loginRegister": "Shiga / Yi rijista",
@@ -263,7 +270,10 @@
     "examplePassportAlt": "Misalin shafin bayanan fasfo na karya don jagorar daukar hoto. Ba takardar tafiya ta gaskiya ba ce.",
     "photoTip1": "Fage mai sauƙi.",
     "photoTip2": "Babu gilashi.",
-    "photoTip3": "Fuska a tsakiyar zobe."
+    "photoTip3": "Fuska a tsakiyar zobe.",
+    "noFileSelected": "No file. Try again.",
+    "uploadConfirmed": "Uploaded {fileName}",
+    "photoRequiredBeforePayment": "You can add this photo after payment."
   },
   "payment": {
     "pageTitle": "Biya | Visatop",
@@ -716,7 +726,7 @@
     "pleaseFill": "Please fill these in.",
     "replacePassport": "Passport photo wrong? Replace it",
     "continueToPayment": "Looks right, continue to payment",
-    "travellerProgress": "Traveller {current} of {total}",
+    "travellerProgress": "Traveler {current} of {total}",
     "readyInstruction": "Review the documents for this application. Tap a name for formats and tips, then continue when you have them ready.",
     "continueWithDocuments": "Ci gaba",
     "jumpAheadHint": "Finish this step first, then tap Continue",

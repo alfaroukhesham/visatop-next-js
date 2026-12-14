@@ -33,6 +33,11 @@ export const applicationParty = pgTable(
      * A later travel-date change must not overwrite a customer choice.
      */
     processingSpeedSource: text("processing_speed_source"),
+    /**
+     * SHA-256 of email + nationality + primary visa. Set only on the live unpaid
+     * draft inside the reuse window. Never store the raw email here.
+     */
+    draftReuseKey: text("draft_reuse_key"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -41,5 +46,8 @@ export const applicationParty = pgTable(
     uniqueIndex("application_party_resume_token_hash_uidx").on(t.resumeTokenHash),
     index("application_party_previousResumeTokenHash_idx").on(t.previousResumeTokenHash),
     index("application_party_guestEmail_idx").on(t.guestEmail),
+    uniqueIndex("application_party_draft_reuse_key_uidx")
+      .on(t.draftReuseKey)
+      .where(sql`"draft_reuse_key" is not null`),
   ],
 );

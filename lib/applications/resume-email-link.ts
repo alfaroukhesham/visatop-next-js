@@ -1,8 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import {
   generateResumeToken,
   guestResumeTokenMatches,
+  hashResumeToken,
 } from "@/lib/applications/resume-token";
 import { withSystemDbActor } from "@/lib/db/actor-context";
 import { application, applicationParty } from "@/lib/db/schema";
@@ -58,7 +59,7 @@ export const signResumeEmailLink = (
 
 export const verifyResumeEmailLink = (
   token: string,
-  opts?: { secret?: string; nowSec?: number },
+  opts?: { secret?: string; nowSec?: number; ignoreExpiry?: boolean },
 ): { ok: true; partyId: string; primaryApplicationId: string } | { ok: false } => {
   let secret: string;
   try {
@@ -99,8 +100,50 @@ export const verifyResumeEmailLink = (
   ) {
     return { ok: false };
   }
-  if (nowSec > data.exp) return { ok: false };
+  if (!opts?.ignoreExpiry && nowSec > data.exp) return { ok: false };
   return { ok: true, partyId: data.partyId, primaryApplicationId: data.primaryApplicationId };
+};
+
+/** Valid signature still inside exp, expired signature, or not a resume link. */
+export const classifyResumeEmailLink = (
+  token: string,
+  opts?: { secret?: string; nowSec?: number },
+): "valid" | "stale" | "invalid" => {
+  if (verifyResumeEmailLink(token, opts).ok) return "valid";
+  if (verifyResumeEmailLink(token, { ...opts, ignoreExpiry: true }).ok) return "stale";
+  return "invalid";
+};
+
+export type TResumePartyStamp = {
+  id: string;
+  createdAt: Date;
+  paymentStatus: string;
+  resumeTokenHash: string | null;
+  previousResumeTokenHash: string | null;
+  previousResumeTokenExpiresAt: Date | null;
+};
+
+const LIVE_RESUME_PAYMENT = new Set(["unpaid", "checkout_created"]);
+
+/** True when the browser already holds a resume cookie for a newer live draft. */
+export const resumeLinkSupersededByNewerSession = (input: {
+  partyId: string;
+  partyCreatedAt: Date;
+  incomingPlains: readonly string[];
+  parties: readonly TResumePartyStamp[];
+  now?: Date;
+}): boolean => {
+  const now = input.now ?? new Date();
+  for (const plain of input.incomingPlains) {
+    if (!plain) continue;
+    for (const other of input.parties) {
+      if (other.id === input.partyId) continue;
+      if (!LIVE_RESUME_PAYMENT.has(other.paymentStatus)) continue;
+      if (other.createdAt.getTime() <= input.partyCreatedAt.getTime()) continue;
+      if (guestResumeTokenMatches(plain, other, now)) return true;
+    }
+  }
+  return false;
 };
 
 export const RESUME_TOKEN_GRACE_MS = 30 * 60 * 1000;
@@ -114,7 +157,26 @@ export type TConsumeResumeEmailLinkResult =
       rotated: boolean;
       skipCookie?: boolean;
     }
-  | { ok: false };
+  | { ok: false; reason?: "invalid" | "stale" | "paid" | "expired" | "missing" };
+
+/**
+ * Superseded links use the latest-email notice. Paid, expired, and missing
+ * parties each stop with their own reason. Null means redeem can continue.
+ */
+export const resumeLinkStopReason = (input: {
+  party: { paymentStatus: string; draftExpiresAt: Date | null } | null;
+  linkExpired: boolean;
+  superseded: boolean;
+  now: Date;
+}): "stale" | "paid" | "expired" | "missing" | null => {
+  if (input.superseded) return "stale";
+  if (!input.party) return "missing";
+  if (input.party.paymentStatus === "paid") return "paid";
+  const draftExpired =
+    input.party.draftExpiresAt !== null && input.party.draftExpiresAt.getTime() <= input.now.getTime();
+  if (input.linkExpired || draftExpired) return "expired";
+  return null;
+};
 
 export type TGuestResumeRedeemPlan =
   | { action: "reuse"; plainToken: string }
@@ -242,17 +304,63 @@ export const consumeResumeEmailLink = async (
   signedToken: string,
   incomingPlain?: string | readonly string[] | null,
 ): Promise<TConsumeResumeEmailLinkResult> => {
-  const verified = verifyResumeEmailLink(signedToken);
-  if (!verified.ok) return { ok: false };
+  const classified = classifyResumeEmailLink(signedToken);
+  if (classified === "invalid") return { ok: false, reason: "invalid" };
+  const verified = verifyResumeEmailLink(signedToken, { ignoreExpiry: classified === "stale" });
+  if (!verified.ok) return { ok: false, reason: "invalid" };
+  const linkExpired = classified === "stale";
 
   return withSystemDbActor(async (tx) => {
+    const now = new Date();
     const [party] = await tx
       .select()
       .from(applicationParty)
       .where(eq(applicationParty.id, verified.partyId))
       .for("update")
       .limit(1);
-    if (!party) return { ok: false };
+
+    const plains = incomingResumePlains(incomingPlain ?? null);
+    let superseded = false;
+    if (party && plains.length > 0) {
+      const hashes = [...new Set(plains.map((plain) => hashResumeToken(plain)))];
+      const others = await tx
+        .select({
+          id: applicationParty.id,
+          createdAt: applicationParty.createdAt,
+          paymentStatus: applicationParty.paymentStatus,
+          resumeTokenHash: applicationParty.resumeTokenHash,
+          previousResumeTokenHash: applicationParty.previousResumeTokenHash,
+          previousResumeTokenExpiresAt: applicationParty.previousResumeTokenExpiresAt,
+        })
+        .from(applicationParty)
+        .where(
+          or(
+            inArray(applicationParty.resumeTokenHash, hashes),
+            inArray(applicationParty.previousResumeTokenHash, hashes),
+          ),
+        );
+      if (
+        resumeLinkSupersededByNewerSession({
+          partyId: party.id,
+          partyCreatedAt: party.createdAt,
+          incomingPlains: plains,
+          parties: others,
+        })
+      ) {
+        superseded = true;
+      }
+    }
+
+    const stop = resumeLinkStopReason({
+      party: party
+        ? { paymentStatus: party.paymentStatus, draftExpiresAt: party.draftExpiresAt }
+        : null,
+      linkExpired,
+      superseded,
+      now,
+    });
+    if (stop) return { ok: false, reason: stop };
+    if (!party) return { ok: false, reason: "missing" };
 
     const members = await tx
       .select({ id: application.id, checkoutState: application.checkoutState })
@@ -270,7 +378,7 @@ export const consumeResumeEmailLink = async (
       primaryApplicationId: verified.primaryApplicationId,
       incomingPlain: incomingPlain ?? null,
     });
-    if (!redeemed.ok) return { ok: false };
+    if (!redeemed.ok) return { ok: false, reason: "expired" };
 
     if (redeemed.rotated) {
       const now = new Date();

@@ -278,8 +278,11 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
 
   return (
     <section className="space-y-5" data-clarity-mask="true">
-      {showTraveller ? (
-        <p className="text-secondary text-xs font-bold uppercase tracking-wide">
+      {showTraveller && memberIndex >= 0 ? (
+        <p
+          className="text-secondary text-xs font-bold uppercase tracking-wide"
+          data-testid="traveler-progress"
+        >
           {t("wizard.travellerProgress", { current: memberIndex + 1, total: ordered.length })}
         </p>
       ) : null}
@@ -362,7 +365,9 @@ export const ApplyDocumentWizard: FC<IApplyDocumentWizardProps> = ({
               />
             );
           })}
-          <p className="text-muted-foreground text-center text-xs">{t("wizard.addAfterPayment")}</p>
+          {laterSlots.length > 0 ? (
+            <p className="text-muted-foreground text-center text-xs">{t("wizard.addAfterPayment")}</p>
+          ) : null}
           <div className="lg:hidden">
             <ApplyOrderTotal
               applicationId={applicationId}

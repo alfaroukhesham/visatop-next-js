@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { createDraftBodySchema, normalizeCreateDraftBody } from "@/lib/applications/create-draft-body";
 import { createPartyDraft, CreatePartyDraftValidationError } from "@/lib/applications/create-party-draft";
 import { toPublicApplication } from "@/lib/applications/public-application";
-import { buildResumeCookieHeaders } from "@/lib/applications/resume-cookie";
+import { buildResumeCookieHeaders, readResumeTokensFromRequestCookies } from "@/lib/applications/resume-cookie";
 import { generateResumeToken } from "@/lib/applications/resume-token";
 import { parseJsonBody } from "@/lib/api/parse-json-body";
 import { jsonError, jsonOk } from "@/lib/api/response";
@@ -60,7 +60,13 @@ export async function POST(req: Request) {
   const { travelers } = normalizeCreateDraftBody(body);
   const isGuest = !session;
   const userId = session?.user.id ?? null;
-  const guestEmail = body.guestEmail?.trim() ? body.guestEmail.trim().toLowerCase() : null;
+  const bodyEmail = body.guestEmail?.trim() ? body.guestEmail.trim().toLowerCase() : null;
+  const sessionEmail = session?.user.email?.trim().toLowerCase() ?? null;
+  if (session && bodyEmail && bodyEmail !== sessionEmail) {
+    return jsonError("VALIDATION_ERROR", "Use the email on your account.", { status: 400, requestId });
+  }
+  const guestEmail = session ? sessionEmail : bodyEmail;
+  const resumeCookiePlains = isGuest ? readResumeTokensFromRequestCookies(hdrs.get("cookie")) : [];
 
   const { plainToken, hash } = isGuest ? generateResumeToken() : { plainToken: null, hash: null };
 
@@ -74,6 +80,7 @@ export async function POST(req: Request) {
         userId,
         isGuest,
         resumeTokenHash: hash,
+        resumeCookiePlains,
         travelDate: body.travelDate ?? null,
         processingSpeed: body.processingSpeed ?? null,
         processingSpeedSource: body.processingSpeedSource ?? null,
@@ -81,15 +88,22 @@ export async function POST(req: Request) {
     );
 
     const primaryRow = result.primaryRow;
-    queueAdminStep2Email(result.primaryApplicationId, requestId);
-    if (isGuest && guestEmail) {
-      queueApplicationDraftStartedEmail({
-        primaryApplicationId: result.primaryApplicationId,
-        partyId: result.partyId,
-        guestEmail,
-        requestId,
-        locale: readCustomerLocaleFromCookieHeader(hdrs.get("cookie")),
-      });
+    if (result.reused) {
+      createRequestLogger(requestId).info(
+        { partyId: result.partyId, applicationId: result.primaryApplicationId },
+        "[api/applications] reused unpaid draft",
+      );
+    } else {
+      queueAdminStep2Email(result.primaryApplicationId, requestId);
+      if (isGuest && guestEmail) {
+        queueApplicationDraftStartedEmail({
+          primaryApplicationId: result.primaryApplicationId,
+          partyId: result.partyId,
+          guestEmail,
+          requestId,
+          locale: readCustomerLocaleFromCookieHeader(hdrs.get("cookie")),
+        });
+      }
     }
 
     const t = createCustomerT(readCustomerLocaleFromCookieHeader(hdrs.get("cookie")));
@@ -99,7 +113,7 @@ export async function POST(req: Request) {
     };
 
     if (isGuest) {
-      const maxAge = result.ttlHours * 3600;
+      const maxAge = result.resumeMaxAgeSeconds ?? result.ttlHours * 3600;
       const cookieHeaders = buildResumeCookieHeaders(plainToken!, maxAge, {
         secure: process.env.NODE_ENV === "production",
       });

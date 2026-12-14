@@ -28,7 +28,14 @@
     "pageTitle": "Продолжить заявку | Visatop",
     "continueTitle": "Продолжите заявку",
     "continueBody": "Откройте сохранённый черновик, чтобы продолжить с того места, где вы остановились.",
-    "continueCta": "Продолжить"
+    "continueCta": "Продолжить",
+    "continuesInLatestEmail": "This application continues in your latest email link",
+    "alreadyPaid": "This application is already paid",
+    "viewStatus": "View status",
+    "linkExpired": "This link has expired. Start again or request a new link.",
+    "startAgain": "Start again",
+    "requestNewLink": "Request a new link",
+    "applicationMissing": "We couldn't find this application"
   },
   "header": {
     "loginRegister": "Вход / Регистрация",
@@ -263,7 +270,10 @@
     "examplePassportAlt": "Пример вымышленной страницы паспорта для съёмки. Это не настоящий проездной документ.",
     "photoTip1": "Однотонный фон.",
     "photoTip2": "Без очков.",
-    "photoTip3": "Лицо по центру овала."
+    "photoTip3": "Лицо по центру овала.",
+    "noFileSelected": "No file. Try again.",
+    "uploadConfirmed": "Uploaded {fileName}",
+    "photoRequiredBeforePayment": "You can add this photo after payment."
   },
   "payment": {
     "pageTitle": "Оплата | Visatop",
@@ -716,7 +726,7 @@
     "pleaseFill": "Please fill these in.",
     "replacePassport": "Passport photo wrong? Replace it",
     "continueToPayment": "Looks right, continue to payment",
-    "travellerProgress": "Traveller {current} of {total}",
+    "travellerProgress": "Traveler {current} of {total}",
     "readyInstruction": "Review the documents for this application. Tap a name for formats and tips, then continue when you have them ready.",
     "continueWithDocuments": "Продолжить",
     "jumpAheadHint": "Finish this step first, then tap Continue",

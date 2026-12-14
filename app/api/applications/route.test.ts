@@ -18,6 +18,10 @@ vi.mock("@/lib/email/send-admin-notification-emails", () => ({
   sendAdminStep2ServiceSelectedEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("@/lib/email/send-application-transactional-emails", () => ({
+  sendApplicationDraftStartedEmail: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("@/lib/auth", () => ({
   auth: {
     api: {
@@ -38,6 +42,7 @@ vi.mock("@/lib/applications/create-party-draft", () => ({
 import { auth } from "@/lib/auth";
 import * as actor from "@/lib/db/actor-context";
 import { createPartyDraft, CreatePartyDraftValidationError } from "@/lib/applications/create-party-draft";
+import { sendApplicationDraftStartedEmail } from "@/lib/email/send-application-transactional-emails";
 import { POST } from "./route";
 
 const guestRow = {
@@ -187,5 +192,105 @@ describe("POST /api/applications", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("sends one continue email for a new draft and none when the draft is reused", async () => {
+    vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
+    const body = JSON.stringify({
+      nationalityCode: "US",
+      serviceId: "svc-1",
+      guestEmail: "guest@example.com",
+    });
+    const post = () =>
+      POST(
+        new Request("http://localhost/api/applications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        }),
+      );
+
+    mockCreatePartyDraft(guestRow, { reused: false });
+    vi.mocked(sendApplicationDraftStartedEmail).mockClear();
+    const created = await post();
+    expect(created.status).toBe(201);
+    expect(sendApplicationDraftStartedEmail).toHaveBeenCalledTimes(1);
+
+    mockCreatePartyDraft(guestRow, { reused: true, primaryApplicationId: "app-1" });
+    vi.mocked(sendApplicationDraftStartedEmail).mockClear();
+    const reused = await post();
+    expect(reused.status).toBe(201);
+    const reusedBody = await reused.json();
+    expect(reusedBody.data.application.id).toBe("app-1");
+    expect(sendApplicationDraftStartedEmail).not.toHaveBeenCalled();
+  });
+
+  it("gives a stranger with the same email a new draft and no existing PII", async () => {
+    vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
+    vi.mocked(createPartyDraft).mockImplementation(async (_tx, params) => {
+      const cookie = (params as { resumeCookiePlains?: readonly string[] }).resumeCookiePlains ?? [];
+      if (cookie.length > 0) {
+        return {
+          partyId: "victim-party",
+          primaryApplicationId: "victim-app",
+          memberIds: ["victim-app"],
+          primaryRow: { ...guestRow, id: "victim-app", passportNumber: "SECRET-PASSPORT", fullName: "Victim Name" },
+          ttlHours: 48,
+          resumeMaxAgeSeconds: 3600,
+          reused: true,
+        } as never;
+      }
+      return {
+        partyId: "new-party",
+        primaryApplicationId: "new-app",
+        memberIds: ["new-app"],
+        primaryRow: { ...guestRow, id: "new-app", guestEmail: "victim@example.com", fullName: null, passportNumber: null },
+        ttlHours: 48,
+        resumeMaxAgeSeconds: 3600,
+        reused: false,
+      } as never;
+    });
+
+    const res = await POST(
+      new Request("http://localhost/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nationalityCode: "US",
+          serviceId: "svc-1",
+          guestEmail: "victim@example.com",
+        }),
+      }),
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.data.application.id).toBe("new-app");
+    expect(JSON.stringify(body)).not.toContain("SECRET-PASSPORT");
+    expect(JSON.stringify(body)).not.toContain("Victim Name");
+    expect(vi.mocked(createPartyDraft).mock.calls[0]?.[1]).toEqual(
+      expect.objectContaining({ resumeCookiePlains: [], guestEmail: "victim@example.com" }),
+    );
+  });
+
+  it("does not reuse when a signed-in user's body email differs from the session", async () => {
+    vi.mocked(auth.api.getSession).mockResolvedValue({
+      user: { id: "user-1", email: "owner@example.com" },
+    } as never);
+
+    const res = await POST(
+      new Request("http://localhost/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nationalityCode: "US",
+          serviceId: "svc-1",
+          guestEmail: "victim@example.com",
+        }),
+      }),
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(createPartyDraft).not.toHaveBeenCalled();
   });
 });

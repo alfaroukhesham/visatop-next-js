@@ -7,7 +7,8 @@ import { Suspense } from "react";
 import { ApplicationDraftPanel } from "@/components/apply/application-draft-panel";
 import { CheckoutQuoteProvider } from "@/components/apply/checkout-quote-provider";
 import { ClientDraftPanelSkeleton } from "@/components/client/client-loading";
-import { loadApplicationRowForRequest } from "@/lib/applications/load-application-row-for-request";
+import { resolveApplyPageAccess } from "@/lib/applications/apply-page-access";
+import { StaleResumeNotice } from "@/components/apply/stale-resume-notice";
 import { loadPartyMembers } from "@/lib/applications/load-party-members";
 import { settledRecapFromPreview } from "@/lib/apply/charged-recap";
 import { previewPartyQuote } from "@/lib/checkout-extras/party-checkout-quote";
@@ -36,10 +37,10 @@ export const generateMetadata = async (): Promise<Metadata> => {
 
 const ApplyApplicationPage = async ({ params, searchParams }: Props) => {
   const [{ id }, hdrs, query] = await Promise.all([params, headers(), searchParams]);
-  const row = await loadApplicationRowForRequest(id, hdrs.get("cookie"));
-  if (!row) {
-    notFound();
-  }
+  const access = await resolveApplyPageAccess(id, hdrs.get("cookie"));
+  if (access.kind === "stale_resume") return <StaleResumeNotice />;
+  if (access.kind === "not_found") notFound();
+  const row = access.row;
   if (row.paymentStatus === "paid") {
     redirect(`/apply/applications/${encodeURIComponent(id)}/submitted`);
   }

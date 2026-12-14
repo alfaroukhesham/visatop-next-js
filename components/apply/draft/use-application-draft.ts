@@ -22,6 +22,8 @@ import { translateDocumentSlot } from "@/lib/apply/document-slot-i18n";
 import { uploadFormDataWithProgress } from "@/lib/apply/upload-xhr";
 import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
 import { trackDocumentUploadAnalytics, type TDocumentUploadSource } from "@/lib/analytics/document-upload-events";
+import { trackUploadFailureEvent } from "@/lib/analytics/upload-client-events";
+import { isResumeSessionMismatch } from "@/lib/applications/resume-session-mismatch";
 import { tagClarityApplication } from "@/lib/analytics/clarity";
 import { trackEvent, trackEventOnce } from "@/lib/analytics/gtag-client";
 import { cursorIsAhead, type TApplyWizardCursor } from "@/lib/apply/apply-wizard";
@@ -92,6 +94,7 @@ export function useApplicationDraft(applicationId: string) {
   const [memberStates, setMemberStates] = useState<Record<string, TMemberState>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [staleResume, setStaleResume] = useState(false);
   const [lostCheckoutSession, setLostCheckoutSession] = useState(false);
   const appRef = useRef<PublicApplication | null>(null);
   const [actionMsg, setActionMsgState] = useState<string | null>(null);
@@ -152,7 +155,11 @@ export function useApplicationDraft(applicationId: string) {
           }>(apiHref(`/applications/${memberId}`)),
           fetchApiEnvelope<{ documents: PublicDocument[] }>(apiHref(`/applications/${memberId}/documents`)),
         ]);
-        if (!appRes.ok) return;
+        if (!appRes.ok) {
+          updateMemberState(memberId, { docsLoading: false });
+          if (isResumeSessionMismatch(appRes.error)) setStaleResume(true);
+          return;
+        }
         memberApp = appRes.data.application;
         partyMembers = appRes.data.members ?? [];
         docs = docsRes.ok ? docsRes.data.documents : [];
@@ -177,7 +184,7 @@ export function useApplicationDraft(applicationId: string) {
         docsLoading: false,
       });
     },
-    [locale, updateMemberState],
+    [locale, updateMemberState, setStaleResume],
   );
 
   const load = useCallback(
@@ -204,6 +211,11 @@ export function useApplicationDraft(applicationId: string) {
         ),
       ]);
       if (!appRes.ok) {
+        if (isResumeSessionMismatch(appRes.error)) {
+          setStaleResume(true);
+          setLoading(false);
+          return null;
+        }
         const lostCheckout =
           appRes.error.code === "NOT_FOUND" && appRef.current?.paymentStatus === "checkout_created";
         setApp(null);
@@ -213,6 +225,7 @@ export function useApplicationDraft(applicationId: string) {
         if (!silent) setLoading(false);
         return null;
       }
+      setStaleResume(false);
       setLostCheckoutSession(false);
       const nextApp = appRes.data.application;
       appRef.current = nextApp;
@@ -277,6 +290,7 @@ export function useApplicationDraft(applicationId: string) {
           [type]: { code, ...(retryAfterSeconds ? { retryAfterSeconds } : {}) },
         },
       });
+      trackUploadFailureEvent(type, code);
       pushUploadErrorDataLayer(buildUploadErrorDataLayerPayload({ code, file, httpStatus }));
       trackDocumentUploadAnalytics({
         docType: type,
@@ -394,6 +408,7 @@ export function useApplicationDraft(applicationId: string) {
         formData: form,
         signal: abort.signal,
         onProgress: (percent) => {
+          if (percent === null) return;
           updateMemberState(memberId, { uploadPercent: percent });
         },
       });
@@ -427,8 +442,13 @@ export function useApplicationDraft(applicationId: string) {
 
       const json = result.json as {
         ok?: boolean;
-        error?: { code?: string; message?: string; details?: { retryAfterSeconds?: number } };
+        error?: { code?: string; message?: string; details?: { retryAfterSeconds?: number; code?: string } };
       } | null;
+      if (isResumeSessionMismatch(json?.error)) {
+        updateMemberState(memberId, { uploading: null, uploadPercent: null });
+        setStaleResume(true);
+        return;
+      }
       if (result.status < 200 || result.status >= 300 || !json?.ok) {
         const code =
           json?.error?.code ??
@@ -543,6 +563,7 @@ export function useApplicationDraft(applicationId: string) {
     app,
     loading,
     error,
+    staleResume,
     lostCheckoutSession,
     actionMsg,
     actionLive,

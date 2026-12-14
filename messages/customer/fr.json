@@ -28,7 +28,14 @@
     "pageTitle": "Reprendre la demande | Visatop",
     "continueTitle": "Poursuivre votre demande",
     "continueBody": "Ouvrez votre brouillon enregistré pour reprendre là où vous vous étiez arrêté.",
-    "continueCta": "Continuer"
+    "continueCta": "Continuer",
+    "continuesInLatestEmail": "This application continues in your latest email link",
+    "alreadyPaid": "This application is already paid",
+    "viewStatus": "View status",
+    "linkExpired": "This link has expired. Start again or request a new link.",
+    "startAgain": "Start again",
+    "requestNewLink": "Request a new link",
+    "applicationMissing": "We couldn't find this application"
   },
   "header": {
     "loginRegister": "Connexion / Inscription",
@@ -263,7 +270,10 @@
     "examplePassportAlt": "Exemple d'une page d'identité de passeport fictive pour guider la photo. Ce n'est pas un vrai document de voyage.",
     "photoTip1": "Fond uni.",
     "photoTip2": "Sans lunettes.",
-    "photoTip3": "Visage centré dans l'ovale."
+    "photoTip3": "Visage centré dans l'ovale.",
+    "noFileSelected": "No file. Try again.",
+    "uploadConfirmed": "Uploaded {fileName}",
+    "photoRequiredBeforePayment": "You can add this photo after payment."
   },
   "payment": {
     "pageTitle": "Paiement | Visatop",
