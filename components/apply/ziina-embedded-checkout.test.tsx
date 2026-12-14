@@ -2,7 +2,7 @@
 
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ZIINA_CHECKOUT_ORIGIN, ZIINA_WIDGET_READY_MS } from "@/lib/payments/ziina-embedded";
+import { ZIINA_WIDGET_READY_MS } from "@/lib/payments/ziina-embedded";
 
 const { track, persist } = vi.hoisted(() => ({
   track: vi.fn(),
@@ -56,35 +56,9 @@ describe("ZiinaEmbeddedCheckout widget telemetry", () => {
     expect(track).toHaveBeenCalledWith("widget_opened", "ziina", { path: "inline", inApp: "none" });
   });
 
-  it("records widget_rendered on the first Ziina-origin message and skips the timeout", () => {
+  it("records widget_timeout when the iframe never loads", () => {
     vi.useFakeTimers();
     renderCheckout();
-    loadIframe();
-    window.dispatchEvent(new MessageEvent("message", { origin: ZIINA_CHECKOUT_ORIGIN, data: { ready: true } }));
-    vi.advanceTimersByTime(ZIINA_WIDGET_READY_MS);
-
-    expect(track).toHaveBeenCalledWith(
-      "widget_rendered",
-      "ziina",
-      expect.objectContaining({ path: "inline", inApp: "none", renderMs: expect.any(Number) }),
-    );
-    expect(persist).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event: "widget_rendered",
-        applicationId: "app-1",
-        provider: "ziina",
-        inAppBrowser: "none",
-        checkoutPath: "inline",
-      }),
-    );
-    expect(persist).not.toHaveBeenCalledWith(expect.objectContaining({ event: "widget_timeout" }));
-  });
-
-  it("records widget_timeout when no Ziina message arrives after iframe load", () => {
-    vi.useFakeTimers();
-    renderCheckout();
-    loadIframe();
-    window.dispatchEvent(new MessageEvent("message", { origin: "https://evil.example", data: { ready: true } }));
     vi.advanceTimersByTime(ZIINA_WIDGET_READY_MS - 1);
     expect(persist).not.toHaveBeenCalledWith(expect.objectContaining({ event: "widget_timeout" }));
     vi.advanceTimersByTime(1);
@@ -97,5 +71,43 @@ describe("ZiinaEmbeddedCheckout widget telemetry", () => {
       }),
     );
     expect(track).toHaveBeenCalledWith("widget_timeout", "ziina", { path: "inline", inApp: "none" });
+  });
+
+  it("records widget_rendered on the first load and does not time out without a message", () => {
+    vi.useFakeTimers();
+    renderCheckout();
+    loadIframe();
+    expect(track).toHaveBeenCalledWith(
+      "widget_rendered",
+      "ziina",
+      expect.objectContaining({ path: "inline", inApp: "none", renderMs: expect.any(Number) }),
+    );
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(persist).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "widget_rendered",
+        applicationId: "app-1",
+        provider: "ziina",
+        inAppBrowser: "none",
+        checkoutPath: "inline",
+        elapsedMs: expect.any(Number),
+      }),
+    );
+    vi.advanceTimersByTime(30_000);
+    expect(persist).not.toHaveBeenCalledWith(expect.objectContaining({ event: "widget_timeout" }));
+    expect(persist).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not fire render or timeout again on a later iframe load", () => {
+    vi.useFakeTimers();
+    renderCheckout();
+    loadIframe();
+    persist.mockClear();
+    track.mockClear();
+    loadIframe();
+    vi.advanceTimersByTime(30_000);
+    expect(persist).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalledWith("widget_rendered", expect.anything(), expect.anything());
+    expect(track).not.toHaveBeenCalledWith("widget_timeout", expect.anything(), expect.anything());
   });
 });

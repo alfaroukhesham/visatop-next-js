@@ -9,7 +9,6 @@ import { detectInAppBrowser } from "@/lib/payments/in-app-browser";
 import {
   buildZiinaEmbeddedCheckoutSrc,
   parseZiinaCheckoutSignal,
-  ZIINA_CHECKOUT_ORIGIN,
   ZIINA_WIDGET_READY_MS,
 } from "@/lib/payments/ziina-embedded";
 
@@ -44,8 +43,8 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
   const threeDsRef = useRef(false);
   const applicationIdRef = useRef(applicationId);
   const readyTimerRef = useRef<number | null>(null);
-  const sawZiinaMessageRef = useRef(false);
-  const loadedAtRef = useRef<number | null>(null);
+  const mountedAtRef = useRef<number | null>(null);
+  const renderedRef = useRef(false);
   const [reloadKey, setReloadKey] = useState(0);
   const src = buildZiinaEmbeddedCheckoutSrc(embeddedUrl, locale);
 
@@ -65,22 +64,27 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
   }, [embeddedUrl]);
 
   useEffect(() => {
+    mountedAtRef.current = Date.now();
+    readyTimerRef.current = window.setTimeout(() => {
+      readyTimerRef.current = null;
+      if (renderedRef.current) return;
+      const context = ziinaCheckoutContext();
+      trackClarityCheckout("widget_timeout", "ziina", context);
+      persistCheckoutWidgetEvent({
+        event: "widget_timeout",
+        applicationId: applicationIdRef.current,
+        provider: "ziina",
+        inAppBrowser: context.inApp ?? "none",
+        checkoutPath: "inline",
+      });
+    }, ZIINA_WIDGET_READY_MS);
+    return () => {
+      clearReadyTimer();
+    };
+  }, []);
+
+  useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.origin === ZIINA_CHECKOUT_ORIGIN && loadedAtRef.current !== null && !sawZiinaMessageRef.current) {
-        sawZiinaMessageRef.current = true;
-        clearReadyTimer();
-        const elapsedMs = Math.max(0, Date.now() - loadedAtRef.current);
-        const context = ziinaCheckoutContext();
-        trackClarityCheckout("widget_rendered", "ziina", { ...context, renderMs: elapsedMs });
-        persistCheckoutWidgetEvent({
-          event: "widget_rendered",
-          applicationId: applicationIdRef.current,
-          provider: "ziina",
-          inAppBrowser: context.inApp ?? "none",
-          checkoutPath: "inline",
-          elapsedMs,
-        });
-      }
       const signal = parseZiinaCheckoutSignal({
         event,
         expectedSource: iframeRef.current?.contentWindow ?? null,
@@ -106,33 +110,22 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
     return () => window.removeEventListener("message", onMessage);
   }, [onCompleted, onCanceled, onFailed]);
 
-  useEffect(() => {
-    return () => {
-      if (readyTimerRef.current !== null) {
-        window.clearTimeout(readyTimerRef.current);
-        readyTimerRef.current = null;
-      }
-    };
-  }, []);
-
   const onIframeLoad = () => {
-    trackClarityCheckout("widget_opened", "ziina", ziinaCheckoutContext());
+    const context = ziinaCheckoutContext();
+    trackClarityCheckout("widget_opened", "ziina", context);
+    if (renderedRef.current) return;
+    renderedRef.current = true;
     clearReadyTimer();
-    sawZiinaMessageRef.current = false;
-    loadedAtRef.current = Date.now();
-    readyTimerRef.current = window.setTimeout(() => {
-      readyTimerRef.current = null;
-      if (sawZiinaMessageRef.current) return;
-      const context = ziinaCheckoutContext();
-      trackClarityCheckout("widget_timeout", "ziina", context);
-      persistCheckoutWidgetEvent({
-        event: "widget_timeout",
-        applicationId: applicationIdRef.current,
-        provider: "ziina",
-        inAppBrowser: context.inApp ?? "none",
-        checkoutPath: "inline",
-      });
-    }, ZIINA_WIDGET_READY_MS);
+    const elapsedMs = Math.max(0, Date.now() - (mountedAtRef.current ?? Date.now()));
+    trackClarityCheckout("widget_rendered", "ziina", { ...context, renderMs: elapsedMs });
+    persistCheckoutWidgetEvent({
+      event: "widget_rendered",
+      applicationId: applicationIdRef.current,
+      provider: "ziina",
+      inAppBrowser: context.inApp ?? "none",
+      checkoutPath: "inline",
+      elapsedMs,
+    });
   };
 
   return (
