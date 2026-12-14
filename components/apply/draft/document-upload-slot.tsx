@@ -254,11 +254,7 @@ export const DocumentUploadSlot: FC<IDocumentUploadSlotProps> = ({
             ) : (
               <CheckCircle2 className="size-4" aria-hidden />
             )}
-            {lastError
-              ? errorMessage
-                ? `${t("documents.previousFileKept")} ${errorMessage}`
-                : t("documents.previousFileKept")
-              : customerUploadStateLabel(true, t)}
+            {lastError ? t("documents.previousFileKept") : customerUploadStateLabel(true, t)}
           </p>
           {!lastError ? (
             <p className="sr-only" role="status" data-testid="upload-confirmation">

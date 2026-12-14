@@ -11,6 +11,9 @@ interface IStaleResumeNoticeProps {
   reason?: TResumeLinkNoticeReason;
 }
 
+const resumeLinkClass =
+  "text-link text-sm font-semibold max-lg:inline-flex max-lg:min-h-11 max-lg:items-center";
+
 const titleKey = (reason: TResumeLinkNoticeReason): string => {
   if (reason === "paid") return "resume.alreadyPaid";
   if (reason === "expired") return "resume.linkExpired";
@@ -28,17 +31,17 @@ export const StaleResumeNotice: FC<IStaleResumeNoticeProps> = ({ reason = "stale
     >
       <h1 className="font-heading text-foreground text-lg font-semibold">{t(titleKey(reason))}</h1>
       {reason === "paid" ? (
-        <Link href="/apply/track" className="text-link text-sm font-semibold">
+        <Link href="/apply/track" className={resumeLinkClass}>
           {t("resume.viewStatus")}
         </Link>
       ) : null}
       {reason === "expired" || reason === "missing" ? (
-        <Link href="/apply" className="text-link text-sm font-semibold">
+        <Link href="/apply" className={resumeLinkClass}>
           {t("resume.startAgain")}
         </Link>
       ) : null}
       {reason === "expired" ? (
-        <Link href="/apply/track" className="text-link text-sm font-semibold">
+        <Link href="/apply/track" className={resumeLinkClass}>
           {t("resume.requestNewLink")}
         </Link>
       ) : null}

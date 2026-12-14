@@ -192,7 +192,12 @@ describe("DocumentUploadSlot", () => {
         expect(live).toHaveLength(1);
         expect(live[0]).toHaveTextContent(reason);
       }
-      expect(screen.getByText(/Previous file kept|تم الإبقاء على الملف السابق/i).closest("[role='alert']")).toBeNull();
+      const kept =
+        screen.queryByText("Previous file kept — new upload failed") ??
+        screen.getByText("تم الإبقاء على الملف السابق — فشل الرفع الجديد");
+      expect(kept).not.toHaveAttribute("role");
+      expect(kept.closest("[role='alert']")).toBeNull();
+      expect(kept.textContent).not.toContain(reason);
     };
     const cases = [
       ["UNSUPPORTED_TYPE", "Use a JPEG, PNG, HEIC photo, or a single-page PDF."],
