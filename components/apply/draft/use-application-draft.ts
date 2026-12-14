@@ -23,7 +23,7 @@ import { uploadFormDataWithProgress } from "@/lib/apply/upload-xhr";
 import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
 import { trackDocumentUploadAnalytics, type TDocumentUploadSource } from "@/lib/analytics/document-upload-events";
 import { trackUploadFailureEvent } from "@/lib/analytics/upload-client-events";
-import { isResumeSessionMismatch } from "@/lib/applications/apply-page-access";
+import { isResumeSessionMismatch } from "@/lib/applications/resume-session-mismatch";
 import { tagClarityApplication } from "@/lib/analytics/clarity";
 import { trackEvent, trackEventOnce } from "@/lib/analytics/gtag-client";
 import { cursorIsAhead, type TApplyWizardCursor } from "@/lib/apply/apply-wizard";

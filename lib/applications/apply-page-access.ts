@@ -1,28 +1,15 @@
 import { eq } from "drizzle-orm";
 import { loadApplicationRowForRequest, type ApplicationRow } from "@/lib/applications/load-application-row-for-request";
+import { classifyApplyPageAccess } from "@/lib/applications/resume-session-mismatch";
 import { withSystemDbActor } from "@/lib/db/actor-context";
 import { application } from "@/lib/db/schema";
 
-export const RESUME_SESSION_MISMATCH_CODE = "RESUME_SESSION_MISMATCH";
-
-export const resumeSessionMismatchDetails = { code: RESUME_SESSION_MISMATCH_CODE };
-
-export const isResumeSessionMismatch = (
-  error: { code?: string; details?: unknown } | null | undefined,
-): boolean => {
-  const details = error?.details;
-  if (!details || typeof details !== "object") return false;
-  return (details as { code?: unknown }).code === RESUME_SESSION_MISMATCH_CODE;
-};
-
-export const classifyApplyPageAccess = (input: {
-  granted: boolean;
-  guestDraftExists: boolean;
-}): "granted" | "stale_resume" | "not_found" => {
-  if (input.granted) return "granted";
-  if (input.guestDraftExists) return "stale_resume";
-  return "not_found";
-};
+export {
+  RESUME_SESSION_MISMATCH_CODE,
+  classifyApplyPageAccess,
+  isResumeSessionMismatch,
+  resumeSessionMismatchDetails,
+} from "@/lib/applications/resume-session-mismatch";
 
 export const guestDraftExists = async (applicationId: string): Promise<boolean> =>
   withSystemDbActor(async (tx) => {

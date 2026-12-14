@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyApplyPageAccess, isResumeSessionMismatch } from "./apply-page-access";
+import { classifyApplyPageAccess, isResumeSessionMismatch } from "./resume-session-mismatch";
 
 describe("classifyApplyPageAccess", () => {
   it("shows the latest-link notice when a guest draft exists without a matching session", () => {
