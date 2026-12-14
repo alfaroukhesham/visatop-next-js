@@ -27,6 +27,16 @@ import {
   type TFincraInlineCheckoutData,
 } from "@/lib/payments/fincra-inline";
 
+/** Live checkouts. StrictMode's extra cleanup must not drop an in-flight session. */
+let fincraInlineCheckoutsMounted = 0;
+
+type TCheckoutPostResult =
+  | TFincraInlineCheckoutData
+  | { provider?: string; mode?: string; redirectUrl?: string };
+
+/** One POST per open reference. StrictMode remounts share it instead of firing another. */
+const fincraRotateRequests = new Map<string, Promise<TCheckoutPostResult>>();
+
 interface IFincraInlineCheckoutProps {
   checkout: TFincraInlineCheckoutData;
   applicationId: string;
@@ -320,6 +330,13 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
 
   const openPopupRef = useRef(openPopup);
   openPopupRef.current = openPopup;
+  const postCheckoutRef = useRef(postCheckout);
+  postCheckoutRef.current = postCheckout;
+  const fallbackToHostedRef = useRef(fallbackToHosted);
+  fallbackToHostedRef.current = fallbackToHosted;
+  const aliveRef = useRef(true);
+  const rotateWaiterRef = useRef(0);
+  const launchedHereRef = useRef<string | null>(null);
 
   useEffect(() => {
     trackClarityCheckout("checkout_open", "fincra");
@@ -330,12 +347,20 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
   }, [launchError, rescue]);
 
   useEffect(() => {
+    fincraInlineCheckoutsMounted += 1;
+    aliveRef.current = true;
+    unmountedRef.current = false;
     return () => {
+      aliveRef.current = false;
       unmountedRef.current = true;
-      launchGenerationRef.current += 1;
-      onLaunchFailedChangeRef.current?.(false);
-      if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
-      releaseFincraInlineLaunch();
+      fincraInlineCheckoutsMounted -= 1;
+      queueMicrotask(() => {
+        if (fincraInlineCheckoutsMounted > 0) return;
+        launchGenerationRef.current += 1;
+        onLaunchFailedChangeRef.current?.(false);
+        if (watchdogRef.current !== null) window.clearTimeout(watchdogRef.current);
+        releaseFincraInlineLaunch();
+      });
     };
   }, []);
 
@@ -344,7 +369,7 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
     if (inApp) {
       if (resumeStartedRef.current || widgetOpenRef.current) return;
       resumeStartedRef.current = true;
-      void fallbackToHosted();
+      void fallbackToHostedRef.current();
       return;
     }
     const action = decideFincraInlineResume({
@@ -352,16 +377,26 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
       referenceAlreadyLaunched: hasFincraInlineReferenceBeenOpened(checkout.reference),
     });
     if (action === "rotate") {
-      if (resumeStartedRef.current || widgetOpenRef.current) return;
-      resumeStartedRef.current = true;
-      let cancelled = false;
+      if (widgetOpenRef.current || launchedHereRef.current === checkout.reference) return;
+      const attempt = checkout.reference;
+      const waiter = rotateWaiterRef.current + 1;
+      rotateWaiterRef.current = waiter;
+      let request = fincraRotateRequests.get(attempt);
+      if (!request) {
+        request = postCheckoutRef.current();
+        fincraRotateRequests.set(attempt, request);
+        void request.finally(() => {
+          if (fincraRotateRequests.get(attempt) === request) fincraRotateRequests.delete(attempt);
+        });
+      }
+      const pending = request;
       const rotate = async () => {
         setPreparing(true);
         setClosed(false);
         setLaunchError(null);
         try {
-          const data = await postCheckout();
-          if (cancelled) return;
+          const data = await pending;
+          if (!aliveRef.current || rotateWaiterRef.current !== waiter) return;
           if ("mode" in data && data.mode === "paid") {
             onCompletedRef.current();
             return;
@@ -382,22 +417,21 @@ export const FincraInlineCheckout: FC<IFincraInlineCheckoutProps> = ({
           checkoutRef.current = next;
           onSessionRef.current(next);
         } catch (err: unknown) {
-          if (cancelled) return;
+          if (!aliveRef.current || rotateWaiterRef.current !== waiter) return;
           setPreparing(false);
           setLaunchError(err instanceof Error ? err.message : tRef.current("payment.fincraLaunchFailed"));
         }
       };
       void rotate();
-      return () => {
-        cancelled = true;
-        resumeStartedRef.current = false;
-      };
+      return;
     }
+    if (launchedHereRef.current === checkout.reference) return;
     if (!claimFincraInlineReference(checkout.reference)) {
       return;
     }
+    launchedHereRef.current = checkout.reference;
     void openPopupRef.current();
-  }, [checkout.reference, fallbackToHosted, postCheckout, resume]);
+  }, [checkout.reference, resume]);
 
   const busy = preparing || widgetOpen || confirming;
 
