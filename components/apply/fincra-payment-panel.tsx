@@ -22,9 +22,17 @@ const readBox = (selector: string): DOMRect | null => {
   return node instanceof HTMLElement ? node.getBoundingClientRect() : null;
 };
 
+/**
+ * Live panel count. StrictMode runs the history effect, cleans it up, then runs it again
+ * on the same instance, and Try again mounts a replacement before that cleanup's
+ * microtask. A cleanup pops only when it still owns the entry and no panel is mounted.
+ */
+let fincraPaymentPanelsMounted = 0;
+
 export const FincraPaymentPanel: FC<IFincraPaymentPanelProps> = ({ children, onClose }) => {
   const t = useCustomerT();
   const onCloseRef = useRef(onClose);
+  const panelRef = useRef<HTMLElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -33,16 +41,25 @@ export const FincraPaymentPanel: FC<IFincraPaymentPanelProps> = ({ children, onC
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    document.querySelector<HTMLElement>("[data-fincra-payment-cancel]")?.focus();
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    panelRef.current?.scrollIntoView?.({
+      block: "start",
+      behavior: reduce ? "auto" : "smooth",
+    });
+    document.querySelector<HTMLElement>("[data-fincra-payment-cancel]")?.focus({ preventScroll: true });
     return () => {
       previousFocus?.focus();
     };
   }, []);
 
   useEffect(() => {
-    const previous = window.history.state;
-    const base = previous && typeof previous === "object" ? previous : {};
-    window.history.pushState({ ...base, ...fincraPaymentHistoryState() }, "");
+    fincraPaymentPanelsMounted += 1;
+    const ownsEntry = !isFincraPaymentHistoryState(window.history.state);
+    if (ownsEntry) {
+      const previous = window.history.state;
+      const base = previous && typeof previous === "object" ? previous : {};
+      window.history.pushState({ ...base, ...fincraPaymentHistoryState() }, "");
+    }
     let closedByPop = false;
     const onPop = () => {
       closedByPop = true;
@@ -50,10 +67,14 @@ export const FincraPaymentPanel: FC<IFincraPaymentPanelProps> = ({ children, onC
     };
     window.addEventListener("popstate", onPop);
     return () => {
+      fincraPaymentPanelsMounted -= 1;
       window.removeEventListener("popstate", onPop);
-      if (!closedByPop && isFincraPaymentHistoryState(window.history.state)) {
+      if (closedByPop) return;
+      queueMicrotask(() => {
+        if (fincraPaymentPanelsMounted > 0) return;
+        if (!isFincraPaymentHistoryState(window.history.state)) return;
         window.history.back();
-      }
+      });
     };
   }, []);
 
@@ -109,6 +130,7 @@ export const FincraPaymentPanel: FC<IFincraPaymentPanelProps> = ({ children, onC
 
   return (
     <section
+      ref={panelRef}
       data-fincra-payment-panel=""
       aria-labelledby="fincra-secure-payment-title"
       className="bg-background flex w-full min-w-0 flex-col"
