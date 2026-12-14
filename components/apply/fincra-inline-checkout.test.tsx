@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { StrictMode, useState, type FC } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -74,6 +75,66 @@ describe("FincraInlineCheckout", () => {
     vi.unstubAllGlobals();
     resetFincraInlineWidgetLockForTests();
     resetFincraInlineWatchdogLimitForTests();
+  });
+
+  it("posts one checkout and shows the form when Try again runs under StrictMode", async () => {
+    const user = userEvent.setup();
+    initialize.mockImplementation(() => undefined);
+    claimFincraInlineReference("pay_inline_retry-a1");
+    const nextCheckout = checkoutFor("pay_inline_retry-a2");
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, data: nextCheckout }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const Harness: FC = () => {
+      const [open, setOpen] = useState(false);
+      const [resume, setResume] = useState(false);
+      const [checkout, setCheckout] = useState(checkoutFor("pay_inline_retry-a1"));
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setResume(true);
+              setOpen(true);
+            }}
+          >
+            Try again
+          </button>
+          {open ? (
+            <FincraInlineCheckout
+              key={checkout.reference}
+              checkout={checkout}
+              applicationId="app-1"
+              resume={resume}
+              onCompleted={() => undefined}
+              onClosed={() => undefined}
+              onSession={(next) => {
+                setResume(false);
+                setCheckout(next);
+              }}
+              onHostedRedirect={() => undefined}
+              onError={() => undefined}
+            />
+          ) : null}
+        </>
+      );
+    };
+
+    render(
+      <StrictMode>
+        <Harness />
+      </StrictMode>,
+    );
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(initialize).toHaveBeenCalledTimes(1));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(initialize.mock.calls[0]?.[0]).toMatchObject({ reference: "pay_inline_retry-a2" });
+    expect(screen.getByText("Complete your payment in the window.")).toBeInTheDocument();
+    expect(screen.queryByText("Preparing secure checkout…")).not.toBeInTheDocument();
   });
 
   it("opens the inline popup with server-computed values and paymentMethods", async () => {
