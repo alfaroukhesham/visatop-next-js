@@ -51,13 +51,16 @@ describe("decideFincraInlineResume", () => {
     ).toBe("rotate");
   });
 
-  it("launches a fresh checkout and a reference already opened in this view", () => {
+  it("launches only a fresh reference and rotates one already opened in this view", () => {
     expect(
       decideFincraInlineResume({ restoredOpenSession: false, referenceAlreadyLaunched: false }),
     ).toBe("launch");
     expect(
       decideFincraInlineResume({ restoredOpenSession: true, referenceAlreadyLaunched: true }),
-    ).toBe("launch");
+    ).toBe("rotate");
+    expect(
+      decideFincraInlineResume({ restoredOpenSession: false, referenceAlreadyLaunched: true }),
+    ).toBe("rotate");
   });
 
   it("reuses an open Ziina intent and rotates Fincra", () => {

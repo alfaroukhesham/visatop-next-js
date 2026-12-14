@@ -32,6 +32,14 @@ export const FincraPaymentPanel: FC<IFincraPaymentPanelProps> = ({ children, onC
   });
 
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.querySelector<HTMLElement>("[data-fincra-payment-cancel]")?.focus();
+    return () => {
+      previousFocus?.focus();
+    };
+  }, []);
+
+  useEffect(() => {
     const previous = window.history.state;
     const base = previous && typeof previous === "object" ? previous : {};
     window.history.pushState({ ...base, ...fincraPaymentHistoryState() }, "");
@@ -83,7 +91,12 @@ export const FincraPaymentPanel: FC<IFincraPaymentPanelProps> = ({ children, onC
     viewport?.addEventListener("resize", sync);
     viewport?.addEventListener("scroll", sync);
     const observer = new MutationObserver(sync);
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style"],
+    });
     return () => {
       window.removeEventListener("resize", sync);
       window.removeEventListener("scroll", sync, true);
@@ -97,6 +110,7 @@ export const FincraPaymentPanel: FC<IFincraPaymentPanelProps> = ({ children, onC
   return (
     <section
       data-fincra-payment-panel=""
+      aria-labelledby="fincra-secure-payment-title"
       className="bg-background flex w-full min-w-0 flex-col"
       style={{
         height:
@@ -104,12 +118,15 @@ export const FincraPaymentPanel: FC<IFincraPaymentPanelProps> = ({ children, onC
       }}
     >
       <div className="border-border flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 ps-[max(1rem,env(safe-area-inset-left,0px))] pe-[max(1rem,env(safe-area-inset-right,0px))]">
-        <p className="text-foreground text-sm font-semibold">{t("payment.securePayment")}</p>
+        <p id="fincra-secure-payment-title" className="text-foreground text-sm font-semibold">
+          {t("payment.securePayment")}
+        </p>
         <ClientButton
           type="button"
           variant="outline"
           brand="white"
           className="h-9 min-h-9 px-3"
+          data-fincra-payment-cancel=""
           onClick={() => onCloseRef.current()}
         >
           {t("payment.cancelPayment")}

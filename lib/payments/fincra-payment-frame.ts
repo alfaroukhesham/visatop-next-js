@@ -36,8 +36,8 @@ export const presentFincraResume = (kind: string): TFincraResumePresentation =>
 
 /**
  * Clip the Fincra overlay to the mount, never under the sticky header or over
- * the footer. `top`/`left` are adjusted by the visual viewport offset so
- * `position:fixed` tracks the visible page on mobile.
+ * the footer. `getBoundingClientRect` is in visual-viewport coordinates and
+ * `position:fixed` is in layout-viewport coordinates, so the offset is added.
  */
 export const containFincraFrame = (input: {
   mountTop: number;
@@ -56,22 +56,35 @@ export const containFincraFrame = (input: {
   const bottomLimit = Math.min(input.viewportHeight, input.footerTop ?? input.viewportHeight, input.mountBottom);
   const height = Math.max(0, bottomLimit - top);
   return {
-    top: top - offsetTop,
-    left: input.mountLeft - offsetLeft,
+    top: top + offsetTop,
+    left: input.mountLeft + offsetLeft,
     width: Math.max(0, input.mountWidth),
     height,
   };
 };
 
 export const pinFincraOverlayToRect = (modal: HTMLElement, rect: TFincraFrameRect): void => {
+  const top = `${rect.top}px`;
+  const left = `${rect.left}px`;
+  const width = `${rect.width}px`;
+  const height = `${rect.height}px`;
+  if (
+    modal.hasAttribute("data-fincra-pinned") &&
+    modal.style.top === top &&
+    modal.style.left === left &&
+    modal.style.width === width &&
+    modal.style.height === height
+  ) {
+    return;
+  }
   if (!modal.hasAttribute("data-fincra-pin-style")) {
     modal.setAttribute("data-fincra-pin-style", modal.getAttribute("style") ?? "");
   }
   modal.style.position = "fixed";
-  modal.style.top = `${rect.top}px`;
-  modal.style.left = `${rect.left}px`;
-  modal.style.width = `${rect.width}px`;
-  modal.style.height = `${rect.height}px`;
+  modal.style.top = top;
+  modal.style.left = left;
+  modal.style.width = width;
+  modal.style.height = height;
   modal.style.right = "auto";
   modal.style.bottom = "auto";
   modal.style.margin = "0";

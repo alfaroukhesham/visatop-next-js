@@ -242,11 +242,6 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     setFincraFrameOpen(true);
   }, []);
 
-  const onEditFincraDetails = useCallback(() => {
-    setFincraFrameOpen(false);
-    router.push(documentsPath);
-  }, [documentsPath, router]);
-
   const onZiinaCompleted = useCallback(() => {
     pollUntilPaid();
   }, [pollUntilPaid]);
@@ -283,6 +278,12 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     return true;
   }, [draft]);
 
+  const onEditFincraDetails = useCallback(async () => {
+    const cancelled = await cancelOpenCheckout();
+    if (!cancelled) return;
+    router.push(documentsPath);
+  }, [cancelOpenCheckout, documentsPath, router]);
+
   useRefreshQuoteWhenCheckoutEnds(draft.app?.paymentStatus, quote?.refreshQuote);
 
   useEffect(() => {
@@ -300,10 +301,15 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
 
   useEffect(() => {
     if (!quote) return;
-    const open = Boolean(embeddedUrl) || Boolean(fincraHostedUrl) || fincraFrameOpen || confirming;
+    const open =
+      app?.paymentStatus === "checkout_created" ||
+      Boolean(embeddedUrl) ||
+      Boolean(fincraHostedUrl) ||
+      fincraFrameOpen ||
+      confirming;
     quote.setCheckoutSessionOpen(open);
     return () => quote.setCheckoutSessionOpen(false);
-  }, [quote, embeddedUrl, fincraHostedUrl, fincraFrameOpen, confirming]);
+  }, [quote, app?.paymentStatus, embeddedUrl, fincraHostedUrl, fincraFrameOpen, confirming]);
 
   if (draft.loading) {
     return <ClientDraftPanelSkeleton />;

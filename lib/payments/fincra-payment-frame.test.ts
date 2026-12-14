@@ -52,7 +52,7 @@ describe("containFincraFrame", () => {
         viewportOffsetTop: 40,
         viewportOffsetLeft: 0,
       }),
-    ).toEqual({ top: 60, left: 16, width: 375, height: 600 });
+    ).toEqual({ top: 140, left: 16, width: 375, height: 600 });
   });
 });
 

@@ -1,13 +1,18 @@
 /** @vitest-environment jsdom */
 
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicApplication } from "@/lib/applications/public-application";
 
-const push = vi.fn();
+const harness = vi.hoisted(() => ({
+  push: vi.fn(),
+  cancelCheckout: vi.fn(async () => true),
+  setCheckoutSessionOpen: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push: harness.push }),
 }));
 
 vi.mock("@/components/client/customer-i18n-provider", () => ({
@@ -16,7 +21,16 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
 }));
 
 vi.mock("@/components/apply/checkout-quote-provider", () => ({
-  useCheckoutQuoteOptional: () => null,
+  useCheckoutQuoteOptional: () => ({
+    setCheckoutSessionOpen: harness.setCheckoutSessionOpen,
+    registerCancelCheckout: () => undefined,
+    setPaymentConfirming: () => undefined,
+    refreshQuote: () => undefined,
+    setPaying: () => undefined,
+    payBlocked: false,
+    payDescribedBy: null,
+    termsResetKey: 0,
+  }),
 }));
 
 vi.mock("@/components/apply/fincra-inline-checkout", () => ({
@@ -46,7 +60,7 @@ vi.mock("@/components/apply/draft/use-application-draft", () => ({
     countdown: null,
     setCountdown: () => undefined,
     load: async () => undefined,
-    cancelCheckout: async () => true,
+    cancelCheckout: () => harness.cancelCheckout(),
     members: [],
     memberStates: {},
     uploadPresence: { memberRequiredUploads: [] },
@@ -79,6 +93,10 @@ describe("ApplicationPaymentPanel resume", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    harness.push.mockReset();
+    harness.cancelCheckout.mockReset();
+    harness.cancelCheckout.mockResolvedValue(true);
+    harness.setCheckoutSessionOpen.mockReset();
   });
 
   it("does not auto-open the payment frame for a restored inline checkout", async () => {
@@ -92,5 +110,24 @@ describe("ApplicationPaymentPanel resume", () => {
     expect(screen.queryByTestId("fincra-frame")).not.toBeInTheDocument();
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(screen.queryByTestId("fincra-frame")).not.toBeInTheDocument();
+    expect(harness.setCheckoutSessionOpen).toHaveBeenCalledWith(true);
+  });
+
+  it("cancels the open checkout before Edit details and stays when cancel fails", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(inlineSession), { status: 200 })),
+    );
+    harness.cancelCheckout.mockResolvedValue(false);
+    render(<ApplicationPaymentPanel applicationId="app-1" />);
+    const edit = await screen.findByRole("button", { name: "payment.editDetails" });
+    expect(harness.setCheckoutSessionOpen).toHaveBeenLastCalledWith(true);
+    await user.click(edit);
+    expect(harness.cancelCheckout).toHaveBeenCalledTimes(1);
+    expect(harness.push).not.toHaveBeenCalled();
+    harness.cancelCheckout.mockResolvedValue(true);
+    await user.click(edit);
+    expect(harness.push).toHaveBeenCalledTimes(1);
   });
 });

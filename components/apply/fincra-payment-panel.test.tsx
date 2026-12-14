@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -51,5 +51,44 @@ describe("FincraPaymentPanel", () => {
     cleanup();
     expect(back).toHaveBeenCalledTimes(1);
     back.mockRestore();
+  });
+
+  it("names the panel, focuses Cancel, and restores the previous control", () => {
+    const pay = document.createElement("button");
+    pay.type = "button";
+    pay.textContent = "Pay";
+    document.body.appendChild(pay);
+    pay.focus();
+    const view = render(
+      <FincraPaymentPanel onClose={() => undefined}>
+        <p>Form</p>
+      </FincraPaymentPanel>,
+    );
+    const panel = document.querySelector("[data-fincra-payment-panel]");
+    expect(panel?.getAttribute("aria-labelledby")).toBe("fincra-secure-payment-title");
+    expect(document.getElementById("fincra-secure-payment-title")).toHaveTextContent("Secure payment");
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    view.unmount();
+    expect(pay).toHaveFocus();
+  });
+
+  it("re-pins the overlay after a later style write", async () => {
+    render(
+      <FincraPaymentPanel onClose={() => undefined}>
+        <p>Form</p>
+      </FincraPaymentPanel>,
+    );
+    const modal = document.createElement("div");
+    modal.className = "fc--dist--modal";
+    document.body.appendChild(modal);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(modal.style.position).toBe("fixed");
+    modal.style.top = "9px";
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(modal.style.top).toBe("0px");
   });
 });
