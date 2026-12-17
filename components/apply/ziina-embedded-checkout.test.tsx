@@ -179,4 +179,24 @@ describe("ZiinaEmbeddedCheckout reload fallback", () => {
     expect(screen.queryByRole("button", { name: "payment.ziinaReloadForm" })).not.toBeInTheDocument();
     expect(status.textContent).toBe("");
   });
+
+  it("re-enables reload when the reloaded frame is still stalled after 12s", () => {
+    vi.useFakeTimers();
+    renderCheckout();
+    advance(ZIINA_WIDGET_READY_MS);
+    const reload = screen.getByRole("button", { name: "payment.ziinaReloadForm" });
+    const frame = screen.getByTitle("payment.iframeTitle");
+    act(() => {
+      reload.click();
+      reload.click();
+    });
+    expect(screen.getByRole("button", { name: "payment.ziinaReloading" })).toBeDisabled();
+    expect(screen.getAllByTitle("payment.iframeTitle")).toHaveLength(1);
+    expect(screen.getByTitle("payment.iframeTitle")).not.toBe(frame);
+    advance(ZIINA_WIDGET_READY_MS);
+    const again = screen.getByRole("button", { name: "payment.ziinaReloadForm" });
+    expect(again).toBeEnabled();
+    expect(screen.getByRole("status")).toHaveTextContent("payment.ziinaStallMessage");
+    expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
+  });
 });

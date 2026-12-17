@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FC } from "react";
+import { flushSync } from "react-dom";
 import { ClientButton } from "@/components/client/client-button";
 import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
 import { trackClarityCheckout, type TClarityCheckoutContext } from "@/lib/analytics/clarity-checkout";
@@ -45,9 +46,11 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
   const readyTimerRef = useRef<number | null>(null);
   const mountedAtRef = useRef<number | null>(null);
   const renderedRef = useRef(false);
+  const reloadingRef = useRef(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [widgetTimedOut, setWidgetTimedOut] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const [stallBlank, setStallBlank] = useState(false);
   const src = buildZiinaEmbeddedCheckoutSrc(embeddedUrl, locale);
 
   useEffect(() => {
@@ -114,13 +117,15 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
   }, [onCompleted, onCanceled, onFailed]);
 
   const onIframeLoad = () => {
+    clearReadyTimer();
+    reloadingRef.current = false;
     const context = ziinaCheckoutContext();
     trackClarityCheckout("widget_opened", "ziina", context);
+    setStallBlank(false);
     setWidgetTimedOut(false);
     setReloading(false);
     if (renderedRef.current) return;
     renderedRef.current = true;
-    clearReadyTimer();
     const elapsedMs = Math.max(0, Date.now() - (mountedAtRef.current ?? Date.now()));
     trackClarityCheckout("widget_rendered", "ziina", { ...context, renderMs: elapsedMs });
     persistCheckoutWidgetEvent({
@@ -158,7 +163,7 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
         }
       >
         <div role="status" aria-live="polite" className="text-muted-foreground text-sm">
-          {widgetTimedOut ? t("payment.ziinaStallMessage") : ""}
+          {widgetTimedOut && !stallBlank ? t("payment.ziinaStallMessage") : ""}
         </div>
         {widgetTimedOut ? (
           <ClientButton
@@ -167,8 +172,20 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
             className="mt-3 h-12 w-full"
             disabled={confirming || reloading}
             onClick={() => {
+              if (reloadingRef.current) return;
+              reloadingRef.current = true;
               setReloading(true);
               setReloadKey((key) => key + 1);
+              clearReadyTimer();
+              readyTimerRef.current = window.setTimeout(() => {
+                readyTimerRef.current = null;
+                reloadingRef.current = false;
+                flushSync(() => {
+                  setReloading(false);
+                  setStallBlank(true);
+                });
+                setStallBlank(false);
+              }, ZIINA_WIDGET_READY_MS);
             }}
           >
             {reloading ? t("payment.ziinaReloading") : t("payment.ziinaReloadForm")}
