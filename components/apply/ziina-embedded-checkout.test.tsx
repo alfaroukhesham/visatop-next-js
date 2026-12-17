@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ZIINA_WIDGET_READY_MS } from "@/lib/payments/ziina-embedded";
 
@@ -35,10 +35,19 @@ const renderCheckout = () =>
     />,
   );
 
+const ZIINA_IFRAME_SANDBOX =
+  "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation";
+
 const loadIframe = () => {
-  const iframe = document.getElementById("ziina-checkout");
-  if (!iframe) throw new Error("missing ziina iframe");
-  iframe.dispatchEvent(new Event("load"));
+  act(() => {
+    screen.getByTitle("payment.iframeTitle").dispatchEvent(new Event("load"));
+  });
+};
+
+const advance = (ms: number) => {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
 };
 
 afterEach(() => {
@@ -59,9 +68,9 @@ describe("ZiinaEmbeddedCheckout widget telemetry", () => {
   it("records widget_timeout when the iframe never loads", () => {
     vi.useFakeTimers();
     renderCheckout();
-    vi.advanceTimersByTime(ZIINA_WIDGET_READY_MS - 1);
+    advance(ZIINA_WIDGET_READY_MS - 1);
     expect(persist).not.toHaveBeenCalledWith(expect.objectContaining({ event: "widget_timeout" }));
-    vi.advanceTimersByTime(1);
+    advance(1);
     expect(persist).toHaveBeenCalledWith(
       expect.objectContaining({
         event: "widget_timeout",
@@ -93,7 +102,7 @@ describe("ZiinaEmbeddedCheckout widget telemetry", () => {
         elapsedMs: expect.any(Number),
       }),
     );
-    vi.advanceTimersByTime(30_000);
+    advance(30_000);
     expect(persist).not.toHaveBeenCalledWith(expect.objectContaining({ event: "widget_timeout" }));
     expect(persist).toHaveBeenCalledTimes(1);
   });
@@ -105,9 +114,36 @@ describe("ZiinaEmbeddedCheckout widget telemetry", () => {
     persist.mockClear();
     track.mockClear();
     loadIframe();
-    vi.advanceTimersByTime(30_000);
+    advance(30_000);
     expect(persist).not.toHaveBeenCalled();
     expect(track).not.toHaveBeenCalledWith("widget_rendered", expect.anything(), expect.anything());
     expect(track).not.toHaveBeenCalledWith("widget_timeout", expect.anything(), expect.anything());
+  });
+});
+
+describe("ZiinaEmbeddedCheckout reload fallback", () => {
+  it("hides the reload button after the iframe loads", () => {
+    vi.useFakeTimers();
+    renderCheckout();
+    const iframe = screen.getByTitle("payment.iframeTitle");
+    expect(iframe).toHaveAttribute("sandbox", ZIINA_IFRAME_SANDBOX);
+    expect(iframe).toHaveAttribute("allow", "payment");
+    expect(screen.queryByRole("button", { name: "payment.ziinaReloadForm" })).not.toBeInTheDocument();
+    loadIframe();
+    advance(ZIINA_WIDGET_READY_MS);
+    expect(screen.queryByRole("button", { name: "payment.ziinaReloadForm" })).not.toBeInTheDocument();
+  });
+
+  it("shows an outline reload button after the ready timeout when the iframe never loads", () => {
+    vi.useFakeTimers();
+    renderCheckout();
+    advance(ZIINA_WIDGET_READY_MS - 1);
+    expect(screen.queryByRole("button", { name: "payment.ziinaReloadForm" })).not.toBeInTheDocument();
+    advance(1);
+    const reload = screen.getByRole("button", { name: "payment.ziinaReloadForm" });
+    expect(reload).toHaveClass("border-border");
+    expect(reload).not.toHaveClass("bg-primary");
+    loadIframe();
+    expect(screen.queryByRole("button", { name: "payment.ziinaReloadForm" })).not.toBeInTheDocument();
   });
 });

@@ -46,6 +46,7 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
   const mountedAtRef = useRef<number | null>(null);
   const renderedRef = useRef(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [widgetTimedOut, setWidgetTimedOut] = useState(false);
   const src = buildZiinaEmbeddedCheckoutSrc(embeddedUrl, locale);
 
   useEffect(() => {
@@ -68,6 +69,7 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
     readyTimerRef.current = window.setTimeout(() => {
       readyTimerRef.current = null;
       if (renderedRef.current) return;
+      setWidgetTimedOut(true);
       const context = ziinaCheckoutContext();
       trackClarityCheckout("widget_timeout", "ziina", context);
       persistCheckoutWidgetEvent({
@@ -113,6 +115,7 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
   const onIframeLoad = () => {
     const context = ziinaCheckoutContext();
     trackClarityCheckout("widget_opened", "ziina", context);
+    setWidgetTimedOut(false);
     if (renderedRef.current) return;
     renderedRef.current = true;
     clearReadyTimer();
@@ -138,16 +141,20 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
         src={src}
         className={confirming ? "hidden" : "h-[820px] w-full border-0"}
         allow="payment"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
         onLoad={onIframeLoad}
       />
-      <ClientButton
-        type="button"
-        className="h-12 w-full text-lg font-bold"
-        disabled={confirming}
-        onClick={() => setReloadKey((key) => key + 1)}
-      >
-        {t("payment.continueFincraPayment")}
-      </ClientButton>
+      {widgetTimedOut ? (
+        <ClientButton
+          type="button"
+          variant="outline"
+          className="h-12 w-full"
+          disabled={confirming}
+          onClick={() => setReloadKey((key) => key + 1)}
+        >
+          {t("payment.ziinaReloadForm")}
+        </ClientButton>
+      ) : null}
     </div>
   );
 };

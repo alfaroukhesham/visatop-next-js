@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FC } from "react";
+import { flushSync } from "react-dom";
 import { ClientDraftPanelSkeleton } from "@/components/client/client-loading";
 import { DraftPanelError } from "@/components/apply/draft/draft-panel-error";
 import { DraftPaymentSection } from "@/components/apply/draft/draft-payment-section";
@@ -261,9 +262,23 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   const cancelOpenCheckout = useCallback(async (): Promise<boolean> => {
     sessionEpoch.current += 1;
     skipResume.current = true;
-    const cancelled = await draft.cancelCheckout();
-    if (!cancelled) {
+    const urlToRestore = embeddedUrl;
+    const restoreZiina = () => {
       skipResume.current = false;
+      if (urlToRestore) setEmbeddedUrl(urlToRestore);
+    };
+    flushSync(() => {
+      setEmbeddedUrl(null);
+    });
+    let cancelled = false;
+    try {
+      cancelled = await draft.cancelCheckout();
+    } catch (error) {
+      restoreZiina();
+      throw error;
+    }
+    if (!cancelled) {
+      restoreZiina();
       return false;
     }
     setCheckoutError(null);
@@ -276,7 +291,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     setShowPaddleRetry(false);
     pollCleanupRef.current?.();
     return true;
-  }, [draft]);
+  }, [draft, embeddedUrl]);
 
   const onEditFincraDetails = useCallback(async () => {
     const cancelled = await cancelOpenCheckout();

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicApplication } from "@/lib/applications/public-application";
@@ -9,6 +9,7 @@ const harness = vi.hoisted(() => ({
   push: vi.fn(),
   cancelCheckout: vi.fn(async () => true),
   setCheckoutSessionOpen: vi.fn(),
+  registeredCancel: null as null | (() => Promise<boolean> | boolean),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -23,7 +24,12 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
 vi.mock("@/components/apply/checkout-quote-provider", () => ({
   useCheckoutQuoteOptional: () => ({
     setCheckoutSessionOpen: harness.setCheckoutSessionOpen,
-    registerCancelCheckout: () => undefined,
+    registerCancelCheckout: (cancel: (() => Promise<boolean> | boolean) | null) => {
+      harness.registeredCancel = cancel;
+    },
+    cancelCheckout: () => {
+      void harness.registeredCancel?.();
+    },
     setPaymentConfirming: () => undefined,
     refreshQuote: () => undefined,
     setPaying: () => undefined,
@@ -96,6 +102,7 @@ describe("ApplicationPaymentPanel resume", () => {
     harness.push.mockReset();
     harness.cancelCheckout.mockReset();
     harness.cancelCheckout.mockResolvedValue(true);
+    harness.registeredCancel = null;
     harness.setCheckoutSessionOpen.mockReset();
   });
 
@@ -129,5 +136,46 @@ describe("ApplicationPaymentPanel resume", () => {
     harness.cancelCheckout.mockResolvedValue(true);
     await user.click(edit);
     expect(harness.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes the Ziina iframe before the cancel request resolves", async () => {
+    let resolveCancel: (value: boolean) => void = () => undefined;
+    harness.cancelCheckout.mockImplementation(() => {
+      expect(screen.queryByTitle("payment.iframeTitle")).not.toBeInTheDocument();
+      return new Promise<boolean>((resolve) => {
+        resolveCancel = resolve;
+      });
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              ok: true,
+              meta: { requestId: "req-ziina" },
+              data: { kind: "open", embeddedUrl: "https://pay.ziina.com/embed/abc" },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<ApplicationPaymentPanel applicationId="app-1" />);
+    expect(await screen.findByTitle("payment.iframeTitle")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "payment.cancelAndReset" }));
+    expect(screen.queryByTitle("payment.iframeTitle")).not.toBeInTheDocument();
+    expect(harness.cancelCheckout).toHaveBeenCalledTimes(1);
+    let settled = false;
+    const pending = harness.cancelCheckout.mock.results[0]?.value as Promise<boolean>;
+    void pending.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    await act(async () => {
+      resolveCancel(true);
+      await pending;
+    });
   });
 });
