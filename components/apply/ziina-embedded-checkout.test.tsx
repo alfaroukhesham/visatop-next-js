@@ -146,4 +146,37 @@ describe("ZiinaEmbeddedCheckout reload fallback", () => {
     loadIframe();
     expect(screen.queryByRole("button", { name: "payment.ziinaReloadForm" })).not.toBeInTheDocument();
   });
+
+  it("announces the stall, reloads with a loading label, and places that block above the frame on small screens", () => {
+    vi.useFakeTimers();
+    renderCheckout();
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status.textContent).toBe("");
+    const frame = screen.getByTitle("payment.iframeTitle");
+    const stall = status.parentElement;
+    expect(stall).toHaveClass("max-[1024px]:order-1");
+    expect(stall).not.toHaveClass("order-1");
+    expect(frame).toHaveClass("max-[1024px]:order-2");
+    expect(frame).not.toHaveClass("order-2");
+    expect(frame.compareDocumentPosition(stall!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    advance(ZIINA_WIDGET_READY_MS);
+    expect(status).toHaveTextContent("payment.ziinaStallMessage");
+    const reload = screen.getByRole("button", { name: "payment.ziinaReloadForm" });
+    expect(status.compareDocumentPosition(reload)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    persist.mockClear();
+    act(() => {
+      reload.click();
+    });
+    const reloading = screen.getByRole("button", { name: "payment.ziinaReloading" });
+    expect(reloading).toBeDisabled();
+    expect(status).toHaveTextContent("payment.ziinaStallMessage");
+    advance(ZIINA_WIDGET_READY_MS);
+    expect(persist).not.toHaveBeenCalledWith(expect.objectContaining({ event: "widget_timeout" }));
+    loadIframe();
+    expect(screen.queryByRole("button", { name: "payment.ziinaReloading" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "payment.ziinaReloadForm" })).not.toBeInTheDocument();
+    expect(status.textContent).toBe("");
+  });
 });

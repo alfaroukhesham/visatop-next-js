@@ -294,6 +294,8 @@
     "whatsappHelpSuffix": "، نحن متاحون على مدار الساعة.",
     "continueFincraPayment": "متابعة الدفع",
     "ziinaReloadForm": "إعادة تحميل نموذج الدفع",
+    "ziinaStallMessage": "لم يتم تحميل نموذج الدفع. أعد تحميله، أو ألغِ وحاول مرة أخرى.",
+    "ziinaReloading": "جارٍ إعادة التحميل…",
     "fincraWindowClosed": "أُغلق نافذة الدفع. يمكنك المتابعة دون مغادرة هذه الصفحة، أو الإلغاء وإعادة التعيين.",
     "preparingCheckout": "جارٍ تجهيز الدفع الآمن…",
     "previous": "السابق",

@@ -294,6 +294,8 @@
     "whatsappHelpSuffix": ", we're available 24/7.",
     "continueFincraPayment": "Ödemeye devam et",
     "ziinaReloadForm": "Ödeme formunu yeniden yükle",
+    "ziinaStallMessage": "Ödeme formu yüklenmedi. Yeniden yükleyin veya iptal edip tekrar deneyin.",
+    "ziinaReloading": "Yeniden yükleniyor…",
     "fincraWindowClosed": "Ödeme penceresi kapatıldı. Bu sayfadan ayrılmadan devam edebilir veya iptal edip sıfırlayabilirsiniz.",
     "preparingCheckout": "Güvenli ödeme hazırlanıyor…",
     "previous": "Geri",

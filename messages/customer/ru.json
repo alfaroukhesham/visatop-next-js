@@ -294,6 +294,8 @@
     "whatsappHelpSuffix": ", we're available 24/7.",
     "continueFincraPayment": "Продолжить оплату",
     "ziinaReloadForm": "Перезагрузить форму оплаты",
+    "ziinaStallMessage": "Форма оплаты не загрузилась. Перезагрузите её или отмените и попробуйте снова.",
+    "ziinaReloading": "Перезагрузка…",
     "fincraWindowClosed": "Окно оплаты закрыто. Вы можете продолжить, не покидая эту страницу, или отменить и сбросить.",
     "preparingCheckout": "Подготовка безопасного оформления…",
     "previous": "Назад",

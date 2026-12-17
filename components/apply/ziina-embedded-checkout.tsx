@@ -47,6 +47,7 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
   const renderedRef = useRef(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [widgetTimedOut, setWidgetTimedOut] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const src = buildZiinaEmbeddedCheckoutSrc(embeddedUrl, locale);
 
   useEffect(() => {
@@ -116,6 +117,7 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
     const context = ziinaCheckoutContext();
     trackClarityCheckout("widget_opened", "ziina", context);
     setWidgetTimedOut(false);
+    setReloading(false);
     if (renderedRef.current) return;
     renderedRef.current = true;
     clearReadyTimer();
@@ -132,29 +134,47 @@ export const ZiinaEmbeddedCheckout: FC<IZiinaEmbeddedCheckoutProps> = ({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[450px] space-y-3" data-clarity-mask="true">
+    <div className="mx-auto flex w-full max-w-[450px] flex-col" data-clarity-mask="true">
       <iframe
         key={reloadKey}
         ref={iframeRef}
         id="ziina-checkout"
         title={t("payment.iframeTitle")}
         src={src}
-        className={confirming ? "hidden" : "h-[820px] w-full border-0"}
+        className={
+          confirming
+            ? "hidden max-[1024px]:order-2"
+            : "h-[820px] w-full border-0 max-[1024px]:order-2"
+        }
         allow="payment"
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
         onLoad={onIframeLoad}
       />
-      {widgetTimedOut ? (
-        <ClientButton
-          type="button"
-          variant="outline"
-          className="h-12 w-full"
-          disabled={confirming}
-          onClick={() => setReloadKey((key) => key + 1)}
-        >
-          {t("payment.ziinaReloadForm")}
-        </ClientButton>
-      ) : null}
+      <div
+        className={
+          widgetTimedOut
+            ? "mt-3 max-[1024px]:order-1 max-[1024px]:mt-0 max-[1024px]:mb-3"
+            : "max-[1024px]:order-1"
+        }
+      >
+        <div role="status" aria-live="polite" className="text-muted-foreground text-sm">
+          {widgetTimedOut ? t("payment.ziinaStallMessage") : ""}
+        </div>
+        {widgetTimedOut ? (
+          <ClientButton
+            type="button"
+            variant="outline"
+            className="mt-3 h-12 w-full"
+            disabled={confirming || reloading}
+            onClick={() => {
+              setReloading(true);
+              setReloadKey((key) => key + 1);
+            }}
+          >
+            {reloading ? t("payment.ziinaReloading") : t("payment.ziinaReloadForm")}
+          </ClientButton>
+        ) : null}
+      </div>
     </div>
   );
 };
