@@ -575,6 +575,11 @@ html:has([data-fincra-payment-panel]) a[data-whatsapp-fab] {
     width: auto;
     padding-top: 0;
   }
+
+  /* RTL row places the last item on the physical left. Keep the dock on the right. */
+  html[dir="rtl"] [data-whatsapp-fab-dock] {
+    order: -1;
+  }
 }
 
 @media (min-width: 1025px) {
