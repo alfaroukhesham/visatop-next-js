@@ -68,6 +68,8 @@ interface IDraftPaymentSectionProps {
   onEditFincraDetails?: () => void;
   onTryFincraAgain?: () => void;
   confirming: boolean;
+  /** True while checkout-cancel is in flight. Disables Cancel without the confirming copy. */
+  cancelLocked?: boolean;
   sessionLoading: boolean;
   showPaddleRetry: boolean;
   payBlocked?: boolean;
@@ -102,6 +104,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   onEditFincraDetails,
   onTryFincraAgain,
   confirming,
+  cancelLocked = false,
   sessionLoading,
   showPaddleRetry,
   payBlocked = false,
@@ -189,7 +192,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     setLeaveOpen(true);
   };
   const requestCancel = () => {
-    if (confirming) return;
+    if (confirming || cancelLocked) return;
     onCancelCheckout();
   };
   const confirmLeave = async () => {
@@ -440,8 +443,8 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
               type="button"
               variant="ghost"
               className="text-secondary hover:bg-accent hover:text-secondary h-11 min-h-11 w-fit max-w-full justify-start self-start px-0 text-base font-medium underline decoration-secondary/50 underline-offset-4"
-              disabled={confirming}
-              aria-disabled={confirming || undefined}
+              disabled={confirming || cancelLocked}
+              aria-disabled={confirming || cancelLocked || undefined}
               title={confirming ? t("payment.confirmingLeaveBlocked") : undefined}
               onClick={requestCancel}
             >

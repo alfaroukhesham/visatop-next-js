@@ -42,12 +42,14 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   }
   const sessionEpoch = useRef(0);
   const skipResume = useRef(false);
+  const cancelInFlight = useRef(false);
   const [embeddedUrl, setEmbeddedUrl] = useState<string | null>(null);
   const [fincraInline, setFincraInline] = useState<TFincraInlineCheckoutData | null>(null);
   const [fincraHostedUrl, setFincraHostedUrl] = useState<string | null>(null);
   const [fincraResume, setFincraResume] = useState(false);
   const [fincraFrameOpen, setFincraFrameOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [cancelLocked, setCancelLocked] = useState(false);
   const [showPaddleRetry, setShowPaddleRetry] = useState(false);
   const draft = useApplicationDraft(applicationId);
   const app = draft.app;
@@ -89,6 +91,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   }, [app?.paymentStatus, goToSubmitted]);
 
   useEffect(() => {
+    if (cancelInFlight.current) return;
     if (app?.paymentStatus !== "checkout_created") {
       skipResume.current = false;
       return;
@@ -260,15 +263,19 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   }, [quote, t]);
 
   const cancelOpenCheckout = useCallback(async (): Promise<boolean> => {
-    sessionEpoch.current += 1;
+    if (cancelInFlight.current) return false;
+    cancelInFlight.current = true;
+    const epoch = ++sessionEpoch.current;
     skipResume.current = true;
     const urlToRestore = embeddedUrl;
     const restoreZiina = () => {
+      if (sessionEpoch.current !== epoch) return;
       skipResume.current = false;
       if (urlToRestore) setEmbeddedUrl(urlToRestore);
     };
     flushSync(() => {
       setEmbeddedUrl(null);
+      setCancelLocked(true);
     });
     let cancelled = false;
     try {
@@ -276,6 +283,11 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     } catch (error) {
       restoreZiina();
       throw error;
+    } finally {
+      if (sessionEpoch.current === epoch) {
+        cancelInFlight.current = false;
+        setCancelLocked(false);
+      }
     }
     if (!cancelled) {
       restoreZiina();
@@ -430,6 +442,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
         onEditFincraDetails={onEditFincraDetails}
         onTryFincraAgain={onTryFincraAgain}
         confirming={confirming}
+        cancelLocked={cancelLocked}
         sessionLoading={sessionLoading}
         showPaddleRetry={app.paymentStatus === "checkout_created" && showPaddleRetry}
         onLeaveCheckout={cancelOpenCheckout}

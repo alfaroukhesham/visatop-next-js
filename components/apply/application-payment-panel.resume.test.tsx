@@ -10,6 +10,7 @@ const harness = vi.hoisted(() => ({
   cancelCheckout: vi.fn(async () => true),
   setCheckoutSessionOpen: vi.fn(),
   registeredCancel: null as null | (() => Promise<boolean> | boolean),
+  paymentStatus: "checkout_created",
 }));
 
 vi.mock("next/navigation", () => ({
@@ -47,7 +48,7 @@ vi.mock("@/components/apply/draft/use-application-draft", () => ({
   useApplicationDraft: () => ({
     app: {
       id: "app-1",
-      paymentStatus: "checkout_created",
+      paymentStatus: harness.paymentStatus,
       isGuest: true,
       guestEmail: "ada@mail.com",
       applicant: {
@@ -103,6 +104,7 @@ describe("ApplicationPaymentPanel resume", () => {
     harness.cancelCheckout.mockReset();
     harness.cancelCheckout.mockResolvedValue(true);
     harness.registeredCancel = null;
+    harness.paymentStatus = "checkout_created";
     harness.setCheckoutSessionOpen.mockReset();
   });
 
@@ -177,5 +179,90 @@ describe("ApplicationPaymentPanel resume", () => {
       resolveCancel(true);
       await pending;
     });
+  });
+
+  it("ignores a repeat cancel and does not restore Ziina after the in-flight cancel releases checkout", async () => {
+    const resolvers: Array<(value: boolean) => void> = [];
+    harness.cancelCheckout.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              ok: true,
+              meta: { requestId: "req-ziina" },
+              data: { kind: "open", embeddedUrl: "https://pay.ziina.com/embed/abc" },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<ApplicationPaymentPanel applicationId="app-1" />);
+    const cancel = await screen.findByRole("button", { name: "payment.cancelAndReset" });
+    await user.click(cancel);
+    expect(cancel).toBeDisabled();
+    expect(screen.queryByTitle("payment.iframeTitle")).not.toBeInTheDocument();
+    expect(resolvers).toHaveLength(1);
+
+    const repeat = harness.registeredCancel?.();
+    expect(resolvers).toHaveLength(1);
+    await expect(repeat).resolves.toBe(false);
+
+    const pending = harness.cancelCheckout.mock.results[0]?.value as Promise<boolean>;
+    await act(async () => {
+      resolvers[0]?.(true);
+      await pending;
+    });
+    expect(screen.queryByTitle("payment.iframeTitle")).not.toBeInTheDocument();
+  });
+
+  it("does not resume Ziina while cancel is in flight before checkout_created", async () => {
+    let resolveCancel: (value: boolean) => void = () => undefined;
+    harness.cancelCheckout.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveCancel = resolve;
+        }),
+    );
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: true,
+            meta: { requestId: "req-ziina" },
+            data: { kind: "open", embeddedUrl: "https://pay.ziina.com/embed/abc" },
+          }),
+          { status: 200 },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    const view = render(<ApplicationPaymentPanel applicationId="app-1" />);
+    expect(await screen.findByTitle("payment.iframeTitle")).toBeInTheDocument();
+    const fetchesBeforeCancel = fetchMock.mock.calls.length;
+
+    harness.paymentStatus = "unpaid";
+    view.rerender(<ApplicationPaymentPanel applicationId="app-1" />);
+    expect(screen.getByTitle("payment.iframeTitle")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "payment.cancelAndReset" }));
+    expect(screen.queryByTitle("payment.iframeTitle")).not.toBeInTheDocument();
+
+    harness.paymentStatus = "checkout_created";
+    view.rerender(<ApplicationPaymentPanel applicationId="app-1" />);
+    expect(fetchMock.mock.calls.length).toBe(fetchesBeforeCancel);
+    expect(screen.queryByTitle("payment.iframeTitle")).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveCancel(true);
+    });
+    expect(screen.queryByTitle("payment.iframeTitle")).not.toBeInTheDocument();
   });
 });
