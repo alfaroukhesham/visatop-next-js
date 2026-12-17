@@ -1654,6 +1654,7 @@ const StartApplicationFormClient: FC<IStartApplicationFormProps> = ({
           ) : null}
           {showEmailContinue ? (
             <ClientButton
+              key="apply-email-submit"
               type="submit"
               brand="cta"
               disabled={submitting || loadingList}
@@ -1670,10 +1671,14 @@ const StartApplicationFormClient: FC<IStartApplicationFormProps> = ({
             </ClientButton>
           ) : (
             <ClientButton
+              key="apply-step-continue"
               type="button"
               brand="cta"
               className={APPLY_PRIMARY_CTA_CLASS}
-              onClick={() => setApplyStep(showListContinue && partyEnabled ? "travellers" : "email")}
+              onClick={(event) => {
+                event.preventDefault();
+                setApplyStep(showListContinue && partyEnabled ? "travellers" : "email");
+              }}
             >
               {t("start.continue")}
             </ClientButton>
