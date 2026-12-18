@@ -21,6 +21,16 @@ describe("Fincra admin attention copy", () => {
     );
   });
 
+  it("names a partial Stripe refund on the application banner without calling it a full refund", () => {
+    const banner = formatFincraAdminAttentionBanner({
+      reason: "stripe_partial_refund",
+      details: null,
+    });
+    expect(banner.title).toMatch(/partial/i);
+    expect(banner.title).not.toMatch(/full refund/i);
+    expect(banner.body).toMatch(/stays paid/i);
+  });
+
   it("surfaces extra collection and paid-after-cancel reasons on the banner", () => {
     expect(
       formatFincraAdminAttentionBanner({

@@ -27,6 +27,10 @@ import { FincraInlineCheckout } from "../fincra-inline-checkout";
 import { FincraPaymentPanel } from "../fincra-payment-panel";
 import { ZiinaEmbeddedCheckout } from "../ziina-embedded-checkout";
 import { PaymentWhatsAppHelp } from "../payment-whatsapp-help";
+import { PaymentProviderChoice, type TPaymentChoiceSelection } from "../payment-provider-choice";
+import { StripeEmbeddedCheckoutMount } from "../stripe-embedded-checkout";
+import { apiHref } from "@/lib/app-href";
+import { checkoutErrorToUserMessage } from "@/lib/payments/checkout-client-messages";
 import type { TFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
 import { formatLocalCheckoutCurrencyName } from "@/lib/payments/local-checkout-config";
 import { cn } from "@/lib/utils";
@@ -44,6 +48,7 @@ type CheckoutHandlers = {
   onSuccess: () => void;
   onStartCheckoutTimer: () => void;
   onError: (msg: string) => void;
+  onStripeSession?: (session: { clientSecret: string; publishableKey: string; currency: string }) => void;
 };
 
 interface IDraftPaymentSectionProps {
@@ -68,6 +73,8 @@ interface IDraftPaymentSectionProps {
   onEditFincraDetails?: () => void;
   onTryFincraAgain?: () => void;
   confirming: boolean;
+  /** True while checkout-cancel is in flight. Disables Cancel without the confirming copy. */
+  cancelLocked?: boolean;
   sessionLoading: boolean;
   showPaddleRetry: boolean;
   payBlocked?: boolean;
@@ -81,6 +88,10 @@ interface IDraftPaymentSectionProps {
   onPrevious?: () => void;
   /** Cancels the open checkout via the existing endpoint. False keeps the customer on this step. */
   onLeaveCheckout?: () => Promise<boolean>;
+  stripeSession?: { clientSecret: string; publishableKey: string } | null;
+  stripeHold?: { currency: string } | null;
+  ziinaHold?: { currency: string } | null;
+  onPaymentCurrencyChange?: (currency: string) => void;
 }
 
 export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
@@ -102,6 +113,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   onEditFincraDetails,
   onTryFincraAgain,
   confirming,
+  cancelLocked = false,
   sessionLoading,
   showPaddleRetry,
   payBlocked = false,
@@ -114,6 +126,10 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   onCheckoutStarted,
   onPrevious,
   onLeaveCheckout,
+  stripeSession = null,
+  stripeHold = null,
+  ziinaHold = null,
+  onPaymentCurrencyChange,
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
@@ -189,7 +205,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     setLeaveOpen(true);
   };
   const requestCancel = () => {
-    if (confirming) return;
+    if (confirming || cancelLocked) return;
     onCancelCheckout();
   };
   const confirmLeave = async () => {
@@ -294,6 +310,136 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     </div>
   );
 
+  const hasChoices = (app.paymentChoices?.length ?? 0) > 0;
+  const placeChoice = async (selection: TPaymentChoiceSelection) => {
+    onPayingChange?.(true);
+    try {
+      const res = await fetch(apiHref("/checkout"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          applicationId,
+          termsAccepted: true,
+          paymentProvider: selection.provider,
+          paymentCurrency: selection.currency,
+        }),
+      });
+      if (!res.ok) {
+        let message = t("checkout.errors.failedDot");
+        try {
+          const raw = await res.text();
+          const envelope = raw
+            ? (JSON.parse(raw) as { error?: { code?: string; message?: string; details?: { reason?: string } } })
+            : {};
+          message = checkoutErrorToUserMessage(envelope.error, t);
+        } catch {
+          message = t("checkout.errors.failedDot");
+        }
+        throw new Error(message);
+      }
+      const raw = await res.text();
+      const envelope = raw
+        ? (JSON.parse(raw) as {
+            ok?: boolean;
+            data?: {
+              provider?: string;
+              clientSecret?: string;
+              publishableKey?: string;
+              status?: string;
+              embeddedUrl?: string;
+            };
+            error?: { code?: string; message?: string; details?: { reason?: string } };
+          })
+        : {};
+      if (!envelope.ok || !envelope.data) {
+        throw new Error(checkoutErrorToUserMessage(envelope.error, t));
+      }
+      onCheckoutStarted?.();
+      const data = envelope.data;
+      if (data.provider === "stripe" && data.status === "complete") {
+        checkout.onSuccess();
+        return;
+      }
+      if (data.provider === "stripe" && data.clientSecret && data.publishableKey) {
+        checkout.onStripeSession?.({
+          clientSecret: data.clientSecret,
+          publishableKey: data.publishableKey,
+          currency: selection.currency,
+        });
+        return;
+      }
+      if (data.provider === "ziina" && data.embeddedUrl) {
+        onDismissCheckoutError();
+        checkout.onZiinaEmbedded(data.embeddedUrl);
+        return;
+      }
+      throw new Error(checkoutErrorToUserMessage(envelope.error, t));
+    } catch (err: unknown) {
+      checkout.onError(err instanceof Error ? err.message : t("checkout.errors.failedDot"));
+    } finally {
+      onPayingChange?.(false);
+    }
+  };
+  const backFromChoice = () => {
+    const sessionOpen = Boolean(stripeSession) || Boolean(embeddedUrl) || app.paymentStatus === "checkout_created";
+    if (!sessionOpen) {
+      onPrevious?.();
+      return;
+    }
+    void (async () => {
+      const ok = onLeaveCheckout ? await onLeaveCheckout() : false;
+      if (!ok) checkout.onError(t("payment.leaveCheckoutFailed"));
+    })();
+  };
+  const choiceCard = hasChoices ? (
+    <PaymentProviderChoice
+      choices={app.paymentChoices ?? []}
+      termsAccepted={termsAccepted}
+      onTermsAcceptedChange={onTermsAcceptedChange}
+      termsError={termsError}
+      onTermsError={onTermsError}
+      confirming={confirming}
+      resume={Boolean(stripeHold) && !stripeSession}
+      cancelLocked={cancelLocked}
+      lockedSelection={
+        stripeHold
+          ? { provider: "stripe", currency: stripeHold.currency }
+          : ziinaHold
+            ? {
+                provider: "ziina",
+                currency:
+                  ziinaHold.currency ||
+                  (app.paymentChoices ?? []).find((choice) => choice.provider === "ziina")?.defaultCurrency ||
+                  "USD",
+              }
+            : null
+      }
+      stripeForm={
+        stripeSession ? (
+          <StripeEmbeddedCheckoutMount
+            clientSecret={stripeSession.clientSecret}
+            publishableKey={stripeSession.publishableKey}
+          />
+        ) : null
+      }
+      ziinaForm={
+        embeddedUrl ? (
+          <ZiinaEmbeddedCheckout
+            embeddedUrl={embeddedUrl}
+            applicationId={applicationId}
+            confirming={confirming}
+            onCompleted={checkout.onZiinaCompleted}
+            onFailed={checkout.onZiinaFailed}
+            onCanceled={checkout.onZiinaCanceled}
+          />
+        ) : null
+      }
+      onPlaceOrder={(selection) => void placeChoice(selection)}
+      onBack={backFromChoice}
+      onSelectionChange={(selection) => onPaymentCurrencyChange?.(selection.currency)}
+    />
+  ) : null;
+
   return (
     <section
       ref={sectionRef}
@@ -307,7 +453,14 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         </div>
       )}
 
-      {showUnpaidPay && (
+      {showUnpaidPay && hasChoices ? (
+        <div className="space-y-4">
+          {checkoutError ? <CheckoutErrorAlert message={checkoutError} /> : null}
+          {choiceCard}
+        </div>
+      ) : null}
+
+      {showUnpaidPay && !hasChoices && (
         <div className="space-y-4 rounded-[12px] border-2 border-primary bg-primary/5 p-5 shadow-[0_8px_32px_rgba(1,32,49,0.08)] sm:p-6">
           <h2 tabIndex={-1} className="font-heading text-base! font-semibold md:text-lg!">{t("payment.initiatePaymentTitle")}</h2>
           <p className="text-sm text-muted-foreground">
@@ -336,7 +489,14 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         </FincraPaymentPanel>
       ) : null}
 
-      {showCheckoutCard && !showPaymentFrame && (
+      {showCheckoutCard && !showPaymentFrame && hasChoices ? (
+        <div className="space-y-4">
+          {checkoutError ? <CheckoutErrorAlert message={checkoutError} /> : null}
+          {choiceCard}
+        </div>
+      ) : null}
+
+      {showCheckoutCard && !showPaymentFrame && !hasChoices && (
         <div className="space-y-6 rounded-[12px] border-2 border-primary bg-primary/5 p-5 shadow-[0_8px_32px_rgba(1,32,49,0.08)] sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -371,7 +531,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
             </p>
           ) : null}
 
-          {embeddedUrl ? (
+          {embeddedUrl && !hasChoices ? (
             <ZiinaEmbeddedCheckout
               embeddedUrl={embeddedUrl}
               applicationId={applicationId}
@@ -440,8 +600,8 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
               type="button"
               variant="ghost"
               className="text-secondary hover:bg-accent hover:text-secondary h-11 min-h-11 w-fit max-w-full justify-start self-start px-0 text-base font-medium underline decoration-secondary/50 underline-offset-4"
-              disabled={confirming}
-              aria-disabled={confirming || undefined}
+              disabled={confirming || cancelLocked}
+              aria-disabled={confirming || cancelLocked || undefined}
               title={confirming ? t("payment.confirmingLeaveBlocked") : undefined}
               onClick={requestCancel}
             >

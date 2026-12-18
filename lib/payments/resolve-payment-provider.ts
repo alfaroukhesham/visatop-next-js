@@ -2,7 +2,7 @@ import { getAppOrigin } from "@/lib/app-url";
 import { logger } from "@/lib/logger";
 
 export type ActivePaymentProvider = "paddle" | "ziina";
-export type CheckoutPaymentProvider = ActivePaymentProvider | "fincra";
+export type CheckoutPaymentProvider = ActivePaymentProvider | "fincra" | "stripe";
 
 /** Ziina webhook source IPs (docs.ziina.com/api-reference/webhook/index). */
 export const ZIINA_WEBHOOK_SOURCE_IPS = new Set<string>([
@@ -93,6 +93,29 @@ export const parseFincraFeeBearer = (raw: string | undefined): FincraFeeBearer =
   const v = raw?.trim().toLowerCase();
   if (v === "customer") return "customer";
   return "business";
+};
+
+export type StripeServerConfig = {
+  secretKey: string;
+  publishableKey: string;
+  webhookSecret: string;
+};
+
+export const STRIPE_ENV_NAMES = ["STRIPE_SECRET_KEY", "STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET"] as const;
+
+export const stripeMissingEnvNames = (): string[] =>
+  STRIPE_ENV_NAMES.filter((name) => !process.env[name]?.trim());
+
+export const getStripeServerConfig = (): StripeServerConfig => {
+  const missing = stripeMissingEnvNames();
+  if (missing.length > 0) {
+    throw new Error(`Stripe is not configured (missing ${missing.join(", ")})`);
+  }
+  return {
+    secretKey: process.env.STRIPE_SECRET_KEY!.trim(),
+    publishableKey: process.env.STRIPE_PUBLISHABLE_KEY!.trim(),
+    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET!.trim(),
+  };
 };
 
 export const getFincraServerConfig = (): FincraServerConfig => {

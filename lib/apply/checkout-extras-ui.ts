@@ -27,6 +27,8 @@ export type TClientAvailableExtra = {
   descriptionI18n: Record<string, string>;
   promiseI18n: Record<string, string> | null;
   termsUrl: string | null;
+  /** Stored prices in minor units. Absent prices are not converted from another currency. */
+  prices?: ReadonlyArray<{ currency: string; amountMinor: string }>;
 };
 
 export type TClientQuotePreview = {

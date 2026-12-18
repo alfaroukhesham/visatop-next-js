@@ -234,12 +234,11 @@ describe("DraftPaymentSection terms error", () => {
     expect(previous).toBeDisabled();
     expect(previous).toHaveAttribute("aria-disabled", "true");
     expect(previous).toHaveAttribute("title", "Confirming your payment…");
-    const statuses = screen.getAllByRole("status", { hidden: true });
-    expect(statuses).toHaveLength(1);
-    expect(statuses[0]).toHaveTextContent("Confirming your payment…");
-    expect(statuses[0]).toHaveAttribute("aria-live", "polite");
-    expect(statuses[0].closest(".border-primary")).toContainElement(statuses[0]);
-    expect(previous.parentElement).not.toContainElement(statuses[0]);
+    const confirmingStatus = screen.getByText("Confirming your payment…");
+    expect(confirmingStatus).toHaveAttribute("role", "status");
+    expect(confirmingStatus).toHaveAttribute("aria-live", "polite");
+    expect(confirmingStatus.closest(".border-primary")).toContainElement(confirmingStatus);
+    expect(previous.parentElement).not.toContainElement(confirmingStatus);
     expect(screen.queryByText(/with our servers/i)).not.toBeInTheDocument();
     expect(screen.queryByText("checkout.confirmingWithServers")).not.toBeInTheDocument();
     const reset = screen.getByRole("button", { name: "Cancel & Reset", hidden: true });

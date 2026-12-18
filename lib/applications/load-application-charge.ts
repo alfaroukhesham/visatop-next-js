@@ -13,6 +13,7 @@ import {
 import { parseQuoteCurrency } from "@/lib/pricing/catalog-currency";
 import { resolveCheckoutOfferDecision } from "@/lib/payments/resolve-checkout-provider";
 import { getActivePaymentProvider } from "@/lib/payments/resolve-payment-provider";
+import { loadPublicPaymentChoices } from "@/lib/payments/load-applicant-payment-choices";
 
 /** Paid payment first, else the latest locked checkout quote. */
 export const loadLatestApplicationCharge = async (
@@ -68,7 +69,7 @@ export const loadCheckoutOffer = async (
   });
   if (!offer.ok) {
     return {
-      provider: getActivePaymentProvider(),
+      provider: "stripe",
       currency: parseQuoteCurrency(row.catalogCurrency),
     };
   }
@@ -79,9 +80,10 @@ export const toPublicApplicationWithCharge = async (
   row: InferSelectModel<typeof application>,
   t?: (key: string) => string,
 ) => {
-  const { charge, checkoutOffer } = await withSystemDbActor(async (tx) => ({
+  const { charge, checkoutOffer, paymentChoices } = await withSystemDbActor(async (tx) => ({
     charge: await loadLatestApplicationCharge(tx, row.id),
     checkoutOffer: await loadCheckoutOffer(tx, row),
+    paymentChoices: await loadPublicPaymentChoices(tx, row),
   }));
-  return toPublicApplication(row, charge, t, checkoutOffer);
+  return toPublicApplication(row, charge, t, checkoutOffer, paymentChoices);
 };

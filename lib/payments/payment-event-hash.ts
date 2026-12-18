@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 
-export type PaymentEventHashProvider = "paddle" | "ziina" | "fincra";
+export type PaymentEventHashProvider = "paddle" | "ziina" | "fincra" | "stripe";
 
 /**
  * Dedupe key for `payment_event.payload_hash` (spec §5.3).

@@ -7,7 +7,7 @@ import { isFincraEnabled, parseFincraFeeBearer } from "./resolve-payment-provide
 import { parseQuoteCurrency } from "@/lib/pricing/catalog-currency";
 
 describe("resolveCheckoutProviderDecision", () => {
-  it("routes Nigerian applications with stored NGN prices to Fincra when NGN is selected", () => {
+  it("routes Nigerian applications with stored NGN prices to Stripe when NGN is selected", () => {
     const d = resolveCheckoutProviderDecision({
       nationalityCode: "NG",
       hasStoredLocalPriceForEveryMember: true,
@@ -17,13 +17,13 @@ describe("resolveCheckoutProviderDecision", () => {
       fincraEnabled: true,
     });
     expect(d).toEqual({
-      provider: "fincra",
+      provider: "stripe",
       quoteCurrency: "NGN",
       fincraSkippedMissingLocalPrice: false,
     });
   });
 
-  it("routes South African applications with stored ZAR prices to Fincra when ZAR is selected", () => {
+  it("routes South African applications with stored ZAR prices to Stripe when ZAR is selected", () => {
     const d = resolveCheckoutProviderDecision({
       nationalityCode: "ZA",
       hasStoredLocalPriceForEveryMember: true,
@@ -33,13 +33,13 @@ describe("resolveCheckoutProviderDecision", () => {
       fincraEnabled: true,
     });
     expect(d).toEqual({
-      provider: "fincra",
+      provider: "stripe",
       quoteCurrency: "ZAR",
       fincraSkippedMissingLocalPrice: false,
     });
   });
 
-  it("falls back to the default provider when local prices are missing", () => {
+  it("keeps Stripe in the display currency when local prices are missing", () => {
     const d = resolveCheckoutProviderDecision({
       nationalityCode: "ng",
       hasStoredLocalPriceForEveryMember: false,
@@ -49,13 +49,13 @@ describe("resolveCheckoutProviderDecision", () => {
       fincraEnabled: true,
     });
     expect(d).toEqual({
-      provider: "paddle",
+      provider: "stripe",
       quoteCurrency: "AED",
       fincraSkippedMissingLocalPrice: true,
     });
   });
 
-  it("keeps the default provider for non-configured nationality even when Fincra is on", () => {
+  it("uses Stripe for a nationality without a local checkout currency", () => {
     const d = resolveCheckoutProviderDecision({
       nationalityCode: "IN",
       hasStoredLocalPriceForEveryMember: true,
@@ -64,25 +64,25 @@ describe("resolveCheckoutProviderDecision", () => {
       defaultProvider: "ziina",
       fincraEnabled: true,
     });
-    expect(d.provider).toBe("ziina");
+    expect(d.provider).toBe("stripe");
     expect(d.quoteCurrency).toBe("USD");
     expect(d.fincraSkippedMissingLocalPrice).toBe(false);
   });
 
-  it("does not offer Fincra when the flag is off", () => {
+  it("does not offer Fincra for a new Nigerian checkout even when the flag is on", () => {
     const d = resolveCheckoutProviderDecision({
       nationalityCode: "NG",
       hasStoredLocalPriceForEveryMember: true,
       displayCurrency: "USD",
       selectedCurrency: "NGN",
       defaultProvider: "ziina",
-      fincraEnabled: false,
+      fincraEnabled: true,
     });
-    expect(d.provider).toBe("ziina");
-    expect(d.quoteCurrency).toBe("USD");
+    expect(d.provider).toBe("stripe");
+    expect(d.quoteCurrency).toBe("NGN");
   });
 
-  it("keeps Paddle/Ziina when a configured applicant selected a global currency", () => {
+  it("uses Stripe when a configured applicant selected a global currency", () => {
     const d = resolveCheckoutProviderDecision({
       nationalityCode: "NG",
       hasStoredLocalPriceForEveryMember: true,
@@ -92,13 +92,13 @@ describe("resolveCheckoutProviderDecision", () => {
       fincraEnabled: true,
     });
     expect(d).toEqual({
-      provider: "paddle",
+      provider: "stripe",
       quoteCurrency: "USD",
       fincraSkippedMissingLocalPrice: false,
     });
   });
 
-  it("keeps the default provider when ZA selects USD", () => {
+  it("uses Stripe when ZA selects USD", () => {
     const d = resolveCheckoutProviderDecision({
       nationalityCode: "ZA",
       hasStoredLocalPriceForEveryMember: true,
@@ -107,7 +107,7 @@ describe("resolveCheckoutProviderDecision", () => {
       defaultProvider: "ziina",
       fincraEnabled: true,
     });
-    expect(d.provider).toBe("ziina");
+    expect(d.provider).toBe("stripe");
     expect(d.quoteCurrency).toBe("USD");
   });
 });
@@ -125,7 +125,7 @@ describe("decideCheckoutProviderFromContext", () => {
     { code: "ZAR", kind: "local" as const },
   ];
 
-  it("selects Fincra when NGN is allowed and stored", () => {
+  it("selects Stripe when NGN is allowed and stored", () => {
     const r = decideCheckoutProviderFromContext({
       nationalityCode: "NG",
       selectedCurrency: "NGN",
@@ -136,11 +136,11 @@ describe("decideCheckoutProviderFromContext", () => {
     });
     expect(r).toEqual({
       ok: true,
-      decision: { provider: "fincra", quoteCurrency: "NGN", fincraSkippedMissingLocalPrice: false },
+      decision: { provider: "stripe", quoteCurrency: "NGN", fincraSkippedMissingLocalPrice: false },
     });
   });
 
-  it("selects Fincra when ZAR is allowed and stored", () => {
+  it("selects Stripe when ZAR is allowed and stored", () => {
     const r = decideCheckoutProviderFromContext({
       nationalityCode: "ZA",
       selectedCurrency: "ZAR",
@@ -151,7 +151,7 @@ describe("decideCheckoutProviderFromContext", () => {
     });
     expect(r).toEqual({
       ok: true,
-      decision: { provider: "fincra", quoteCurrency: "ZAR", fincraSkippedMissingLocalPrice: false },
+      decision: { provider: "stripe", quoteCurrency: "ZAR", fincraSkippedMissingLocalPrice: false },
     });
   });
 

@@ -3,12 +3,14 @@ import type { TFincraHostedCheckoutData, TFincraInlineCheckoutData } from "@/lib
 export type CheckoutSessionData =
   | { provider: "paddle"; transactionId: string; clientToken: string }
   | { provider: "ziina"; embeddedUrl: string }
+  | { provider: "stripe"; clientSecret: string; publishableKey: string }
+  | { provider: "stripe"; status: "complete" }
   | TFincraInlineCheckoutData
   | TFincraHostedCheckoutData
   | { provider: "fincra"; mode: "paid" };
 
 export type TZiinaCheckoutSession =
-  | { kind: "open"; embeddedUrl: string }
+  | { kind: "open"; embeddedUrl: string; currency?: string }
   | { kind: "none" }
   | { kind: "paid" }
   | { kind: "confirming" }
@@ -19,4 +21,5 @@ export type TZiinaCheckoutSession =
 export type TResumeCheckoutSession =
   | TZiinaCheckoutSession
   | { kind: "fincra_redirect"; redirectUrl: string }
-  | { kind: "fincra_inline"; checkout: TFincraInlineCheckoutData };
+  | { kind: "fincra_inline"; checkout: TFincraInlineCheckoutData }
+  | { kind: "stripe_summary"; provider: "stripe"; currency: string };

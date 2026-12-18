@@ -7,6 +7,7 @@ import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i1
 import { ExtrasBreakdown, type TExtrasVisaNameInput } from "@/components/apply/extras-breakdown";
 import { ProcessingSpeedLine } from "@/components/apply/processing-speed-line";
 import { useCheckoutQuoteOptional } from "@/components/apply/checkout-quote-provider";
+import { usePaymentDisplayCurrency } from "@/components/apply/payment-display-currency";
 import {
   extraByKey,
   formatArrivalDate,
@@ -21,16 +22,20 @@ interface IPayOrderSummaryProps {
   visaNames: readonly TExtrasVisaNameInput[];
   /** Screenshot fixture. The payment page leaves this unset and uses the live quote. */
   previewOverride?: TClientQuotePreview | null;
+  /** The payment page shows the visa total in the summary card instead. */
+  showLineItems?: boolean;
 }
 
 export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
   applicationId,
   visaNames,
   previewOverride,
+  showLineItems = true,
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
   const quote = useCheckoutQuoteOptional();
+  const displayCurrency = usePaymentDisplayCurrency();
   const preview = previewOverride ?? quote?.preview ?? null;
   if (!preview) return null;
   const offered = insuranceStepOffered(preview);
@@ -47,6 +52,17 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
     : t("extras.notSet");
   const arrivalLabel = `${t("extras.arrivalLabel")}${locale === "fr" ? "\u00a0:" : ":"}`;
   const changeExtras = offered ? <ChangeExtras href={extrasHref} locked={locked} /> : null;
+  const selectedCurrency = displayCurrency?.currency?.trim().toUpperCase() ?? "";
+  const selectedTotal =
+    selectedCurrency && selectedCurrency !== preview.currency.toUpperCase()
+      ? displayCurrency?.total
+      : null;
+  const selectedTotalText =
+    selectedTotal && selectedTotal.currency.toUpperCase() === selectedCurrency ? selectedTotal.text : null;
+  const totalText =
+    selectedCurrency && selectedCurrency !== preview.currency.toUpperCase()
+      ? selectedTotalText
+      : formatMinorAmount(preview.totalAmountMinor, preview.currency, locale, "code");
 
   return (
     <section aria-labelledby="pay-order-title" className="space-y-4" data-testid="pay-order">
@@ -61,6 +77,7 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
       ) : null}
       <div className="border-border bg-card rounded-[12px] border p-4 shadow-[0_4px_20px_rgba(0,0,0,0.06)] sm:p-5">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm lg:max-w-md lg:grid-cols-[auto_1fr] lg:gap-x-3">
+          {showLineItems ? (
           <div className="col-span-2 lg:hidden" data-testid="pay-order-lines">
             <ExtrasBreakdown
               preview={preview}
@@ -73,6 +90,7 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
               omitTotal
             />
           </div>
+          ) : null}
           {offered ? (
             <div className="col-span-2 lg:contents" data-testid="pay-order-extras">
               <span className="text-muted-foreground hidden lg:block">{t("extras.recap.insurance")}</span>
@@ -97,11 +115,11 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
           <span className="text-foreground text-end lg:text-start">
             <bdi>{dateLabel}</bdi>
           </span>
-          <div className="col-span-2 space-y-2 lg:hidden" data-testid="pay-order-total">
+          <div className="col-span-2 space-y-2 min-[1025px]:hidden" data-testid="pay-order-total">
             <div className="border-border flex min-h-6 items-baseline justify-between gap-3 border-t pt-3 text-sm">
               <p className="text-foreground font-bold">{t("extras.recap.total")}</p>
               <p className="text-foreground shrink-0 text-end text-base font-bold tabular-nums">
-                <bdi>{formatMinorAmount(preview.totalAmountMinor, preview.currency, locale, "code")}</bdi>
+                {totalText ? <bdi>{totalText}</bdi> : null}
               </p>
             </div>
             {quote?.updating ? (

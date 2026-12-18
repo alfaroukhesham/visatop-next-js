@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ApplyTwoColumn } from "@/components/apply/apply-two-column";
 import { CheckoutOrderRecap } from "@/components/apply/checkout-order-recap";
 import { CheckoutQuoteProvider } from "@/components/apply/checkout-quote-provider";
+import { PaymentDisplayCurrencyProvider } from "@/components/apply/payment-display-currency";
 import { PayOrderSummary } from "@/components/apply/pay-order-summary";
 import { ApplicationPaymentPanel } from "@/components/apply/application-payment-panel";
 import { loadApplicationRowForRequest } from "@/lib/applications/load-application-row-for-request";
@@ -64,11 +65,13 @@ const ApplyApplicationPaymentPage = async ({ params }: IApplyApplicationPaymentP
       applicationId={id}
       initialPreview={quotePreview.ok ? (quotePreview.preview as TClientQuotePreview) : null}
     >
+      <PaymentDisplayCurrencyProvider>
       <div className="max-w-6xl">
         <ApplyTwoColumn
           currentStep={offered ? 5 : 4}
           includeExtras={offered}
-          summaryFrom="lg"
+          summaryFrom="always"
+          contentFirstOnMobile
           applicationId={id}
           tripHref={trip ? `${trip}&from=payment${offered ? "&extras=1" : ""}` : null}
           detailsTravellerId={lastTravellerApplicationId(members)}
@@ -84,6 +87,7 @@ const ApplyApplicationPaymentPage = async ({ params }: IApplyApplicationPaymentP
                 trackCheckoutViewed
                 showProcessingSpeed={false}
                 showTitle={false}
+                hideTotalOnMobile
               />
             </div>
           }
@@ -97,10 +101,11 @@ const ApplyApplicationPaymentPage = async ({ params }: IApplyApplicationPaymentP
               {t("payment.subtitle")}
             </p>
           </header>
-          <PayOrderSummary applicationId={id} visaNames={visaNames} />
+          <PayOrderSummary applicationId={id} visaNames={visaNames} showLineItems={false} />
           <ApplicationPaymentPanel applicationId={id} />
         </ApplyTwoColumn>
       </div>
+      </PaymentDisplayCurrencyProvider>
     </CheckoutQuoteProvider>
   );
 };

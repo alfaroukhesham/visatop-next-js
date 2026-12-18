@@ -58,6 +58,8 @@ export type TAvailableExtraQuote = {
   descriptionI18n: Record<string, string>;
   promiseI18n: Record<string, string> | null;
   termsUrl: string | null;
+  /** Stored prices. The pay step uses the selected currency and does not convert. */
+  prices: Array<{ currency: string; amountMinor: string }>;
 };
 
 export type TQuotePreview = {
@@ -355,6 +357,10 @@ export const buildQuotePreview = (input: {
         descriptionI18n: copy?.descriptionI18n ?? {},
         promiseI18n: copy?.promiseI18n ?? null,
         termsUrl: copy?.termsUrl ?? null,
+        prices: (copy?.prices ?? []).map((price) => ({
+          currency: price.currency,
+          amountMinor: String(price.amountMinor),
+        })),
       },
     ];
   });
@@ -454,6 +460,8 @@ export const applyPartyExtrasToCheckout = async (
     members: readonly TVisaChargeLine[];
     fxSource: string | null;
     now?: Date;
+    /** False keeps the quote read-only. Checkout leaves this on so the charged extras stay stored. */
+    persist?: boolean;
   },
 ): Promise<
   | {
@@ -467,6 +475,7 @@ export const applyPartyExtrasToCheckout = async (
   | { ok: false; reason: string; message: string }
 > => {
   const now = input.now ?? new Date();
+  const persist = input.persist !== false;
   const currency = input.members[0]?.currency ?? "USD";
   const catalog = await loadCheckoutExtraCatalog(tx);
   const settings = await getTravelDateSettingsFromTx(tx);
@@ -525,6 +534,7 @@ export const applyPartyExtrasToCheckout = async (
     insuranceAvailable,
   });
   if (
+    persist &&
     insurance &&
     insuranceSelectionChanged(memberIds, storedInsurance, normalizedInsurance.map)
   ) {
@@ -553,6 +563,7 @@ export const applyPartyExtrasToCheckout = async (
   });
 
   if (
+    persist &&
     input.partyId &&
     (speed.speed !== storedSpeed || speed.source !== storedSource) &&
     (speed.speed !== null || storedSpeed !== null)

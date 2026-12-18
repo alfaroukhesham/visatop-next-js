@@ -208,6 +208,14 @@ describe("CheckoutOrderRecap lines", () => {
   });
 });
 
+describe("payment page total breakpoint", () => {
+  it("hides the side total through 1024px and shows it from 1025px", () => {
+    const source = readFileSync(join(process.cwd(), "components/apply/checkout-order-recap.tsx"), "utf8");
+    expect(source).toMatch(/hideTotalOnMobile && "max-\[1025px\]:hidden"/);
+    expect(source).not.toMatch(/hideTotalOnMobile && "max-lg:hidden"/);
+  });
+});
+
 describe("apply funnel feedback markup", () => {
   it("keeps the visa-list summary for screen readers only and drops the left Fast Track equation", () => {
     const chooser = readFileSync(join(process.cwd(), "components/apply/guided-visa-chooser.tsx"), "utf8");

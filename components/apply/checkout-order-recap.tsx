@@ -6,6 +6,7 @@ import { ClientOrderRecapSkeleton } from "@/components/client/client-loading";
 import { AllInPriceBadges } from "@/components/apply/all-in-price-badges";
 import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
 import { useCheckoutQuoteOptional } from "@/components/apply/checkout-quote-provider";
+import { usePaymentDisplayCurrency } from "@/components/apply/payment-display-currency";
 import { fetchApiEnvelope } from "@/lib/portal/fetch-envelope";
 import {
   catalogCurrencyTab,
@@ -35,7 +36,9 @@ import { ProcessingSpeedLine } from "@/components/apply/processing-speed-line";
 import type { TSettledRecap } from "@/lib/apply/charged-recap";
 import type { TCustomerMessageVars } from "@/lib/i18n/customer-messages";
 import { customerFacingServiceName } from "@/lib/apply/customer-service-name";
+import { cn } from "@/lib/utils";
 import { mixedVisaGroups, parseVisaAmountMinor } from "@/lib/apply/visa-recap-lines";
+import { partySumMinor } from "@/lib/pricing/resolve-checkout-extras";
 
 type CatalogService = {
   id: string;
@@ -149,6 +152,8 @@ interface ICheckoutOrderRecapProps {
   showProcessingSpeed?: boolean;
   /** Pay already titles the in-flow order card. Hide this copy of the same heading. */
   showTitle?: boolean;
+  /** Payment page: the mobile Total lives in the top order card. Desktop keeps this one. */
+  hideTotalOnMobile?: boolean;
 }
 
 export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
@@ -158,6 +163,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
   settled = null,
   showProcessingSpeed = true,
   showTitle = true,
+  hideTotalOnMobile = false,
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
@@ -177,8 +183,10 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
     };
   }, [badges, t]);
 
+  const displayState = usePaymentDisplayCurrency();
+  const displayCurrency = displayState?.currency ?? null;
   const currency = catalogCurrencyTab(
-    application.checkoutOffer?.currency || application.catalogCurrency || "USD",
+    displayCurrency || application.checkoutOffer?.currency || application.catalogCurrency || "USD",
   );
 
   useEffect(() => {
@@ -252,7 +260,10 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
   }, [services, members, currency]);
 
   const totalMinor = useMemo(() => {
-    if (settled || quoteState) return null;
+    const previewCurrency = quoteState?.preview?.currency ?? settled?.currency ?? null;
+    const quoteApplies =
+      !displayCurrency || (previewCurrency ?? "").toUpperCase() === displayCurrency.toUpperCase();
+    if ((settled || quoteState) && quoteApplies) return null;
     if (!services) return null;
     if (members.length <= 1) {
       return service ? priceMinorForDisplay(service, currency) : null;
@@ -264,11 +275,15 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
       sum += minor;
     }
     return sum;
-  }, [settled, quoteState, services, members, memberLines, service, currency]);
+  }, [settled, quoteState, services, members, memberLines, service, currency, displayCurrency]);
 
   const serverPreview = quoteState?.preview ?? null;
-  const usingServerQuote = settled !== null || quoteState !== null;
-  const amountCurrency = serverPreview?.currency ?? settled?.currency ?? currency;
+  const previewMatchesDisplay =
+    !displayCurrency || (serverPreview?.currency ?? settled?.currency ?? "").toUpperCase() === displayCurrency.toUpperCase();
+  const usingServerQuote = (settled !== null || quoteState !== null) && previewMatchesDisplay;
+  const amountCurrency = previewMatchesDisplay
+    ? (serverPreview?.currency ?? settled?.currency ?? currency)
+    : currency;
   const resolvedTotalMinor = usingServerQuote
     ? serverPreview
       ? BigInt(serverPreview.totalAmountMinor)
@@ -289,6 +304,17 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
     usingServerQuote
       ? formatMinorAmount(minor, amountCurrency, locale, quoteFormat)
       : (formatDisplayMinor(minor, currency) ?? "");
+  const extraAmountText = (key: TCheckoutExtraKey, quoteMinor: string, count: number): string | null => {
+    if (usingServerQuote) return formatQuote(quoteMinor);
+    const offered = (serverPreview?.availableExtras ?? []).find((extra) => extra.key === key);
+    const stored = offered?.prices?.find(
+      (price) => price.currency.toUpperCase() === (displayCurrency ?? "").toUpperCase(),
+    );
+    if (!stored || !displayCurrency) return null;
+    const summed = partySumMinor(BigInt(stored.amountMinor), offered?.chargeBasis ?? "per_traveller", count);
+    if (summed <= BigInt(0)) return null;
+    return formatMinorAmount(summed.toString(), displayCurrency, locale, "code");
+  };
   const visaAmountText = (applicationId: string, fallback: string | null): string | null => {
     if (!usingServerQuote) return fallback;
     const lines = serverPreview?.visaLines ?? settled?.visaLines ?? null;
@@ -313,14 +339,30 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
         entries: line.service?.entries,
         travelerKind: line.member.travelerKind,
       }),
-      amountMinor:
-        quoteVisaMinor(line.member.applicationId) ??
-        (line.service ? priceMinorForDisplay(line.service, currency) : null),
+      amountMinor: usingServerQuote
+        ? (quoteVisaMinor(line.member.applicationId) ??
+          (line.service ? priceMinorForDisplay(line.service, currency) : null))
+        : line.service
+          ? priceMinorForDisplay(line.service, currency)
+          : null,
     })),
   );
 
   const totalText =
     resolvedTotalMinor === null ? null : formatQuote(resolvedTotalMinor.toString());
+  const chargedTotalText =
+    !previewMatchesDisplay &&
+    displayCurrency &&
+    displayState?.total &&
+    displayState.total.currency.toUpperCase() === displayCurrency.toUpperCase()
+      ? displayState.total.text
+      : null;
+  const visibleTotalText = previewMatchesDisplay ? totalText : chargedTotalText;
+  const publishTotal = displayState?.setTotal;
+  useEffect(() => {
+    if (!previewMatchesDisplay) return;
+    publishTotal?.(totalText ? { currency: amountCurrency, text: totalText } : null);
+  }, [publishTotal, totalText, amountCurrency, previewMatchesDisplay]);
 
   useEffect(() => {
     if (resolvedTotalMinor === null) return;
@@ -385,8 +427,45 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
   };
 
   const subtotalText = price?.text ?? null;
+  const recapLineAmount = (amount: string | null) => {
+    if (amount) {
+      return (
+        <p className="text-foreground text-end text-sm font-normal tabular-nums">
+          <bdi>{amount}</bdi>
+        </p>
+      );
+    }
+    if (visibleTotalText) return null;
+    return <p className="text-muted-foreground text-end text-sm">{t("payment.totalAtCheckout")}</p>;
+  };
+  const applicantFields = (
+    <dl
+      className="text-muted-foreground grid grid-cols-[auto_1fr] items-baseline gap-x-2 gap-y-1.5 text-sm"
+      data-clarity-mask="true"
+    >
+      <dt className="font-medium text-foreground/80">{t("payment.nameLabel")}</dt>
+      <dd className="min-w-0 break-words">{recapValue(fullName)}</dd>
+      <dt className="font-medium text-foreground/80">{t("payment.emailLabel")}</dt>
+      <dd className="min-w-0 break-words">{contactEmailContent()}</dd>
+      <dt className="font-medium text-foreground/80">{t("payment.dateOfBirthLabel")}</dt>
+      <dd className="min-w-0 break-words">{recapValue(dob)}</dd>
+      <dt className="font-medium text-foreground/80">{t("payment.passportLabel")}</dt>
+      <dd className="min-w-0 break-words">
+        {passportNo ? (
+          <span className="font-mono tabular-nums">{passportNo}</span>
+        ) : recapFieldsPending ? (
+          recapPending
+        ) : (
+          notAddedYet
+        )}
+      </dd>
+    </dl>
+  );
 
-  if (services === null || (quoteState?.loading && !serverPreview && !settled)) {
+  if (
+    (services === null && !visibleTotalText) ||
+    (quoteState?.loading && !serverPreview && !settled && !visibleTotalText)
+  ) {
     return <ClientOrderRecapSkeleton />;
   }
 
@@ -404,9 +483,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
         className="border-border bg-card shadow-[0_4px_20px_rgba(0,0,0,0.06)] space-y-4 rounded-[12px] border p-4 sm:p-5"
         data-order-recap-card=""
       >
-        {loadError ? (
-          <p className="text-error text-sm">{loadError}</p>
-        ) : members.length > 1 ? (
+        {members.length > 1 ? (
           <div className="space-y-4">
             {mixedMemberGroups.length > 0
               ? mixedMemberGroups.map((group) => (
@@ -423,12 +500,8 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
                       {"\u00a0"}
                       <span className="text-muted-foreground whitespace-nowrap">{"\u00d7\u00a0"}{group.count}</span>
                     </p>
-                    {group.amountMinor !== null ? (
-                      <p className="text-foreground text-end text-sm font-normal tabular-nums">
-                        <bdi>{formatQuote(group.amountMinor.toString())}</bdi>
-                      </p>
-                    ) : (
-                      <p className="text-muted-foreground text-end text-sm">{t("payment.totalAtCheckout")}</p>
+                    {recapLineAmount(
+                      group.amountMinor !== null ? formatQuote(group.amountMinor.toString()) : null,
                     )}
                   </div>
                 ))
@@ -461,13 +534,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
                       </p>
                     ) : null}
                   </div>
-                  {amount ? (
-                    <p className="text-foreground text-end text-sm font-normal tabular-nums">
-                      <bdi>{amount}</bdi>
-                    </p>
-                  ) : (
-                    <p className="text-muted-foreground text-end text-sm">{t("payment.totalAtCheckout")}</p>
-                  )}
+                  {recapLineAmount(amount)}
                 </div>
               );
             })}
@@ -480,68 +547,51 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
                 {"\u00a0"}
                 <bdi className="text-muted-foreground whitespace-nowrap">{t("payment.quantityOne")}</bdi>
               </p>
-              {visaAmountText(application.id, subtotalText) ? (
-                <p className="text-foreground text-end text-sm font-normal tabular-nums">
-                  <bdi>{visaAmountText(application.id, subtotalText)}</bdi>
-                </p>
-              ) : (
-                <p className="text-muted-foreground text-end text-sm">{t("payment.totalAtCheckout")}</p>
-              )}
+              {recapLineAmount(visaAmountText(application.id, subtotalText))}
             </div>
-            <dl
-              className="text-muted-foreground grid grid-cols-[auto_1fr] items-baseline gap-x-2 gap-y-1.5 text-sm"
-              data-clarity-mask="true"
-            >
-              <dt className="font-medium text-foreground/80">{t("payment.nameLabel")}</dt>
-              <dd className="min-w-0 break-words">{recapValue(fullName)}</dd>
-              <dt className="font-medium text-foreground/80">{t("payment.emailLabel")}</dt>
-              <dd className="min-w-0 break-words">{contactEmailContent()}</dd>
-              <dt className="font-medium text-foreground/80">{t("payment.dateOfBirthLabel")}</dt>
-              <dd className="min-w-0 break-words">{recapValue(dob)}</dd>
-              <dt className="font-medium text-foreground/80">{t("payment.passportLabel")}</dt>
-              <dd className="min-w-0 break-words">
-                {passportNo ? (
-                  <span className="font-mono tabular-nums">{passportNo}</span>
-                ) : recapFieldsPending ? (
-                  recapPending
-                ) : (
-                  notAddedYet
-                )}
-              </dd>
-            </dl>
             {price?.isEstimate && quoteFormat === "symbol" ? (
               <p className="text-muted-foreground text-[10px] font-medium uppercase tracking-wide">
                 {t("payment.estimatedCheckoutNote")}
               </p>
             ) : null}
           </>
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            {t("payment.catalogUnavailable", { serviceId: application.serviceId })}
+        ) : null}
+        {loadError || (services !== null && !service && members.length <= 1) ? (
+          <p className="text-muted-foreground text-sm" role="alert">
+            {t("payment.catalogUnavailable")}
           </p>
-        )}
+        ) : null}
+        {members.length <= 1 ? applicantFields : null}
 
-        {extraRows.length > 0 || totalText || quoteState?.updating ? (
+        {extraRows.length > 0 || visibleTotalText || quoteState?.updating ? (
           <div className="border-border space-y-2 border-t pt-4">
-            {extraRows.map((row) => (
+            {extraRows.map((row) => {
+              const extraAmount = extraAmountText(row.key, row.amountMinor, row.count);
+              return (
+                <div
+                  key={row.key}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-sm font-normal"
+                  data-recap-line=""
+                >
+                  <p className="text-foreground min-w-0">
+                    {extraLineLabel(row.key)}
+                    {"\u00a0"}
+                    <bdi className="text-muted-foreground whitespace-nowrap">{"\u00d7\u00a0"}{row.count}</bdi>
+                  </p>
+                  {extraAmount ? (
+                    <p className="text-foreground text-end font-normal tabular-nums">
+                      <bdi>{extraAmount}</bdi>
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+            {visibleTotalText || quoteState?.updating ? (
               <div
-                key={row.key}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-sm font-normal"
-                data-recap-line=""
-              >
-                <p className="text-foreground min-w-0">
-                  {extraLineLabel(row.key)}
-                  {"\u00a0"}
-                  <bdi className="text-muted-foreground whitespace-nowrap">{"\u00d7\u00a0"}{row.count}</bdi>
-                </p>
-                <p className="text-foreground text-end font-normal tabular-nums">
-                  <bdi>{formatQuote(row.amountMinor)}</bdi>
-                </p>
-              </div>
-            ))}
-            {totalText || quoteState?.updating ? (
-              <div
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-sm"
+                className={cn(
+                  "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-sm",
+                  hideTotalOnMobile && "max-[1025px]:hidden",
+                )}
                 aria-busy={quoteState?.updating || undefined}
                 data-recap-total=""
               >
@@ -557,7 +607,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
                   ) : null}
                 </p>
                 <p className="text-foreground text-end text-base font-bold tabular-nums">
-                  {totalText ? <bdi>{totalText}</bdi> : null}
+                  {visibleTotalText ? <bdi>{visibleTotalText}</bdi> : null}
                 </p>
               </div>
             ) : null}

@@ -11,8 +11,21 @@ export type TApplicationCharge = {
   currency: string;
 };
 
+export type TPaymentChoiceCurrency = {
+  code: string;
+  /** Visa subtotal in minor units. Null when that currency has no stored price. */
+  amountMinor: string | null;
+};
+
+export type TPublicPaymentChoice = {
+  provider: "stripe" | "ziina";
+  isDefault: boolean;
+  defaultCurrency: string;
+  currencies: TPaymentChoiceCurrency[];
+};
+
 export type TCheckoutOffer = {
-  provider: "fincra" | "paddle" | "ziina";
+  provider: "fincra" | "paddle" | "ziina" | "stripe";
   currency: string;
 };
 
@@ -28,6 +41,7 @@ export function toPublicApplication(
   charge?: TApplicationCharge | null,
   t?: (key: string) => string,
   checkoutOffer?: TCheckoutOffer | null,
+  paymentChoices?: TPublicPaymentChoice[] | null,
 ) {
   const clientTracking = computeClientApplicationTracking(
     {
@@ -57,6 +71,7 @@ export function toPublicApplication(
     chargedAmountMajor: charge ? minorUnitsToMajor(charge.amountMinor) : null,
     chargedCurrency: charge?.currency?.trim().toUpperCase() || null,
     checkoutOffer: checkoutOffer ?? null,
+    paymentChoices: paymentChoices ?? null,
 
     applicant: {
       fullName: row.fullName,
