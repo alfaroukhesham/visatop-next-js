@@ -556,6 +556,32 @@ html:has([data-fincra-payment-panel]) a[data-whatsapp-fab] {
   }
 }
 
+/* Phone landscape only. Portrait and 1024x768 stay on the column rules above. */
+@media (max-width: 1024px) and (max-height: 500px) {
+  [data-apply-sticky-cta-portal],
+  [data-extras-sticky] {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  [data-apply-sticky-cta-portal] > :not([data-whatsapp-fab-dock]),
+  [data-extras-sticky] > :not([data-whatsapp-fab-dock]) {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+  }
+
+  [data-whatsapp-fab-dock] {
+    width: auto;
+    padding-top: 0;
+  }
+
+  /* RTL row places the last item on the physical left. Keep the dock on the right. */
+  html[dir="rtl"] [data-whatsapp-fab-dock] {
+    order: -1;
+  }
+}
+
 @media (min-width: 1025px) {
   [data-apply-sticky-cta-portal] {
     display: none;

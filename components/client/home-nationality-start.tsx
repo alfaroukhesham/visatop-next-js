@@ -42,6 +42,7 @@ export const HomeNationalityStart: FC = () => {
   const [catalogReloadEpoch, setCatalogReloadEpoch] = useState(0);
   const nationalitiesRef = useRef(nationalities);
   const loadingRef = useRef(loading);
+  const prefetchedNationalityCodesRef = useRef(new Set<string>());
 
   nationalitiesRef.current = nationalities;
   loadingRef.current = loading;
@@ -92,6 +93,15 @@ export const HomeNationalityStart: FC = () => {
   useEffect(() => {
     void loadNationalities();
   }, [loadNationalities]);
+
+  useEffect(() => {
+    if (!selectedCode || selectedCode.length !== 2) return;
+    if (prefetchedNationalityCodesRef.current.has(selectedCode)) return;
+    prefetchedNationalityCodesRef.current.add(selectedCode);
+    // Next 16.2.1 maps kind "full" to a full prefetch. PrefetchKind is a string enum, so the literal is asserted.
+    const kind = "full" as NonNullable<Parameters<typeof router.prefetch>[1]>["kind"];
+    router.prefetch(`/apply/start?nationality=${encodeURIComponent(selectedCode)}`, { kind });
+  }, [router, selectedCode]);
 
   const onContinue = () => {
     if (!selectedCode || selectedCode.length !== 2) return;
