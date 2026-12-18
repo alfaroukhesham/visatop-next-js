@@ -5,6 +5,7 @@ import { apiHref } from "@/lib/app-href";
 import { getAppOrigin } from "@/lib/app-url";
 import {
   fincraMissingEnvNames,
+  stripeMissingEnvNames,
   getActivePaymentProvider,
   isFincraEnabled,
   isHttpsOrigin,
@@ -33,9 +34,11 @@ export async function GET() {
     const ziinaMissing = missingEnv(["ZIINA_ACCESS_TOKEN", "ZIINA_WEBHOOK_SECRET"]);
     const paddleMissing = missingEnv(["PADDLE_API_KEY", "PADDLE_WEBHOOK_SECRET"]);
     const fincraMissing = fincraMissingEnvNames();
+    const stripeMissing = stripeMissingEnvNames();
 
     const webhookUrl = apiHref("webhooks/ziina");
     const fincraWebhookUrl = apiHref("webhooks/fincra");
+    const stripeWebhookUrl = apiHref("webhooks/stripe");
     const canRegisterZiinaWebhook = isHttpsOrigin(appOrigin);
 
     const health = await getWebhookHealthFromTx(tx);
@@ -64,10 +67,16 @@ export async function GET() {
           feeBearer: parseFincraFeeBearer(process.env.FINCRA_FEE_BEARER),
           derivedWebhookUrl: fincraWebhookUrl,
         },
+        stripe: {
+          configured: stripeMissing.length === 0,
+          missing: stripeMissing,
+          derivedWebhookUrl: stripeWebhookUrl,
+        },
         webhookHealth: {
           lastZiina: health.lastZiina,
           lastPaddle: health.lastPaddle,
           lastFincra: health.lastFincra,
+          lastStripe: health.lastStripe,
         },
       },
       { requestId },

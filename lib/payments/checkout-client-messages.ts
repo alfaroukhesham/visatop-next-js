@@ -61,7 +61,8 @@ export const checkoutErrorToUserMessage = (
       if (
         err.code === "PAYMENT_PROVIDER_ERROR" ||
         err.code === "ZIINA_UNAVAILABLE" ||
-        err.code === "FINCRA_UNAVAILABLE"
+        err.code === "FINCRA_UNAVAILABLE" ||
+        err.code === "STRIPE_UNAVAILABLE"
       ) {
         return checkoutErrorToUserMessage({ ...err, details: { reason: "provider_unavailable" } }, t);
       }
@@ -86,6 +87,7 @@ const inferReasonFromCode = (code: string | undefined): CheckoutBlockReason => {
       return "below_minimum";
     case "ZIINA_UNAVAILABLE":
     case "FINCRA_UNAVAILABLE":
+    case "STRIPE_UNAVAILABLE":
     case "SERVICE_UNAVAILABLE":
       return "provider_unavailable";
     default:

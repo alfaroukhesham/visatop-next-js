@@ -11,8 +11,8 @@ import { PaddleProviderError, paddleAdapter } from "@/lib/payments/paddle-adapte
 import {
   assertPaymentsAllowedForOrigin,
   assertPaddleServerConfigured,
-  getActivePaymentProvider,
   getFincraServerConfig,
+  getStripeServerConfig,
   getZiinaServerConfig,
   requireCheckoutAppOrigin,
 } from "@/lib/payments/resolve-payment-provider";
@@ -25,7 +25,19 @@ import {
 } from "@/lib/payments/ziina-min-amount";
 import { isTrustedZiinaEmbeddedUrl } from "@/lib/payments/ziina-embedded";
 import { peekResolvedFxRateFromTx } from "@/lib/pricing/fx-usd-aed";
-import { resolveCheckoutOfferDecision } from "@/lib/payments/resolve-checkout-provider";
+import { membersHaveStoredPricesInCurrency } from "@/lib/payments/resolve-checkout-provider";
+import {
+  listApplicantPaymentChoices,
+  selectApplicantPaymentChoice,
+} from "@/lib/payments/applicant-payment-choices";
+import { loadVisibleCatalogCurrencies } from "@/lib/catalog/load-visible-catalog-currencies";
+import { getLocalCheckoutByNationality, isStoredLocalCheckoutCurrency } from "@/lib/payments/local-checkout-config";
+import { createStripeEmbeddedCheckout, StripeProviderError } from "@/lib/payments/stripe-client";
+import { abandonStripeCheckoutLock, loadOpenStripePayment } from "@/lib/payments/stripe-checkout-lock";
+import {
+  resumeStripeLockedCheckout,
+  type TStripeLockedRetry,
+} from "@/lib/payments/stripe-checkout-session";
 import { createFincraCheckout, FincraProviderError } from "@/lib/payments/fincra-client";
 import { detectInAppBrowser, resolveFincraCheckoutMode } from "@/lib/payments/in-app-browser";
 import { fincraCheckoutReturnUrl } from "@/lib/payments/checkout-return-token";
@@ -67,6 +79,14 @@ import { createRequestLogger } from "@/lib/logger";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const isStripeLockedRetry = (value: unknown): value is TStripeLockedRetry =>
+  Boolean(
+    value &&
+      typeof value === "object" &&
+      "kind" in value &&
+      (value as { kind: unknown }).kind === "stripe_locked_retry",
+  );
+
 const isFincraLockedRetry = (value: unknown): value is TFincraLockedRetry =>
   Boolean(
     value &&
@@ -85,6 +105,14 @@ export async function POST(req: Request) {
     const applicationId =
       typeof (body as { applicationId?: unknown }).applicationId === "string"
         ? (body as { applicationId: string }).applicationId
+        : null;
+    const requestedProvider =
+      typeof (body as { paymentProvider?: unknown }).paymentProvider === "string"
+        ? (body as { paymentProvider: string }).paymentProvider
+        : null;
+    const requestedCurrency =
+      typeof (body as { paymentCurrency?: unknown }).paymentCurrency === "string"
+        ? (body as { paymentCurrency: string }).paymentCurrency
         : null;
     const inAppBrowser = detectInAppBrowser(req.headers.get("user-agent"));
     const fincraMode = resolveFincraCheckoutMode({
@@ -124,7 +152,6 @@ export async function POST(req: Request) {
       return jsonError("UNAUTHORIZED", "Cannot access application", { status, requestId });
     }
 
-    const defaultProvider = getActivePaymentProvider();
     const capiAttribution = readMetaCapiAttribution(req.headers);
 
     const runTx = async (tx: DbTransaction) => {
@@ -198,6 +225,16 @@ export async function POST(req: Request) {
           };
           return lockedRetry;
         }
+        const openStripe = await loadOpenStripePayment(tx, memberIds);
+        if (openStripe && memberLocks.every((member) => member.paymentStatus !== "paid")) {
+          const stripeRetry: TStripeLockedRetry = {
+            kind: "stripe_locked_retry",
+            paymentId: openStripe.id,
+            sessionId: openStripe.providerCheckoutId,
+            memberIds,
+          };
+          return stripeRetry;
+        }
       }
 
       if (lockedRows.length !== memberIds.length) {
@@ -231,28 +268,42 @@ export async function POST(req: Request) {
         );
       }
 
-      const offer = await resolveCheckoutOfferDecision(tx, {
+      const visibleCurrencies = await loadVisibleCatalogCurrencies(tx, primary.nationalityCode);
+      const localCheckout = getLocalCheckoutByNationality(primary.nationalityCode);
+      const hasStoredLocalPrice = localCheckout
+        ? await membersHaveStoredPricesInCurrency(
+            tx,
+            lockedRows.map((member) => ({
+              nationalityCode: member.nationalityCode,
+              serviceId: member.serviceId,
+            })),
+            localCheckout.currency,
+          )
+        : false;
+      const paymentChoices = listApplicantPaymentChoices({
         nationalityCode: primary.nationalityCode,
-        selectedCurrency: primary.catalogCurrency,
-        members: lockedRows,
-        defaultProvider,
+        visibleCurrencies,
+        hasStoredLocalPrice,
+        preferredCurrency: primary.catalogCurrency,
       });
-      if (!offer.ok) {
+      const selectedChoice = selectApplicantPaymentChoice(paymentChoices, {
+        provider: requestedProvider,
+        currency: requestedCurrency,
+      });
+      if (!selectedChoice.ok) {
         await tx.update(schema.application).set({ checkoutState: "none" }).where(inArray(schema.application.id, memberIds));
         const message =
-          offer.reason === "missing_stored_price"
-            ? "Pricing unavailable for this nationality/service/currency combination"
-            : "This currency is not available for the selected nationality.";
+          selectedChoice.reason === "no_choices"
+            ? "This currency is not available for the selected nationality."
+            : "That payment option is not available for this application.";
         return jsonError("VALIDATION_ERROR", message, {
           status: 400,
           requestId,
-          details: {
-            reason: offer.reason === "missing_stored_price" ? "pricing_unavailable" : "currency_not_allowed",
-          },
+          details: { reason: selectedChoice.reason },
         });
       }
-      const provider = offer.decision.provider;
-      const catalogCurrency = offer.decision.quoteCurrency;
+      const provider: string = selectedChoice.provider;
+      const catalogCurrency = selectedChoice.currency;
       if (provider !== "paddle") {
         await persistMetaCapiAttribution(tx, primary.id, capiAttribution);
       }
@@ -308,7 +359,7 @@ export async function POST(req: Request) {
       const quoted = await applyPartyExtrasToCheckout(tx, {
         partyId: requestedApp.partyId,
         members: lines,
-        fxSource: provider === "fincra" ? "fixed_list" : null,
+        fxSource: isStoredLocalCheckoutCurrency(catalogCurrency) ? "fixed_list" : null,
       });
       if (!quoted.ok) {
         await tx
@@ -355,7 +406,7 @@ export async function POST(req: Request) {
         amount: totalMinor,
         currency,
         status: "checkout_created",
-        fxSource: provider === "fincra" ? "fixed_list" : null,
+        fxSource: isStoredLocalCheckoutCurrency(catalogCurrency) ? "fixed_list" : null,
       });
 
       await tx
@@ -490,6 +541,73 @@ export async function POST(req: Request) {
               "[api/checkout] Fincra error",
             );
             return jsonError("FINCRA_UNAVAILABLE", e.message, {
+              status: e.httpStatus >= 500 ? 502 : e.httpStatus,
+              requestId,
+              details: { reason: "provider_unavailable" },
+            });
+          }
+          throw e;
+        }
+      }
+
+      if (provider === "stripe") {
+        let stripeCfg: ReturnType<typeof getStripeServerConfig>;
+        try {
+          stripeCfg = getStripeServerConfig();
+        } catch (e) {
+          await abandonStripeCheckoutLock(tx, {
+            memberIds,
+            paymentId,
+            reason: "not_configured",
+            failureMessage: e instanceof Error ? e.message : "Stripe is not configured",
+            requestId,
+          });
+          const msg = e instanceof Error ? e.message : "Stripe is not configured";
+          return jsonError("PAYMENT_PROVIDER_ERROR", msg, { status: 503, requestId });
+        }
+        const encId = encodeURIComponent(primary.id);
+        const returnUrl = `${appHref(`/apply/applications/${encId}/checkout/return`)}?session_id={CHECKOUT_SESSION_ID}`;
+        const customerEmail = await resolveApplicantEmailTx(tx, primary);
+        try {
+          const created = await createStripeEmbeddedCheckout({
+            secretKey: stripeCfg.secretKey,
+            amountMinor: minorUnitsToJsonSafeNumber(totalMinor),
+            currency,
+            productName: `Visa service — ${primary.nationalityCode}`,
+            returnUrl,
+            customerEmail,
+            metadata: {
+              applicationId: metadata.applicationId,
+              paymentId,
+              priceQuoteId: metadata.priceQuoteId,
+              userId: metadata.userId ?? "",
+              isGuest: metadata.isGuest,
+            },
+            idempotencyKey: paymentId,
+          });
+          await tx
+            .update(schema.payment)
+            .set({ providerCheckoutId: created.id })
+            .where(eq(schema.payment.id, paymentId));
+          return jsonOk(
+            {
+              provider: "stripe" as const,
+              clientSecret: created.clientSecret,
+              publishableKey: stripeCfg.publishableKey,
+            },
+            { requestId },
+          );
+        } catch (e) {
+          if (e instanceof StripeProviderError) {
+            await abandonStripeCheckoutLock(tx, {
+              memberIds,
+              paymentId,
+              reason: "provider_unavailable",
+              failureMessage: e.message,
+              requestId,
+            });
+            log.error({ message: e.message, httpStatus: e.httpStatus }, "[api/checkout] Stripe error");
+            return jsonError("STRIPE_UNAVAILABLE", e.message, {
               status: e.httpStatus >= 500 ? 502 : e.httpStatus,
               requestId,
               details: { reason: "provider_unavailable" },
@@ -657,6 +775,30 @@ export async function POST(req: Request) {
     };
 
     const first = await withSystemDbActor(runTx);
+    if (isStripeLockedRetry(first)) {
+      const resumed = await resumeStripeLockedCheckout(first, requestId ?? null);
+      if (resumed.kind === "open") {
+        return jsonOk(
+          {
+            provider: "stripe" as const,
+            clientSecret: resumed.clientSecret,
+            publishableKey: resumed.publishableKey,
+          },
+          { requestId },
+        );
+      }
+      if (resumed.kind === "complete") {
+        return jsonOk({ provider: "stripe" as const, status: "complete" as const }, { requestId });
+      }
+      const second = await withSystemDbActor(runTx);
+      if (isStripeLockedRetry(second) || isFincraLockedRetry(second) || !(second instanceof Response)) {
+        return jsonError("CONFLICT", "Checkout cannot be started for this application", {
+          status: 409,
+          requestId,
+        });
+      }
+      return second;
+    }
     if (isFincraLockedRetry(first)) {
       const completed = await completeFincraLockedCheckoutRetry({
         retry: first,
@@ -665,7 +807,7 @@ export async function POST(req: Request) {
       });
       if (completed.kind === "response") return completed.response;
       const second = await withSystemDbActor(runTx);
-      if (isFincraLockedRetry(second)) {
+      if (isStripeLockedRetry(second) || isFincraLockedRetry(second) || !(second instanceof Response)) {
         return jsonError("CONFLICT", "Checkout cannot be started for this application", {
           status: 409,
           requestId,
@@ -673,9 +815,22 @@ export async function POST(req: Request) {
       }
       return second;
     }
+    if (!(first instanceof Response)) {
+      return jsonError("CONFLICT", "Checkout cannot be started for this application", {
+        status: 409,
+        requestId,
+      });
+    }
     return first;
   } catch (err) {
     log.error({ err }, "[api/checkout] Checkout failed");
+    if (err instanceof StripeProviderError) {
+      return jsonError("STRIPE_UNAVAILABLE", err.message, {
+        status: err.httpStatus >= 500 ? 502 : err.httpStatus,
+        requestId,
+        details: { reason: "provider_unavailable" },
+      });
+    }
     if (err instanceof PaddleProviderError) {
       return jsonError("INTERNAL_ERROR", err.message, {
         status: err.httpStatus,

@@ -38,6 +38,10 @@ interface IPaddleCheckoutButtonProps {
   onZiinaEmbedded?: (embeddedUrl: string) => void;
   onFincraInline?: (checkout: TFincraInlineCheckoutData) => void;
   onFincraRedirect?: (redirectUrl: string) => void;
+  /** Server-chosen provider and currency. Omitted uses the applicant's default choice. */
+  paymentProvider?: "stripe" | "ziina";
+  paymentCurrency?: string;
+  onStripeSession?: (session: { clientSecret: string; publishableKey: string }) => void;
   /** Runs whenever the Paddle overlay closes (success, cancel, or dismiss). Use to refetch server payment state. */
   onOverlayClosed?: () => void;
   onCancel?: () => void;
@@ -56,6 +60,9 @@ export function PaddleCheckoutButton({
   onZiinaEmbedded,
   onFincraInline,
   onFincraRedirect,
+  paymentProvider,
+  paymentCurrency,
+  onStripeSession,
   onOverlayClosed,
   onCancel,
   onError,
@@ -105,6 +112,8 @@ export function PaddleCheckoutButton({
         body: JSON.stringify({
           applicationId,
           termsAccepted: true,
+          ...(paymentProvider ? { paymentProvider } : {}),
+          ...(paymentCurrency ? { paymentCurrency } : {}),
           ...(fincraMode === "hosted" ? { fincraMode: "hosted" as const } : {}),
         }),
       });
@@ -115,6 +124,8 @@ export function PaddleCheckoutButton({
         data?:
           | { provider: "paddle"; transactionId: string; clientToken: string }
           | { provider: "ziina"; embeddedUrl: string }
+          | { provider: "stripe"; clientSecret: string; publishableKey: string }
+          | { provider: "stripe"; status: "complete" }
           | TFincraInlineCheckoutData
           | { provider: "fincra"; mode?: "hosted" | "inline"; redirectUrl?: string; key?: string }
           | { transactionId?: string; clientToken?: string };
@@ -157,6 +168,31 @@ export function PaddleCheckoutButton({
           ...(currency ? { currency } : {}),
         };
       };
+      if ("provider" in data && data.provider === "stripe") {
+        trackEventOnce(
+          APPLY_FUNNEL_EVENTS.paymentStarted,
+          {
+            application_id: applicationId,
+            payment_provider: "stripe",
+            ...(paymentCurrency ? { currency: paymentCurrency } : {}),
+          },
+          `${APPLY_FUNNEL_EVENTS.paymentStarted}:${applicationId}:stripe`,
+        );
+        if ("status" in data && data.status === "complete") {
+          onSuccess?.();
+          setIsInitializing(false);
+          onPayingChange?.(false);
+          return;
+        }
+        if ("clientSecret" in data && data.clientSecret && "publishableKey" in data && data.publishableKey) {
+          onStripeSession?.({ clientSecret: data.clientSecret, publishableKey: data.publishableKey });
+          setIsInitializing(false);
+          onPayingChange?.(false);
+          return;
+        }
+        throw new Error(checkoutErrorToUserMessage(envelope.error, t));
+      }
+
       if ("provider" in data && data.provider === "fincra") {
         const fincraAmount = "amount" in data && typeof data.amount === "number" ? data.amount : undefined;
         const fincraCurrency = "currency" in data && typeof data.currency === "string" ? data.currency : undefined;

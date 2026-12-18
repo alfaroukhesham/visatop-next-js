@@ -23,7 +23,17 @@ type PaymentsSettingsState = {
     feeBearer: string;
     derivedWebhookUrl: string;
   };
-  webhookHealth: { lastZiina: string | null; lastPaddle: string | null; lastFincra: string | null };
+  stripe: {
+    configured: boolean;
+    missing: string[];
+    derivedWebhookUrl: string;
+  };
+  webhookHealth: {
+    lastZiina: string | null;
+    lastPaddle: string | null;
+    lastFincra: string | null;
+    lastStripe: string | null;
+  };
 };
 
 type UiState = {
@@ -207,14 +217,33 @@ export function PaymentsSettings() {
           <p className="text-sm">
             Fincra: <span className="font-mono text-xs">{state.settings.webhookHealth.lastFincra ?? "—"}</span>
           </p>
+          <p className="text-sm">
+            Stripe: <span className="font-mono text-xs">{state.settings.webhookHealth.lastStripe ?? "—"}</span>
+          </p>
         </div>
       </div>
 
       <div className="border-border space-y-3 border p-5">
-        <h3 className="font-heading text-base font-semibold tracking-tight">Fincra (local-currency checkout)</h3>
+        <h3 className="font-heading text-base font-semibold tracking-tight">Stripe (default checkout)</h3>
         <p className="text-muted-foreground text-sm">
-          Per-checkout for configured nationalities ({configuredLocalCheckoutCountrySummary()}) when a stored
-          local catalog price exists. Flag{" "}
+          New checkouts offer Stripe first. Nigeria and South Africa charge in NGN and ZAR when a stored
+          local price exists. Ziina stays available in USD and AED.{" "}
+          {state.settings.stripe.configured ? "Keys present." : "Keys missing."}
+        </p>
+        <p className="text-sm">
+          Webhook URL:{" "}
+          <span className="font-mono text-xs">{state.settings.stripe.derivedWebhookUrl}</span>
+        </p>
+        {state.settings.stripe.missing.length > 0 ? (
+          <p className="text-destructive text-xs">Missing: {state.settings.stripe.missing.join(", ")}</p>
+        ) : null}
+      </div>
+
+      <div className="border-border space-y-3 border p-5">
+        <h3 className="font-heading text-base font-semibold tracking-tight">Fincra (existing payments)</h3>
+        <p className="text-muted-foreground text-sm">
+          New checkouts for {configuredLocalCheckoutCountrySummary()} use Stripe in the stored local
+          currency. Fincra remains for payments that already started, including webhooks and refunds. Flag{" "}
           <span className="font-mono text-xs">FINCRA_ENABLED</span> is{" "}
           <span className="font-medium">{state.settings.fincra.enabled ? "on" : "off"}</span>
           {state.settings.fincra.configured ? "; keys present." : "; keys missing."}

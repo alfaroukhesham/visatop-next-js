@@ -4,7 +4,8 @@ import { jsonError, jsonOk } from "@/lib/api/response";
 import { runAdminDbJson } from "@/lib/admin-api/require-admin-db";
 import { writeAdminAudit } from "@/lib/admin-api/write-admin-audit";
 import { PaddleProviderError, paddleAdapter } from "@/lib/payments/paddle-adapter";
-import { getFincraServerConfig, getZiinaServerConfig } from "@/lib/payments/resolve-payment-provider";
+import { getFincraServerConfig, getStripeServerConfig, getZiinaServerConfig } from "@/lib/payments/resolve-payment-provider";
+import { initiateStripeRefund, StripeProviderError } from "@/lib/payments/stripe-client";
 import { initiateZiinaRefund, ZiinaProviderError } from "@/lib/payments/ziina-client";
 import { initiateFincraRefund, FincraProviderError } from "@/lib/payments/fincra-client";
 import * as schema from "@/lib/db/schema";
@@ -206,6 +207,56 @@ export async function POST(
           log.error({ err }, "[admin/refund] Ziina refund failed");
           if (err instanceof ZiinaProviderError) {
             return jsonError("ZIINA_UNAVAILABLE", err.message, {
+              status: err.httpStatus,
+              requestId,
+            });
+          }
+          const message = err instanceof Error ? err.message : "Refund initiation failed";
+          return jsonError("PAYMENT_PROVIDER_ERROR", message, { status: 502, requestId });
+        }
+      }
+
+      if (payment.provider === "stripe") {
+        const intentId = payment.providerTransactionId?.trim();
+        if (!intentId) {
+          return jsonError("VALIDATION_ERROR", "No Stripe payment intent found for this application", {
+            status: 400,
+            requestId,
+          });
+        }
+        let stripeCfg: ReturnType<typeof getStripeServerConfig>;
+        try {
+          stripeCfg = getStripeServerConfig();
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : "Stripe is not configured";
+          return jsonError("PAYMENT_PROVIDER_ERROR", msg, { status: 503, requestId });
+        }
+        try {
+          const result = await initiateStripeRefund({
+            secretKey: stripeCfg.secretKey,
+            paymentIntentId: intentId,
+          });
+          await tx
+            .update(schema.application)
+            .set({ paymentStatus: "refund_pending" })
+            .where(eq(schema.application.id, applicationId));
+          await writeAdminAudit(tx, {
+            adminUserId,
+            action: "application.refund.initiate",
+            entityType: "application",
+            entityId: applicationId,
+            afterJson: JSON.stringify({
+              reason,
+              provider: "stripe",
+              refundId: result.refundId,
+              refundStatus: result.status,
+            }),
+          });
+          return jsonOk({ refundId: result.refundId, status: result.status }, { requestId });
+        } catch (err: unknown) {
+          log.error({ err }, "[admin/refund] Stripe refund failed");
+          if (err instanceof StripeProviderError) {
+            return jsonError("STRIPE_UNAVAILABLE", err.message, {
               status: err.httpStatus,
               requestId,
             });

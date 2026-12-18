@@ -9,6 +9,7 @@ const harness = vi.hoisted(() => ({
   push: vi.fn(),
   cancelCheckout: vi.fn(async () => true),
   setCheckoutSessionOpen: vi.fn(),
+  paymentChoices: null as PublicApplication["paymentChoices"],
 }));
 
 vi.mock("next/navigation", () => ({
@@ -51,6 +52,7 @@ vi.mock("@/components/apply/draft/use-application-draft", () => ({
         email: "ada@mail.com",
       },
       checkoutOffer: null,
+      paymentChoices: harness.paymentChoices,
     } as PublicApplication,
     loading: false,
     error: null,
@@ -97,6 +99,7 @@ describe("ApplicationPaymentPanel resume", () => {
     harness.cancelCheckout.mockReset();
     harness.cancelCheckout.mockResolvedValue(true);
     harness.setCheckoutSessionOpen.mockReset();
+    harness.paymentChoices = null;
   });
 
   it("does not auto-open the payment frame for a restored inline checkout", async () => {
@@ -129,5 +132,43 @@ describe("ApplicationPaymentPanel resume", () => {
     harness.cancelCheckout.mockResolvedValue(true);
     await user.click(edit);
     expect(harness.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a restored Stripe checkout on the choice summary until the applicant continues", async () => {
+    harness.paymentChoices = [
+      {
+        provider: "stripe",
+        isDefault: true,
+        defaultCurrency: "NGN",
+        currencies: [{ code: "NGN", amountMinor: "250000" }],
+      },
+      {
+        provider: "ziina",
+        isDefault: false,
+        defaultCurrency: "USD",
+        currencies: [
+          { code: "USD", amountMinor: "18000" },
+          { code: "AED", amountMinor: "66000" },
+        ],
+      },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            ok: true,
+            meta: { requestId: "req-stripe" },
+            data: { kind: "stripe_summary", provider: "stripe", currency: "NGN" },
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
+    render(<ApplicationPaymentPanel applicationId="app-1" />);
+    expect(await screen.findByTestId("payment-provider-choice")).toBeInTheDocument();
+    expect(screen.getByText("payment.resumeHint")).toBeInTheDocument();
+    expect(screen.queryByTestId("stripe-embedded-checkout")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "payment.continuePayment" })).toBeInTheDocument();
   });
 });

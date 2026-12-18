@@ -8,8 +8,6 @@ import {
   type TVisibleCatalogCurrency,
 } from "@/lib/catalog/local-currency";
 import {
-  getActivePaymentProvider,
-  isFincraEnabled,
   type ActivePaymentProvider,
   type CheckoutPaymentProvider,
 } from "@/lib/payments/resolve-payment-provider";
@@ -31,31 +29,19 @@ export const resolveCheckoutProviderDecision = (params: {
   defaultProvider?: ActivePaymentProvider;
   fincraEnabled?: boolean;
 }): TCheckoutProviderDecision => {
-  const defaultProvider = params.defaultProvider ?? getActivePaymentProvider();
-  const fincraEnabled = params.fincraEnabled ?? isFincraEnabled();
   const selected = (params.selectedCurrency ?? "").trim().toUpperCase();
   const localEntry = getLocalCheckoutForSelection(params.nationalityCode, selected);
-  if (
-    localEntry &&
-    localEntry.provider === "fincra" &&
-    fincraEnabled &&
-    params.hasStoredLocalPriceForEveryMember
-  ) {
+  if (localEntry && params.hasStoredLocalPriceForEveryMember) {
     return {
-      provider: "fincra",
+      provider: "stripe",
       quoteCurrency: localEntry.currency,
       fincraSkippedMissingLocalPrice: false,
     };
   }
   return {
-    provider: defaultProvider,
+    provider: "stripe",
     quoteCurrency: params.displayCurrency,
-    fincraSkippedMissingLocalPrice: Boolean(
-      localEntry &&
-        localEntry.provider === "fincra" &&
-        fincraEnabled &&
-        !params.hasStoredLocalPriceForEveryMember,
-    ),
+    fincraSkippedMissingLocalPrice: Boolean(localEntry && !params.hasStoredLocalPriceForEveryMember),
   };
 };
 

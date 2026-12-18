@@ -21,12 +21,15 @@ interface IPayOrderSummaryProps {
   visaNames: readonly TExtrasVisaNameInput[];
   /** Screenshot fixture. The payment page leaves this unset and uses the live quote. */
   previewOverride?: TClientQuotePreview | null;
+  /** The payment page shows the visa total in the summary card instead. */
+  showLineItems?: boolean;
 }
 
 export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
   applicationId,
   visaNames,
   previewOverride,
+  showLineItems = true,
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
@@ -61,6 +64,7 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
       ) : null}
       <div className="border-border bg-card rounded-[12px] border p-4 shadow-[0_4px_20px_rgba(0,0,0,0.06)] sm:p-5">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm lg:max-w-md lg:grid-cols-[auto_1fr] lg:gap-x-3">
+          {showLineItems ? (
           <div className="col-span-2 lg:hidden" data-testid="pay-order-lines">
             <ExtrasBreakdown
               preview={preview}
@@ -73,6 +77,7 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
               omitTotal
             />
           </div>
+          ) : null}
           {offered ? (
             <div className="col-span-2 lg:contents" data-testid="pay-order-extras">
               <span className="text-muted-foreground hidden lg:block">{t("extras.recap.insurance")}</span>
@@ -97,6 +102,7 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
           <span className="text-foreground text-end lg:text-start">
             <bdi>{dateLabel}</bdi>
           </span>
+          {showLineItems ? (
           <div className="col-span-2 space-y-2 lg:hidden" data-testid="pay-order-total">
             <div className="border-border flex min-h-6 items-baseline justify-between gap-3 border-t pt-3 text-sm">
               <p className="text-foreground font-bold">{t("extras.recap.total")}</p>
@@ -111,6 +117,7 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
               </p>
             ) : null}
           </div>
+          ) : null}
         </div>
         {locked ? <p className="text-muted-foreground mt-2 text-sm">{t("extras.locked")}</p> : null}
       </div>

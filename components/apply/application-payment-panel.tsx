@@ -8,6 +8,7 @@ import { DraftPanelError } from "@/components/apply/draft/draft-panel-error";
 import { DraftPaymentSection } from "@/components/apply/draft/draft-payment-section";
 import { useApplicationDraft } from "@/components/apply/draft/use-application-draft";
 import { useCheckoutQuoteOptional } from "@/components/apply/checkout-quote-provider";
+import { usePaymentDisplayCurrency } from "@/components/apply/payment-display-currency";
 import { useRefreshQuoteWhenCheckoutEnds } from "@/components/apply/use-refresh-quote-when-checkout-ends";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
 import { applyExtrasHref, applyPreviousHref, type TApplyWizardMember } from "@/lib/apply/apply-wizard";
@@ -48,6 +49,9 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   const [fincraFrameOpen, setFincraFrameOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [showPaddleRetry, setShowPaddleRetry] = useState(false);
+  const [stripeSession, setStripeSession] = useState<{ clientSecret: string; publishableKey: string } | null>(null);
+  const [stripeHold, setStripeHold] = useState<{ currency: string } | null>(null);
+  const displayCurrency = usePaymentDisplayCurrency();
   const draft = useApplicationDraft(applicationId);
   const app = draft.app;
   const loadDraft = draft.load;
@@ -92,7 +96,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
       skipResume.current = false;
       return;
     }
-    if (skipResume.current || embeddedUrl || fincraInline || fincraHostedUrl) return;
+    if (skipResume.current || embeddedUrl || fincraInline || fincraHostedUrl || stripeSession) return;
 
     let cancelled = false;
     const epoch = sessionEpoch.current;
@@ -106,6 +110,11 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
         return;
       }
       const data = res.data;
+      if (data.kind === "stripe_summary") {
+        setShowPaddleRetry(false);
+        setStripeHold({ currency: data.currency });
+        return;
+      }
       if (data.kind === "fincra_redirect") {
         if (!isTrustedFincraCheckoutUrl(data.redirectUrl)) {
           setCheckoutError(t("checkout.errors.providerUnavailable"));
@@ -155,7 +164,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     return () => {
       cancelled = true;
     };
-  }, [app?.paymentStatus, applicationId, embeddedUrl, fincraHostedUrl, fincraInline, goToSubmitted, t]);
+  }, [app?.paymentStatus, applicationId, embeddedUrl, fincraHostedUrl, fincraInline, goToSubmitted, stripeSession, t]);
 
   useEffect(() => {
     return () => {
@@ -272,6 +281,8 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     setFincraHostedUrl(null);
     setFincraResume(false);
     setFincraFrameOpen(false);
+    setStripeSession(null);
+    setStripeHold(null);
     setConfirming(false);
     setShowPaddleRetry(false);
     pollCleanupRef.current?.();
@@ -345,6 +356,8 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     !fincraInline &&
     !fincraHostedUrl &&
     !showPaddleRetry &&
+    !stripeHold &&
+    !stripeSession &&
     !checkoutError &&
     !confirming;
 
@@ -406,7 +419,15 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
             setCheckoutError(msg);
             document.getElementById("draft-payment-section")?.scrollIntoView({ behavior: "smooth" });
           },
+          onStripeSession: (session) => {
+            setCheckoutError(null);
+            setStripeHold({ currency: session.currency });
+            setStripeSession({ clientSecret: session.clientSecret, publishableKey: session.publishableKey });
+          },
         }}
+        stripeSession={stripeSession}
+        stripeHold={stripeHold}
+        onPaymentCurrencyChange={displayCurrency?.setCurrency}
         embeddedUrl={embeddedUrl}
         fincraInline={fincraInline}
         fincraHostedUrl={fincraHostedUrl}

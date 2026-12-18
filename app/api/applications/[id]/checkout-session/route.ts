@@ -6,6 +6,7 @@ import { resolveZiinaCheckoutSession } from "@/lib/payments/ziina-checkout-sessi
 import { scheduleZiinaPaidSideEffects } from "@/lib/payments/ziina-payment-side-effects";
 import { resolveFincraCheckoutSession } from "@/lib/payments/fincra-checkout-session";
 import { scheduleFincraPaidSideEffects } from "@/lib/payments/fincra-payment-side-effects";
+import { resolveStripeCheckoutSession } from "@/lib/payments/stripe-checkout-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,11 @@ export const GET = async (req: Request, ctx: { params: Promise<{ id: string }> }
   if (!accessRes.ok) {
     const status = accessRes.failure.kind === "not_found" ? 404 : 403;
     return jsonError("UNAUTHORIZED", "Cannot access application", { status, requestId });
+  }
+
+  const stripe = await withSystemDbActor((tx) => resolveStripeCheckoutSession(tx, applicationId));
+  if (stripe.kind === "stripe_summary") {
+    return jsonOk(stripe, { requestId });
   }
 
   const fincra = await resolveFincraCheckoutSession(applicationId, requestId);

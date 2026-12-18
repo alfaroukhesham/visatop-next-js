@@ -6,6 +6,7 @@ import { ClientOrderRecapSkeleton } from "@/components/client/client-loading";
 import { AllInPriceBadges } from "@/components/apply/all-in-price-badges";
 import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
 import { useCheckoutQuoteOptional } from "@/components/apply/checkout-quote-provider";
+import { usePaymentDisplayCurrency } from "@/components/apply/payment-display-currency";
 import { fetchApiEnvelope } from "@/lib/portal/fetch-envelope";
 import {
   catalogCurrencyTab,
@@ -177,8 +178,9 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
     };
   }, [badges, t]);
 
+  const displayCurrency = usePaymentDisplayCurrency()?.currency ?? null;
   const currency = catalogCurrencyTab(
-    application.checkoutOffer?.currency || application.catalogCurrency || "USD",
+    displayCurrency || application.checkoutOffer?.currency || application.catalogCurrency || "USD",
   );
 
   useEffect(() => {
@@ -252,7 +254,10 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
   }, [services, members, currency]);
 
   const totalMinor = useMemo(() => {
-    if (settled || quoteState) return null;
+    const previewCurrency = quoteState?.preview?.currency ?? settled?.currency ?? null;
+    const quoteApplies =
+      !displayCurrency || (previewCurrency ?? "").toUpperCase() === displayCurrency.toUpperCase();
+    if ((settled || quoteState) && quoteApplies) return null;
     if (!services) return null;
     if (members.length <= 1) {
       return service ? priceMinorForDisplay(service, currency) : null;
@@ -264,11 +269,15 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
       sum += minor;
     }
     return sum;
-  }, [settled, quoteState, services, members, memberLines, service, currency]);
+  }, [settled, quoteState, services, members, memberLines, service, currency, displayCurrency]);
 
   const serverPreview = quoteState?.preview ?? null;
-  const usingServerQuote = settled !== null || quoteState !== null;
-  const amountCurrency = serverPreview?.currency ?? settled?.currency ?? currency;
+  const previewMatchesDisplay =
+    !displayCurrency || (serverPreview?.currency ?? settled?.currency ?? "").toUpperCase() === displayCurrency.toUpperCase();
+  const usingServerQuote = (settled !== null || quoteState !== null) && previewMatchesDisplay;
+  const amountCurrency = previewMatchesDisplay
+    ? (serverPreview?.currency ?? settled?.currency ?? currency)
+    : currency;
   const resolvedTotalMinor = usingServerQuote
     ? serverPreview
       ? BigInt(serverPreview.totalAmountMinor)
