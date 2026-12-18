@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FC, type ReactNode } from "react";
 import { ClientButton } from "@/components/client/client-button";
 import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
 import { CheckoutTermsCheckbox } from "@/components/apply/checkout-terms-checkbox";
+import { usePaymentDisplayCurrency } from "@/components/apply/payment-display-currency";
 import type { TPublicPaymentChoice } from "@/lib/applications/public-application";
 import { formatMinorAmount } from "@/lib/apply/checkout-extras-ui";
 import { formatLocalCheckoutCurrencyName } from "@/lib/payments/local-checkout-config";
@@ -72,6 +73,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
+  const displayCurrency = usePaymentDisplayCurrency();
   const initial = choices.find((choice) => choice.isDefault) ?? choices[0];
   const [provider, setProvider] = useState<"stripe" | "ziina">(
     lockedSelection?.provider ?? initial?.provider ?? "stripe",
@@ -87,7 +89,20 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
 
   useEffect(() => {
     onSelectionChangeRef.current?.({ provider: activeProvider, currency: activeCurrency });
-  }, [activeProvider, activeCurrency]);
+    const quoted =
+      choices
+        .find((item) => item.provider === activeProvider)
+        ?.currencies.find((item) => item.code === activeCurrency)?.amountMinor ?? null;
+    displayCurrency?.setCurrency(activeCurrency);
+    displayCurrency?.setTotal(
+      quoted
+        ? {
+            currency: activeCurrency,
+            text: formatMinorAmount(quoted, activeCurrency, locale, "code"),
+          }
+        : null,
+    );
+  }, [activeProvider, activeCurrency, choices, displayCurrency, locale]);
 
   const stripeChoice = choices.find((choice) => choice.provider === "stripe") ?? null;
   const selected = choices.find((choice) => choice.provider === activeProvider) ?? initial;
@@ -127,7 +142,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
 
       {stripeChoice ? (
         <div className="flex min-w-0 items-baseline gap-2" data-testid="payment-express-checkout">
-          <h3 className="text-foreground text-sm font-semibold">{t("payment.expressCheckout")}</h3>
+          <h3 className="text-foreground text-sm! font-semibold">{t("payment.expressCheckout")}</h3>
           <span className="text-muted-foreground text-xs font-semibold">{t("payment.linkExpress")}</span>
         </div>
       ) : null}

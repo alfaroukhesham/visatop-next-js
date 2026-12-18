@@ -201,7 +201,9 @@ describe("PaymentProviderChoice", () => {
     expect(row.className).not.toMatch(/\bborder\b/);
     expect(row.className).not.toMatch(/bg-white/);
     expect(row.querySelector("[class*='border']")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Express checkout" })).toBeInTheDocument();
+    const heading = screen.getByRole("heading", { name: "Express checkout" });
+    expect(heading.tagName).toBe("H3");
+    expect(heading.className).toMatch(/text-sm!/);
     expect(row).toHaveTextContent("Link");
     expect(screen.getByText("OR")).toBeInTheDocument();
     expect(screen.getByText(/Card, Apple Pay, Google Pay, and Link/)).toBeInTheDocument();

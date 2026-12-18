@@ -182,7 +182,8 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
     };
   }, [badges, t]);
 
-  const displayCurrency = usePaymentDisplayCurrency()?.currency ?? null;
+  const displayState = usePaymentDisplayCurrency();
+  const displayCurrency = displayState?.currency ?? null;
   const currency = catalogCurrencyTab(
     displayCurrency || application.checkoutOffer?.currency || application.catalogCurrency || "USD",
   );
@@ -334,10 +335,19 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
 
   const totalText =
     resolvedTotalMinor === null ? null : formatQuote(resolvedTotalMinor.toString());
-  const publishTotal = usePaymentDisplayCurrency()?.setTotal;
+  const chargedTotalText =
+    !previewMatchesDisplay &&
+    displayCurrency &&
+    displayState?.total &&
+    displayState.total.currency.toUpperCase() === displayCurrency.toUpperCase()
+      ? displayState.total.text
+      : null;
+  const visibleTotalText = previewMatchesDisplay ? totalText : chargedTotalText;
+  const publishTotal = displayState?.setTotal;
   useEffect(() => {
+    if (!previewMatchesDisplay) return;
     publishTotal?.(totalText ? { currency: amountCurrency, text: totalText } : null);
-  }, [publishTotal, totalText, amountCurrency]);
+  }, [publishTotal, totalText, amountCurrency, previewMatchesDisplay]);
 
   useEffect(() => {
     if (resolvedTotalMinor === null) return;
@@ -403,7 +413,10 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
 
   const subtotalText = price?.text ?? null;
 
-  if (services === null || (quoteState?.loading && !serverPreview && !settled)) {
+  if (
+    (services === null && !visibleTotalText) ||
+    (quoteState?.loading && !serverPreview && !settled && !visibleTotalText)
+  ) {
     return <ClientOrderRecapSkeleton />;
   }
 
@@ -532,13 +545,13 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
               </p>
             ) : null}
           </>
-        ) : (
+        ) : services === null ? null : (
           <p className="text-muted-foreground text-sm">
             {t("payment.catalogUnavailable", { serviceId: application.serviceId })}
           </p>
         )}
 
-        {extraRows.length > 0 || totalText || quoteState?.updating ? (
+        {extraRows.length > 0 || visibleTotalText || quoteState?.updating ? (
           <div className="border-border space-y-2 border-t pt-4">
             {extraRows.map((row) => (
               <div
@@ -556,7 +569,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
                 </p>
               </div>
             ))}
-            {totalText || quoteState?.updating ? (
+            {visibleTotalText || quoteState?.updating ? (
               <div
                 className={cn(
                   "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-sm",
@@ -577,7 +590,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
                   ) : null}
                 </p>
                 <p className="text-foreground text-end text-base font-bold tabular-nums">
-                  {totalText ? <bdi>{totalText}</bdi> : null}
+                  {visibleTotalText ? <bdi>{visibleTotalText}</bdi> : null}
                 </p>
               </div>
             ) : null}
