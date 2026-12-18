@@ -1,26 +1,37 @@
 /** @vitest-environment jsdom */
 
-import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { FC, ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CustomerI18nProvider } from "@/components/client/customer-i18n-provider";
+import { PaymentDisplayCurrencyProvider, usePaymentDisplayCurrency } from "@/components/apply/payment-display-currency";
 import { StripeSessionChoice } from "@/components/apply/stripe-elements-checkout";
 import { getCustomerI18nBundle } from "@/lib/i18n/load-customer-catalog";
 import type { TPublicPaymentChoice } from "@/lib/applications/public-application";
 
+type TExpressConfirm = (event: { paymentFailed: (payload?: { reason?: string }) => void }) => void;
+
 const harness = vi.hoisted(() => ({
   confirm: vi.fn(),
   state: "success" as "success" | "loading" | "error",
+  onConfirm: null as TExpressConfirm | null,
 }));
 
 vi.mock("@stripe/react-stripe-js/checkout", () => ({
   CheckoutElementsProvider: ({ children }: { children: ReactNode }) => children,
-  ExpressCheckoutElement: () => (
-    <button type="button" data-testid="stripe-link-element">
-      Link
-    </button>
-  ),
+  ExpressCheckoutElement: ({ onConfirm }: { onConfirm?: TExpressConfirm }) => {
+    harness.onConfirm = onConfirm ?? null;
+    return (
+      <button
+        type="button"
+        data-testid="stripe-link-element"
+        onClick={() => onConfirm?.({ paymentFailed: vi.fn() })}
+      >
+        Link
+      </button>
+    );
+  },
   PaymentElement: () => <div data-testid="stripe-card-element" />,
   useCheckoutElements: () => {
     if (harness.state === "loading") return { type: "loading" as const };
@@ -47,29 +58,47 @@ const nigeria: TPublicPaymentChoice[] = [
   },
 ];
 
+const ShownTotal: FC = () => {
+  const display = usePaymentDisplayCurrency();
+  return <p data-testid="shown-total">{display?.total?.text ?? ""}</p>;
+};
+
 const renderSession = (
   extra: {
     onBack?: () => void;
     onOtherProvider?: (selection: { provider: "stripe" | "ziina"; currency: string }) => void;
     onError?: (message: string) => void;
+    cancelLocked?: boolean;
+    initialSelection?: { provider: "stripe" | "ziina"; currency: string } | null;
   } = {},
 ) => {
   const bundle = getCustomerI18nBundle("en");
   return render(
     <CustomerI18nProvider locale="en" messages={bundle.messages} fallback={bundle.fallback}>
-      <StripeSessionChoice
-        choices={nigeria}
-        termsAccepted
-        onTermsAcceptedChange={() => undefined}
-        termsError={null}
-        onTermsError={() => undefined}
-        onBack={extra.onBack ?? (() => undefined)}
-        onError={extra.onError ?? (() => undefined)}
-        onOtherProvider={extra.onOtherProvider ?? (() => undefined)}
-        sessionCurrency="NGN"
-      />
+      <PaymentDisplayCurrencyProvider>
+        <ShownTotal />
+        <StripeSessionChoice
+          choices={nigeria}
+          termsAccepted
+          onTermsAcceptedChange={() => undefined}
+          termsError={null}
+          onTermsError={() => undefined}
+          onBack={extra.onBack ?? (() => undefined)}
+          onError={extra.onError ?? (() => undefined)}
+          onOtherProvider={extra.onOtherProvider ?? (() => undefined)}
+          sessionCurrency="NGN"
+          cancelLocked={extra.cancelLocked}
+          initialSelection={extra.initialSelection}
+        />
+      </PaymentDisplayCurrencyProvider>
     </CustomerI18nProvider>,
   );
+};
+
+const clickLink = async () => {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId("stripe-link-element"));
+  });
 };
 
 describe("StripeSessionChoice", () => {
@@ -77,6 +106,7 @@ describe("StripeSessionChoice", () => {
     cleanup();
     harness.confirm.mockReset();
     harness.state = "success";
+    harness.onConfirm = null;
   });
 
   it("mounts Express Checkout Link before the provider is locked and keeps Ziina selectable", async () => {
@@ -98,8 +128,71 @@ describe("StripeSessionChoice", () => {
       "false",
     );
     expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByRole("button", { name: "Place order" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+  });
+
+  it("charges Link only when the total on screen is the Stripe session amount", async () => {
+    const user = userEvent.setup();
+    harness.confirm.mockResolvedValue({ type: "error", error: { message: "Card was declined" } });
+    renderSession();
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    expect(screen.getByTestId("shown-total").textContent).toMatch(/NGN\s*2,500\.00/);
+    await clickLink();
+    expect(harness.confirm).toHaveBeenCalledTimes(1);
+    expect(harness.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ redirect: "always", expressCheckoutConfirmEvent: expect.any(Object) }),
+    );
+    expect(await screen.findByRole("button", { name: "Place order" })).toBeEnabled();
+
+    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
+    expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    expect(screen.getByTestId("shown-total").textContent).toMatch(/USD\s*180\.00/);
+    expect(screen.getByTestId("shown-total").textContent).not.toMatch(/2,500\.00/);
+    await clickLink();
+    expect(harness.confirm).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("radio", { name: /661\.20/ }));
+    expect(screen.getByTestId("shown-total").textContent).toMatch(/AED\s*661\.20/);
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    await clickLink();
+    expect(harness.confirm).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ }));
+    expect(screen.getByTestId("shown-total").textContent).toMatch(/NGN\s*2,500\.00/);
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    await clickLink();
+    expect(harness.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves Link inactive when Ziina is already selected and the Stripe session is in naira", async () => {
+    renderSession({ initialSelection: { provider: "ziina", currency: "USD" } });
+    expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    expect(screen.getByTestId("shown-total").textContent).toMatch(/USD\s*180\.00/);
+    await clickLink();
+    expect(harness.confirm).not.toHaveBeenCalled();
+  });
+
+  it("does not confirm Link while Stripe checkout is being cancelled", async () => {
+    renderSession({ cancelLocked: true });
+    expect(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("shown-total").textContent).toMatch(/NGN\s*2,500\.00/);
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    await clickLink();
+    expect(harness.confirm).not.toHaveBeenCalled();
+    const paymentFailed = vi.fn();
+    await act(async () => {
+      await harness.onConfirm?.({ paymentFailed });
+    });
+    expect(harness.confirm).not.toHaveBeenCalled();
+    expect(paymentFailed).toHaveBeenCalledWith({ reason: "fail" });
   });
 
   it("disables Place order and Back for the whole confirm and ignores a second click", async () => {

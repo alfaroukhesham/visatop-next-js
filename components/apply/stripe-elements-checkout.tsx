@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type FC, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FC,
+  type ReactNode,
+} from "react";
 import { loadStripe, type StripeExpressCheckoutElementConfirmEvent } from "@stripe/stripe-js";
 import {
   CheckoutElementsProvider,
@@ -11,6 +20,7 @@ import {
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
 import {
   PaymentProviderChoice,
+  useExpressChargeAllowed,
   type TPaymentChoiceSelection,
 } from "@/components/apply/payment-provider-choice";
 
@@ -57,6 +67,12 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
   const onTermsRejectedRef = useRef(onTermsRejected);
   const onChargeStartRef = useRef(onChargeStart);
   const onChargeEndRef = useRef(onChargeEnd);
+  const linkCanCharge = useExpressChargeAllowed();
+  const linkCanChargeRef = useRef(linkCanCharge);
+
+  useLayoutEffect(() => {
+    linkCanChargeRef.current = linkCanCharge;
+  }, [linkCanCharge]);
 
   useEffect(() => {
     checkoutRef.current = checkoutState;
@@ -67,15 +83,28 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
     onChargeEndRef.current = onChargeEnd;
   }, [checkoutState, onChargeEnd, onChargeStart, onError, onTermsRejected, termsAccepted]);
 
+  const refuseExpress = (event: StripeExpressCheckoutElementConfirmEvent) => {
+    event.paymentFailed({ reason: "fail" });
+  };
+
   const confirmExpress = async (event: StripeExpressCheckoutElementConfirmEvent) => {
-    if (!termsAcceptedRef.current) {
-      onTermsRejectedRef.current();
+    if (!linkCanChargeRef.current) {
+      refuseExpress(event);
       return;
     }
-    if (!onChargeStartRef.current()) return;
+    if (!termsAcceptedRef.current) {
+      onTermsRejectedRef.current();
+      refuseExpress(event);
+      return;
+    }
+    if (!onChargeStartRef.current()) {
+      refuseExpress(event);
+      return;
+    }
     const current = checkoutRef.current;
     if (current.type !== "success") {
       onChargeEndRef.current();
+      refuseExpress(event);
       onErrorRef.current(t("checkout.errors.failedDot"));
       return;
     }

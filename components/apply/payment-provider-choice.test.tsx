@@ -203,6 +203,8 @@ describe("PaymentProviderChoice", () => {
       sessionCurrency: "NGN",
     });
     expect(screen.getByRole("button", { name: "Link" })).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    expect(screen.getByRole("radio", { name: /2,500\.00/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -213,7 +215,9 @@ describe("PaymentProviderChoice", () => {
       "aria-checked",
       "false",
     );
-    expect(screen.getByRole("button", { name: "Link" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Link", hidden: true })).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    expect(screen.getByRole("radio", { name: /180\.00/ })).toBeChecked();
     expect(screen.getByText("OR").compareDocumentPosition(screen.getByTestId("payment-choice-ziina")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

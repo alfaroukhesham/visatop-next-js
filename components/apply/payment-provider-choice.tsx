@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type FC, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FC,
+  type ReactNode,
+} from "react";
 import { ClientButton } from "@/components/client/client-button";
 import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
 import { CheckoutTermsCheckbox } from "@/components/apply/checkout-terms-checkbox";
@@ -46,6 +55,15 @@ interface IPaymentProviderChoiceProps {
 }
 
 const STRIPE_MARKS = ["Visa", "Mastercard", "Apple Pay", "Google Pay"] as const;
+
+/** Link confirms the open Stripe session. False while that session is not the total on screen, or while cancel is in flight. */
+const ExpressChargeGateContext = createContext(true);
+
+export const useExpressChargeAllowed = (): boolean => useContext(ExpressChargeGateContext);
+
+const ExpressChargeGate: FC<{ canCharge: boolean; children: ReactNode }> = ({ canCharge, children }) => (
+  <ExpressChargeGateContext.Provider value={canCharge}>{children}</ExpressChargeGateContext.Provider>
+);
 
 const BrandMarks: FC<{ provider: "stripe" | "ziina" }> = ({ provider }) => {
   const marks = provider === "stripe" ? STRIPE_MARKS : ["Ziina"];
@@ -104,7 +122,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
     onSelectionChangeRef.current = onSelectionChange;
   }, [onSelectionChange]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onSelectionChangeRef.current?.({ provider: activeProvider, currency: activeCurrency });
     const quoted =
       choices
@@ -124,6 +142,10 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const stripeChoice = choices.find((choice) => choice.provider === "stripe") ?? null;
   const selected = choices.find((choice) => choice.provider === activeProvider) ?? initial;
   const busy = paying || confirming || cancelLocked;
+  const linkCanCharge =
+    activeProvider === "stripe" &&
+    (!sessionCurrency || activeCurrency === sessionCurrency) &&
+    !busy;
 
   const selectProvider = (next: "stripe" | "ziina") => {
     if (confirming || cancelLocked) return;
@@ -165,10 +187,22 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
       </div>
 
       {stripeChoice && expressCheckout ? (
-        <div className="min-w-0 space-y-2" data-testid="payment-express-checkout">
-          <h3 className="text-foreground text-sm! font-semibold">{t("payment.expressCheckout")}</h3>
-          {expressCheckout}
-        </div>
+        <ExpressChargeGate canCharge={linkCanCharge}>
+          <div
+            className="min-w-0 space-y-2"
+            data-testid="payment-express-checkout"
+            data-link-can-charge={linkCanCharge ? "true" : "false"}
+          >
+            <h3 className="text-foreground text-sm! font-semibold">{t("payment.expressCheckout")}</h3>
+            <div
+              className={cn(!linkCanCharge && "pointer-events-none opacity-60")}
+              inert={!linkCanCharge}
+              aria-disabled={!linkCanCharge}
+            >
+              {expressCheckout}
+            </div>
+          </div>
+        </ExpressChargeGate>
       ) : null}
 
       {stripeChoice && expressCheckout ? (
