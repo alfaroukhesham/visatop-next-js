@@ -556,7 +556,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
               <div
                 className={cn(
                   "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-sm",
-                  hideTotalOnMobile && "max-lg:hidden",
+                  hideTotalOnMobile && "max-[1025px]:hidden",
                 )}
                 aria-busy={quoteState?.updating || undefined}
                 data-recap-total=""

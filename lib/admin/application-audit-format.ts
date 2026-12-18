@@ -62,6 +62,8 @@ export function formatAuditActionTitle(action: string): string {
       return "Fincra extra collection (refund required)";
     case "payment_fincra_paid_after_cancel":
       return "Fincra paid after cancel (refund required)";
+    case "payment_partial_refund_recorded":
+      return "Partial Stripe refund (payment still paid)";
     case "payment_failed":
       return "Payment failed";
     case "guest_application_linked":
@@ -100,6 +102,8 @@ export function formatAuditActionHint(log: AdminApplicationAuditRow): string | n
       return "A second Fincra collection landed after this payment was already paid. Refund from the refund control after checking the provider reference.";
     case "payment_fincra_paid_after_cancel":
       return "Fincra reported a successful charge after cancellation. The application was not marked paid. Refund from the refund control after checking the provider reference.";
+    case "payment_partial_refund_recorded":
+      return "Stripe refunded part of the charge. The payment and every traveller stay paid until a later refund covers the full amount.";
     case "payment_failed":
       return "Paddle reported payment failure. Customer may need to retry checkout.";
     case "guest_application_linked":
@@ -112,6 +116,15 @@ export function formatAuditActionHint(log: AdminApplicationAuditRow): string | n
 export function formatAuditInlineDetails(log: AdminApplicationAuditRow): string | null {
   const after = tryParseJson(log.afterJson) as Record<string, unknown> | null;
   if (!after) return null;
+
+  if (log.action === "payment_partial_refund_recorded") {
+    const refunded = after.refundedAmountMinor;
+    const expected = after.expectedAmountMinor;
+    const currency = typeof after.refundedCurrency === "string" ? after.refundedCurrency : "";
+    if (refunded != null && expected != null) {
+      return `Refunded ${String(refunded)} of ${String(expected)} ${currency}. Payment stays paid.`.replace(/\s+/g, " ").trim();
+    }
+  }
 
   if (log.action === "payment_amount_mismatch_flagged" || log.action === "payment_fincra_mismatch_flagged") {
     const expected = after.expectedAmountMinor ?? after.paymentAmountMinor ?? after.amountExpected;

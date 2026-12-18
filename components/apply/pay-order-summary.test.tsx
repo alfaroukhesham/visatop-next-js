@@ -98,7 +98,8 @@ describe("PayOrderSummary", () => {
     const totalRow = screen.getByTestId("pay-order-total");
     expect(lines.contains(total)).toBe(false);
     expect(totalRow.contains(total)).toBe(true);
-    expect(totalRow.className).toMatch(/lg:hidden/);
+    expect(totalRow.className).toMatch(/min-\[1025px\]:hidden/);
+    expect(totalRow.className).not.toMatch(/(?:^|\s)lg:hidden(?:\s|$)/);
     expect(totalRow.parentElement?.lastElementChild).toBe(totalRow);
     expect(total.className).toMatch(/font-bold/);
     expect(total.className).not.toMatch(/font-semibold|font-heading/);
@@ -204,7 +205,8 @@ describe("PayOrderSummary", () => {
     );
     expect(screen.queryByTestId("pay-order-lines")).toBeNull();
     const total = screen.getByTestId("pay-order-total");
-    expect(total.className).toMatch(/lg:hidden/);
+    expect(total.className).toMatch(/min-\[1025px\]:hidden/);
+    expect(total.className).not.toMatch(/(?:^|\s)lg:hidden(?:\s|$)/);
     expect(total).toHaveTextContent("Total");
     expect(total.textContent).toMatch(/362,139\.00/);
   });

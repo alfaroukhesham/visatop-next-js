@@ -113,6 +113,12 @@ export const formatFincraAdminAttentionBanner = (params: {
       body: `Reason: ${reason}. Fincra reported an overpayment (status can still be success). Not marked paid. Check amountReceived vs amountExpected; Fincra auto-reverses excess overpayments by default.`,
     };
   }
+  if (reason === "stripe_partial_refund") {
+    return {
+      title: "Partial Stripe refund — payment still paid",
+      body: "Stripe refunded part of this charge. The payment stays paid. The audit log has the refunded amount.",
+    };
+  }
   if (reason === FINCRA_ATTENTION_AMOUNT_MISMATCH) {
     return {
       title: "Fincra amount or currency mismatch — held for review",

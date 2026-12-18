@@ -24,6 +24,21 @@ export type TProcessStripeOutcome =
   | "already_settled"
   | "rejected_provider_mismatch";
 
+const STRIPE_PARTIAL_REFUND_REASON = "stripe_partial_refund";
+
+const loadRefundTargets = async (tx: DbTransaction, applicationId: string) => {
+  const [appRow] = await tx.select().from(application).where(eq(application.id, applicationId)).limit(1);
+  if (!appRow) return null;
+  const partyMembers = appRow.partyId
+    ? await tx
+        .select()
+        .from(application)
+        .where(eq(application.partyId, appRow.partyId))
+        .orderBy(asc(application.travelerIndex))
+    : [];
+  return { appRow, members: partyMembers.length > 0 ? partyMembers : [appRow] };
+};
+
 const findStripePayment = async (tx: DbTransaction, parsed: Exclude<TStripeParsedWebhook, { kind: "ignored" }>) => {
   if (parsed.sessionId) {
     const [bySession] = await tx
@@ -144,48 +159,73 @@ export const processStripePaymentInTransaction = async (
       refundedCurrency: params.parsed.currency,
     });
     if (refundKind !== "full") {
-      await tx.insert(auditLog).values({
-        actorType: "system",
-        actorId: null,
-        action: refundKind === "partial" ? "payment_partial_refund_recorded" : "payment_refund_not_applied",
-        entityType: "payment",
-        entityId: payRow.id,
-        beforeJson: JSON.stringify({
-          status: payRow.status,
-          expectedAmountMinor: payRow.amount.toString(),
-          expectedCurrency: payRow.currency,
-        }),
-        afterJson: JSON.stringify({
-          refundKind,
-          refundedAmountMinor: params.parsed.amountMinor,
-          refundedCurrency: params.parsed.currency,
-          providerEventId: params.parsed.eventId,
-        }),
-      });
+      const partialDetail = {
+        refundKind,
+        refundedAmountMinor: params.parsed.amountMinor,
+        refundedCurrency: params.parsed.currency,
+        expectedAmountMinor: payRow.amount.toString(),
+        expectedCurrency: payRow.currency,
+        paymentId: payRow.id,
+        providerEventId: params.parsed.eventId,
+      };
       if (refundKind !== "partial") {
+        await tx.insert(auditLog).values({
+          actorType: "system",
+          actorId: null,
+          action: "payment_refund_not_applied",
+          entityType: "payment",
+          entityId: payRow.id,
+          beforeJson: JSON.stringify({
+            status: payRow.status,
+            expectedAmountMinor: payRow.amount.toString(),
+            expectedCurrency: payRow.currency,
+          }),
+          afterJson: JSON.stringify(partialDetail),
+        });
         await tx
           .update(application)
           .set({ adminAttentionRequired: true })
           .where(eq(application.id, payRow.applicationId));
+        return { outcome: "mismatch", firstPaidApplicationId: null };
       }
-      return {
-        outcome: refundKind === "partial" ? "applied" : "mismatch",
-        firstPaidApplicationId: null,
-      };
+      const targets = await loadRefundTargets(tx, payRow.applicationId);
+      if (!targets) return { outcome: "unknown_payment", firstPaidApplicationId: null };
+      await tx.insert(auditLog).values(
+        targets.members.map((member) => ({
+          actorType: "system" as const,
+          actorId: null,
+          action: "payment_partial_refund_recorded",
+          entityType: "application",
+          entityId: member.id,
+          beforeJson: JSON.stringify({
+            paymentStatus: "paid",
+            expectedAmountMinor: payRow.amount.toString(),
+            expectedCurrency: payRow.currency,
+          }),
+          afterJson: JSON.stringify(partialDetail),
+        })),
+      );
+      for (const member of targets.members) {
+        await tx
+          .update(application)
+          .set({ adminAttentionRequired: true, adminAttentionReason: STRIPE_PARTIAL_REFUND_REASON })
+          .where(eq(application.id, member.id));
+      }
+      return { outcome: "applied", firstPaidApplicationId: null };
     }
-    const [appRow] = await tx.select().from(application).where(eq(application.id, payRow.applicationId)).limit(1);
-    if (!appRow) return { outcome: "unknown_payment", firstPaidApplicationId: null };
-    const partyMembers = appRow.partyId
-      ? await tx
-          .select()
-          .from(application)
-          .where(eq(application.partyId, appRow.partyId))
-          .orderBy(asc(application.travelerIndex))
-      : [];
-    const members = partyMembers.length > 0 ? partyMembers : [appRow];
+    const targets = await loadRefundTargets(tx, payRow.applicationId);
+    if (!targets) return { outcome: "unknown_payment", firstPaidApplicationId: null };
+    const { appRow, members } = targets;
     await tx.update(payment).set({ status: "refunded" }).where(eq(payment.id, payRow.id));
     for (const member of members) {
-      await tx.update(application).set({ paymentStatus: "refunded" }).where(eq(application.id, member.id));
+      await tx
+        .update(application)
+        .set({
+          paymentStatus: "refunded",
+          adminAttentionRequired: false,
+          adminAttentionReason: null,
+        })
+        .where(eq(application.id, member.id));
     }
     if (appRow.partyId) {
       await tx

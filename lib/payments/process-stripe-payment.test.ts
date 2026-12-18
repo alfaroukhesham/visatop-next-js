@@ -58,6 +58,7 @@ const refund = (amountMinor: number | null, currency: string | null): TStripePar
 
 const makeTx = () => {
   const updates: Array<{ set: Record<string, unknown> }> = [];
+  const inserts: Array<Record<string, unknown> | Array<Record<string, unknown>>> = [];
   let limits = 0;
   const tx = {
     select: () => ({
@@ -80,31 +81,57 @@ const makeTx = () => {
       }),
     }),
     insert: () => ({
-      values: () => ({
-        onConflictDoNothing: () => ({
-          returning: async () => [{ id: "evt_row" }],
-        }),
-      }),
+      values: (row: Record<string, unknown> | Array<Record<string, unknown>>) => {
+        inserts.push(row);
+        return {
+          onConflictDoNothing: () => ({
+            returning: async () => [{ id: "evt_row" }],
+          }),
+        };
+      },
     }),
   };
-  return { tx: tx as never, updates };
+  return { tx: tx as never, updates, inserts };
 };
+
+const auditRows = (inserts: Array<Record<string, unknown> | Array<Record<string, unknown>>>) =>
+  inserts
+    .flatMap((row) => (Array.isArray(row) ? row : [row]))
+    .filter((row) => row.action === "payment_partial_refund_recorded");
 
 describe("processStripePaymentInTransaction refunds", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("does not record a partial refund as a full refund", async () => {
-    const { tx, updates } = makeTx();
-    const result = await processStripePaymentInTransaction(tx, {
+  it("shows a partial refund on every traveller, then a later full refund marks the party refunded", async () => {
+    const partial = makeTx();
+    const partialResult = await processStripePaymentInTransaction(partial.tx, {
       parsed: refund(1000, "USD"),
       payloadHash: "hash-partial",
     });
-    expect(result.outcome).toBe("applied");
-    expect(updates.some((update) => update.set.status === "refunded" || update.set.paymentStatus === "refunded")).toBe(
-      false,
-    );
+    expect(partialResult.outcome).toBe("applied");
+    expect(
+      partial.updates.some((update) => update.set.status === "refunded" || update.set.paymentStatus === "refunded"),
+    ).toBe(false);
+    const audits = auditRows(partial.inserts);
+    expect(audits.map((row) => row.entityId).sort()).toEqual(["app_1", "app_2"]);
+    expect(audits.every((row) => row.entityType === "application")).toBe(true);
+    expect(audits.every((row) => row.entityId !== "pay_1")).toBe(true);
+    expect(
+      partial.updates.filter(
+        (update) => update.set.adminAttentionRequired === true && update.set.adminAttentionReason === "stripe_partial_refund",
+      ),
+    ).toHaveLength(2);
+
+    const full = makeTx();
+    const fullResult = await processStripePaymentInTransaction(full.tx, {
+      parsed: refund(5000, "USD"),
+      payloadHash: "hash-full-after-partial",
+    });
+    expect(fullResult.outcome).toBe("applied");
+    expect(full.updates.filter((update) => update.set.status === "refunded")).toHaveLength(1);
+    expect(full.updates.filter((update) => update.set.paymentStatus === "refunded").length).toBeGreaterThanOrEqual(3);
   });
 
   it("marks the payment and every traveller on that party payment refunded for a full refund", async () => {
