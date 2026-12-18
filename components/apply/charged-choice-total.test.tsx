@@ -68,6 +68,14 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "payment.ziinaMethods": "Ziina secure checkout",
       "payment.currenciesLabel": "Currencies",
       "payment.payInCurrency": "Pay in {currency}",
+      "payment.totalAtCheckout": "Total at checkout",
+      "payment.catalogUnavailable": "Visa service {serviceId} — catalog details unavailable.",
+      "payment.nameLabel": "Name",
+      "payment.emailLabel": "Email",
+      "payment.dateOfBirthLabel": "Date of birth",
+      "payment.passportLabel": "Passport",
+      "payment.notAddedYet": "Not added yet",
+      "payment.quantityOne": "× 1",
       "payment.placeOrder": "Place order",
       "payment.back": "Back",
       "payment.secureCardLine": "Pay securely",
@@ -219,6 +227,7 @@ const renderTotals = () =>
 
 const topTotal = () => screen.getByTestId("pay-order-total").textContent ?? "";
 const sideTotal = () => document.querySelector("[data-recap-total]")?.textContent ?? "";
+const fastTrackRow = () => screen.getByText("Fast Track processing").closest("[data-recap-line]")?.textContent ?? "";
 
 describe("charged Ziina total", () => {
   afterEach(() => {
@@ -239,8 +248,14 @@ describe("charged Ziina total", () => {
     expect(topTotal()).not.toMatch(/250\.00|470,465\.00/);
     expect(sideTotal()).not.toMatch(/250\.00/);
     expect(screen.getByRole("radio", { name: /Pay in USD/ }).closest("label")?.textContent).toMatch(/350\.00/);
+    expect(screen.queryByText("Total at checkout")).toBeNull();
+    expect(fastTrackRow()).toMatch(/NGN\s*138,015\.00/);
+    expect(fastTrackRow()).not.toMatch(/USD|\$/);
     catalog.release();
+    await waitFor(() => expect(document.body.textContent).toMatch(/30 Days - Single Entry/));
     await waitFor(() => expect(sideTotal()).toMatch(/USD\s*350\.00/));
+    expect(screen.getByText(/30 Days - Single Entry/).closest("[data-recap-line]")?.textContent).toMatch(/250\.00/);
+    expect(screen.queryByText("Total at checkout")).toBeNull();
     expect(topTotal()).toMatch(/USD\s*350\.00/);
     expect(topTotal()).not.toMatch(/250\.00/);
     expect(sideTotal()).not.toMatch(/250\.00/);
@@ -254,6 +269,14 @@ describe("charged Ziina total", () => {
     await user.click(screen.getByRole("radio", { name: /Pay in AED/ }));
     await waitFor(() => expect(topTotal()).toMatch(/AED\s*1,286\.00/));
     expect(sideTotal()).toMatch(/AED\s*1,286\.00/);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/catalog details unavailable/);
+    expect(alert.textContent).not.toMatch(/Invalid JSON|unavailable$/);
+    expect(screen.queryByText("unavailable")).toBeNull();
+    expect(screen.getByText("Name")).toBeInTheDocument();
+    expect(screen.getByText("Email")).toBeInTheDocument();
+    expect(screen.getByText("Date of birth")).toBeInTheDocument();
+    expect(screen.getByText("Passport")).toBeInTheDocument();
     expect(topTotal()).not.toMatch(/470,465\.00/);
     await user.click(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ }));
     await waitFor(() => expect(topTotal()).toMatch(/NGN\s*470,465\.00/));

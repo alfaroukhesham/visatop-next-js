@@ -303,6 +303,13 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
     usingServerQuote
       ? formatMinorAmount(minor, amountCurrency, locale, quoteFormat)
       : (formatDisplayMinor(minor, currency) ?? "");
+  const extraSourceCurrency = (serverPreview?.currency ?? settled?.currency ?? "").trim();
+  const extraAmountText = (minor: string): string => {
+    if (!usingServerQuote && extraSourceCurrency) {
+      return formatMinorAmount(minor, extraSourceCurrency, locale, "code");
+    }
+    return formatQuote(minor);
+  };
   const visaAmountText = (applicationId: string, fallback: string | null): string | null => {
     if (!usingServerQuote) return fallback;
     const lines = serverPreview?.visaLines ?? settled?.visaLines ?? null;
@@ -327,9 +334,12 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
         entries: line.service?.entries,
         travelerKind: line.member.travelerKind,
       }),
-      amountMinor:
-        quoteVisaMinor(line.member.applicationId) ??
-        (line.service ? priceMinorForDisplay(line.service, currency) : null),
+      amountMinor: usingServerQuote
+        ? (quoteVisaMinor(line.member.applicationId) ??
+          (line.service ? priceMinorForDisplay(line.service, currency) : null))
+        : line.service
+          ? priceMinorForDisplay(line.service, currency)
+          : null,
     })),
   );
 
@@ -412,6 +422,40 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
   };
 
   const subtotalText = price?.text ?? null;
+  const recapLineAmount = (amount: string | null) => {
+    if (amount) {
+      return (
+        <p className="text-foreground text-end text-sm font-normal tabular-nums">
+          <bdi>{amount}</bdi>
+        </p>
+      );
+    }
+    if (visibleTotalText) return null;
+    return <p className="text-muted-foreground text-end text-sm">{t("payment.totalAtCheckout")}</p>;
+  };
+  const applicantFields = (
+    <dl
+      className="text-muted-foreground grid grid-cols-[auto_1fr] items-baseline gap-x-2 gap-y-1.5 text-sm"
+      data-clarity-mask="true"
+    >
+      <dt className="font-medium text-foreground/80">{t("payment.nameLabel")}</dt>
+      <dd className="min-w-0 break-words">{recapValue(fullName)}</dd>
+      <dt className="font-medium text-foreground/80">{t("payment.emailLabel")}</dt>
+      <dd className="min-w-0 break-words">{contactEmailContent()}</dd>
+      <dt className="font-medium text-foreground/80">{t("payment.dateOfBirthLabel")}</dt>
+      <dd className="min-w-0 break-words">{recapValue(dob)}</dd>
+      <dt className="font-medium text-foreground/80">{t("payment.passportLabel")}</dt>
+      <dd className="min-w-0 break-words">
+        {passportNo ? (
+          <span className="font-mono tabular-nums">{passportNo}</span>
+        ) : recapFieldsPending ? (
+          recapPending
+        ) : (
+          notAddedYet
+        )}
+      </dd>
+    </dl>
+  );
 
   if (
     (services === null && !visibleTotalText) ||
@@ -434,9 +478,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
         className="border-border bg-card shadow-[0_4px_20px_rgba(0,0,0,0.06)] space-y-4 rounded-[12px] border p-4 sm:p-5"
         data-order-recap-card=""
       >
-        {loadError ? (
-          <p className="text-error text-sm">{loadError}</p>
-        ) : members.length > 1 ? (
+        {members.length > 1 ? (
           <div className="space-y-4">
             {mixedMemberGroups.length > 0
               ? mixedMemberGroups.map((group) => (
@@ -453,12 +495,8 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
                       {"\u00a0"}
                       <span className="text-muted-foreground whitespace-nowrap">{"\u00d7\u00a0"}{group.count}</span>
                     </p>
-                    {group.amountMinor !== null ? (
-                      <p className="text-foreground text-end text-sm font-normal tabular-nums">
-                        <bdi>{formatQuote(group.amountMinor.toString())}</bdi>
-                      </p>
-                    ) : (
-                      <p className="text-muted-foreground text-end text-sm">{t("payment.totalAtCheckout")}</p>
+                    {recapLineAmount(
+                      group.amountMinor !== null ? formatQuote(group.amountMinor.toString()) : null,
                     )}
                   </div>
                 ))
@@ -491,13 +529,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
                       </p>
                     ) : null}
                   </div>
-                  {amount ? (
-                    <p className="text-foreground text-end text-sm font-normal tabular-nums">
-                      <bdi>{amount}</bdi>
-                    </p>
-                  ) : (
-                    <p className="text-muted-foreground text-end text-sm">{t("payment.totalAtCheckout")}</p>
-                  )}
+                  {recapLineAmount(amount)}
                 </div>
               );
             })}
@@ -510,46 +542,23 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
                 {"\u00a0"}
                 <bdi className="text-muted-foreground whitespace-nowrap">{t("payment.quantityOne")}</bdi>
               </p>
-              {visaAmountText(application.id, subtotalText) ? (
-                <p className="text-foreground text-end text-sm font-normal tabular-nums">
-                  <bdi>{visaAmountText(application.id, subtotalText)}</bdi>
-                </p>
-              ) : (
-                <p className="text-muted-foreground text-end text-sm">{t("payment.totalAtCheckout")}</p>
-              )}
+              {recapLineAmount(visaAmountText(application.id, subtotalText))}
             </div>
-            <dl
-              className="text-muted-foreground grid grid-cols-[auto_1fr] items-baseline gap-x-2 gap-y-1.5 text-sm"
-              data-clarity-mask="true"
-            >
-              <dt className="font-medium text-foreground/80">{t("payment.nameLabel")}</dt>
-              <dd className="min-w-0 break-words">{recapValue(fullName)}</dd>
-              <dt className="font-medium text-foreground/80">{t("payment.emailLabel")}</dt>
-              <dd className="min-w-0 break-words">{contactEmailContent()}</dd>
-              <dt className="font-medium text-foreground/80">{t("payment.dateOfBirthLabel")}</dt>
-              <dd className="min-w-0 break-words">{recapValue(dob)}</dd>
-              <dt className="font-medium text-foreground/80">{t("payment.passportLabel")}</dt>
-              <dd className="min-w-0 break-words">
-                {passportNo ? (
-                  <span className="font-mono tabular-nums">{passportNo}</span>
-                ) : recapFieldsPending ? (
-                  recapPending
-                ) : (
-                  notAddedYet
-                )}
-              </dd>
-            </dl>
             {price?.isEstimate && quoteFormat === "symbol" ? (
               <p className="text-muted-foreground text-[10px] font-medium uppercase tracking-wide">
                 {t("payment.estimatedCheckoutNote")}
               </p>
             ) : null}
           </>
-        ) : services === null ? null : (
-          <p className="text-muted-foreground text-sm">
+        ) : (
+          <p
+            className="text-muted-foreground text-sm"
+            role={loadError || services !== null ? "alert" : undefined}
+          >
             {t("payment.catalogUnavailable", { serviceId: application.serviceId })}
           </p>
         )}
+        {members.length <= 1 ? applicantFields : null}
 
         {extraRows.length > 0 || visibleTotalText || quoteState?.updating ? (
           <div className="border-border space-y-2 border-t pt-4">
@@ -565,7 +574,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
                   <bdi className="text-muted-foreground whitespace-nowrap">{"\u00d7\u00a0"}{row.count}</bdi>
                 </p>
                 <p className="text-foreground text-end font-normal tabular-nums">
-                  <bdi>{formatQuote(row.amountMinor)}</bdi>
+                  <bdi>{extraAmountText(row.amountMinor)}</bdi>
                 </p>
               </div>
             ))}
