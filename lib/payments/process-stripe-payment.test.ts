@@ -56,7 +56,7 @@ const refund = (amountMinor: number | null, currency: string | null): TStripePar
   },
 });
 
-const makeTx = () => {
+const makeTx = (members: Array<Record<string, unknown>> = [appRow, companion]) => {
   const updates: Array<{ set: Record<string, unknown> }> = [];
   const inserts: Array<Record<string, unknown> | Array<Record<string, unknown>>> = [];
   let limits = 0;
@@ -66,9 +66,9 @@ const makeTx = () => {
         where: () => ({
           limit: async () => {
             limits += 1;
-            return limits === 1 ? [payRow] : [appRow];
+            return limits === 1 ? [payRow] : [members[0]];
           },
-          orderBy: async () => [appRow, companion],
+          orderBy: async () => members,
         }),
       }),
     }),
@@ -124,7 +124,10 @@ describe("processStripePaymentInTransaction refunds", () => {
       ),
     ).toHaveLength(2);
 
-    const full = makeTx();
+    const full = makeTx([
+      { ...appRow, adminAttentionRequired: true, adminAttentionReason: "stripe_partial_refund" },
+      { ...companion, adminAttentionRequired: true, adminAttentionReason: "stripe_partial_refund" },
+    ]);
     const fullResult = await processStripePaymentInTransaction(full.tx, {
       parsed: refund(5000, "USD"),
       payloadHash: "hash-full-after-partial",
@@ -132,6 +135,64 @@ describe("processStripePaymentInTransaction refunds", () => {
     expect(fullResult.outcome).toBe("applied");
     expect(full.updates.filter((update) => update.set.status === "refunded")).toHaveLength(1);
     expect(full.updates.filter((update) => update.set.paymentStatus === "refunded").length).toBeGreaterThanOrEqual(3);
+    expect(
+      full.updates.filter(
+        (update) => update.set.adminAttentionRequired === false && update.set.adminAttentionReason === null,
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("keeps a Fincra attention reason through a partial refund and a later full refund", async () => {
+    const members = [
+      { ...appRow, adminAttentionRequired: true, adminAttentionReason: "fincra_amount_mismatch" },
+      { ...companion, adminAttentionRequired: true, adminAttentionReason: "fincra_variance_underpayment" },
+    ];
+    const partial = makeTx(members);
+    const partialResult = await processStripePaymentInTransaction(partial.tx, {
+      parsed: refund(1000, "USD"),
+      payloadHash: "hash-partial-fincra",
+    });
+    expect(partialResult.outcome).toBe("applied");
+    expect(auditRows(partial.inserts).map((row) => row.entityId).sort()).toEqual(["app_1", "app_2"]);
+    expect(partial.updates.some((update) => update.set.status === "refunded" || update.set.paymentStatus === "refunded")).toBe(
+      false,
+    );
+    expect(partial.updates.some((update) => update.set.adminAttentionReason === "stripe_partial_refund")).toBe(false);
+    expect(partial.updates.some((update) => update.set.adminAttentionRequired === false)).toBe(false);
+
+    const full = makeTx(members);
+    const fullResult = await processStripePaymentInTransaction(full.tx, {
+      parsed: refund(5000, "USD"),
+      payloadHash: "hash-full-fincra",
+    });
+    expect(fullResult.outcome).toBe("applied");
+    expect(full.updates.filter((update) => update.set.paymentStatus === "refunded").length).toBeGreaterThanOrEqual(2);
+    expect(full.updates.some((update) => update.set.adminAttentionRequired === false)).toBe(false);
+    expect(full.updates.some((update) => update.set.adminAttentionReason === null)).toBe(false);
+  });
+
+  it("keeps a document-retention attention flag with no reason through a partial and a full refund", async () => {
+    const members = [
+      { ...appRow, adminAttentionRequired: true, adminAttentionReason: null },
+      { ...companion, adminAttentionRequired: true, adminAttentionReason: null },
+    ];
+    const partial = makeTx(members);
+    await processStripePaymentInTransaction(partial.tx, {
+      parsed: refund(1000, "USD"),
+      payloadHash: "hash-partial-docs",
+    });
+    expect(auditRows(partial.inserts)).toHaveLength(2);
+    expect(partial.updates.some((update) => update.set.adminAttentionReason === "stripe_partial_refund")).toBe(false);
+
+    const full = makeTx(members);
+    const fullResult = await processStripePaymentInTransaction(full.tx, {
+      parsed: refund(5000, "USD"),
+      payloadHash: "hash-full-docs",
+    });
+    expect(fullResult.outcome).toBe("applied");
+    expect(full.updates.filter((update) => update.set.paymentStatus === "refunded").length).toBeGreaterThanOrEqual(2);
+    expect(full.updates.some((update) => update.set.adminAttentionRequired === false)).toBe(false);
+    expect(full.updates.some((update) => "adminAttentionReason" in update.set)).toBe(false);
   });
 
   it("marks the payment and every traveller on that party payment refunded for a full refund", async () => {

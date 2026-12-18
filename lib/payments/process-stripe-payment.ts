@@ -26,6 +26,15 @@ export type TProcessStripeOutcome =
 
 const STRIPE_PARTIAL_REFUND_REASON = "stripe_partial_refund";
 
+const keepsExistingAttention = (member: {
+  adminAttentionRequired?: boolean | null;
+  adminAttentionReason?: string | null;
+}) => {
+  const reason = member.adminAttentionReason ?? null;
+  if (reason && reason !== STRIPE_PARTIAL_REFUND_REASON) return true;
+  return Boolean(member.adminAttentionRequired) && reason !== STRIPE_PARTIAL_REFUND_REASON;
+};
+
 const loadRefundTargets = async (tx: DbTransaction, applicationId: string) => {
   const [appRow] = await tx.select().from(application).where(eq(application.id, applicationId)).limit(1);
   if (!appRow) return null;
@@ -206,6 +215,7 @@ export const processStripePaymentInTransaction = async (
         })),
       );
       for (const member of targets.members) {
+        if (keepsExistingAttention(member)) continue;
         await tx
           .update(application)
           .set({ adminAttentionRequired: true, adminAttentionReason: STRIPE_PARTIAL_REFUND_REASON })
@@ -218,12 +228,15 @@ export const processStripePaymentInTransaction = async (
     const { appRow, members } = targets;
     await tx.update(payment).set({ status: "refunded" }).where(eq(payment.id, payRow.id));
     for (const member of members) {
+      const clearPartialAttention =
+        member.adminAttentionReason === STRIPE_PARTIAL_REFUND_REASON
+          ? { adminAttentionRequired: false, adminAttentionReason: null }
+          : {};
       await tx
         .update(application)
         .set({
           paymentStatus: "refunded",
-          adminAttentionRequired: false,
-          adminAttentionReason: null,
+          ...clearPartialAttention,
         })
         .where(eq(application.id, member.id));
     }
