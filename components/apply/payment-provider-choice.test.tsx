@@ -180,12 +180,7 @@ describe("PaymentProviderChoice", () => {
       if (locale === "ar") expect(root).toHaveAttribute("dir", "rtl");
       const ziina = screen.getByTestId("payment-choice-ziina");
       const stripe = screen.getByTestId("payment-choice-stripe");
-      const messages = getCustomerI18nBundle(locale).messages;
-      const express = screen.getByTestId("payment-express-checkout");
-      expect(express.tagName).toBe("DIV");
-      expect(express.className).not.toMatch(/\bborder\b/);
-      expect(express).toHaveTextContent(lookupCustomerMessage(messages, "payment.expressCheckout") ?? "");
-      expect(express).toHaveTextContent(lookupCustomerMessage(messages, "payment.linkExpress") ?? "");
+      expect(screen.queryByTestId("payment-express-checkout")).toBeNull();
       expect(ziina).toHaveTextContent("USD / AED");
       expect(stripe).toHaveTextContent("NGN");
       expect(screen.getByRole("radio", { name: /USD/ })).toHaveAttribute("aria-checked", "false");
@@ -193,20 +188,30 @@ describe("PaymentProviderChoice", () => {
     }
   });
 
-  it("keeps Express checkout and Link visible without a dead tap", () => {
+  it("does not show a Link label until Stripe's express checkout is mounted", () => {
     renderChoice(nigeria);
-    expect(screen.queryByRole("button", { name: "Express checkout" })).toBeNull();
+    expect(screen.queryByTestId("payment-express-checkout")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
+    expect(screen.queryByText("OR")).toBeNull();
+    expect(screen.getByText(/Card, Apple Pay, Google Pay, and Link/)).toBeInTheDocument();
+  });
+
+  it("places the Link button under Express checkout and above the card option", () => {
+    renderChoice(nigeria, "en", vi.fn(), {
+      expressCheckout: <button type="button">Link</button>,
+    });
     const row = screen.getByTestId("payment-express-checkout");
     expect(row.tagName).toBe("DIV");
     expect(row.className).not.toMatch(/\bborder\b/);
     expect(row.className).not.toMatch(/bg-white/);
-    expect(row.querySelector("[class*='border']")).toBeNull();
     const heading = screen.getByRole("heading", { name: "Express checkout" });
     expect(heading.tagName).toBe("H3");
     expect(heading.className).toMatch(/text-sm!/);
-    expect(row).toHaveTextContent("Link");
+    const link = screen.getByRole("button", { name: "Link" });
+    expect(row).toContainElement(link);
     expect(screen.getByText("OR")).toBeInTheDocument();
-    expect(screen.getByText(/Card, Apple Pay, Google Pay, and Link/)).toBeInTheDocument();
+    expect(row.compareDocumentPosition(screen.getByText("OR")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("OR").compareDocumentPosition(screen.getByTestId("payment-choice-stripe")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("disables Back and Place order while cancel is in flight", () => {

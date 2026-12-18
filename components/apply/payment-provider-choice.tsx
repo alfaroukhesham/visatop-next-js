@@ -29,6 +29,8 @@ interface IPaymentProviderChoiceProps {
   resume?: boolean;
   /** Open checkout. Place order continues this provider and currency. */
   lockedSelection?: TPaymentChoiceSelection | null;
+  /** Stripe Express Checkout (Link, and wallets the browser can use). Absent until a session exists. */
+  expressCheckout?: ReactNode;
   stripeForm?: ReactNode;
   ziinaForm?: ReactNode;
   onPlaceOrder: (selection: TPaymentChoiceSelection) => void;
@@ -65,6 +67,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   cancelLocked = false,
   resume = false,
   lockedSelection = null,
+  expressCheckout = null,
   stripeForm = null,
   ziinaForm = null,
   onPlaceOrder,
@@ -140,18 +143,20 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
         <p className="text-muted-foreground text-sm leading-relaxed">{t("payment.choiceIntro")}</p>
       </div>
 
-      {stripeChoice ? (
-        <div className="flex min-w-0 items-baseline gap-2" data-testid="payment-express-checkout">
+      {stripeChoice && expressCheckout ? (
+        <div className="min-w-0 space-y-2" data-testid="payment-express-checkout">
           <h3 className="text-foreground text-sm! font-semibold">{t("payment.expressCheckout")}</h3>
-          <span className="text-muted-foreground text-xs font-semibold">{t("payment.linkExpress")}</span>
+          {expressCheckout}
         </div>
       ) : null}
 
-      <div className="flex items-center gap-3" aria-hidden="true">
-        <span className="bg-border h-px flex-1" />
-        <span className="text-muted-foreground text-xs font-semibold tracking-wide">{t("payment.expressOr")}</span>
-        <span className="bg-border h-px flex-1" />
-      </div>
+      {stripeChoice && expressCheckout ? (
+        <div className="flex items-center gap-3" aria-hidden="true">
+          <span className="bg-border h-px flex-1" />
+          <span className="text-muted-foreground text-xs font-semibold tracking-wide">{t("payment.expressOr")}</span>
+          <span className="bg-border h-px flex-1" />
+        </div>
+      ) : null}
 
       <div role="radiogroup" aria-label={t("payment.detailsTitle")} className="space-y-3">
         {choices.map((choice) => {

@@ -28,7 +28,7 @@ import { FincraPaymentPanel } from "../fincra-payment-panel";
 import { ZiinaEmbeddedCheckout } from "../ziina-embedded-checkout";
 import { PaymentWhatsAppHelp } from "../payment-whatsapp-help";
 import { PaymentProviderChoice, type TPaymentChoiceSelection } from "../payment-provider-choice";
-import { StripeEmbeddedCheckoutMount } from "../stripe-embedded-checkout";
+import { StripeElementsCheckout, StripeSessionChoice } from "../stripe-elements-checkout";
 import { apiHref } from "@/lib/app-href";
 import { checkoutErrorToUserMessage } from "@/lib/payments/checkout-client-messages";
 import type { TFincraInlineCheckoutData } from "@/lib/payments/fincra-inline";
@@ -391,54 +391,54 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       if (!ok) checkout.onError(t("payment.leaveCheckoutFailed"));
     })();
   };
-  const choiceCard = hasChoices ? (
-    <PaymentProviderChoice
-      choices={app.paymentChoices ?? []}
-      termsAccepted={termsAccepted}
-      onTermsAcceptedChange={onTermsAcceptedChange}
-      termsError={termsError}
-      onTermsError={onTermsError}
-      confirming={confirming}
-      resume={Boolean(stripeHold) && !stripeSession}
-      cancelLocked={cancelLocked}
-      lockedSelection={
-        stripeHold
-          ? { provider: "stripe", currency: stripeHold.currency }
-          : ziinaHold
-            ? {
-                provider: "ziina",
-                currency:
-                  ziinaHold.currency ||
-                  (app.paymentChoices ?? []).find((choice) => choice.provider === "ziina")?.defaultCurrency ||
-                  "USD",
-              }
-            : null
-      }
-      stripeForm={
-        stripeSession ? (
-          <StripeEmbeddedCheckoutMount
-            clientSecret={stripeSession.clientSecret}
-            publishableKey={stripeSession.publishableKey}
-          />
-        ) : null
-      }
-      ziinaForm={
-        embeddedUrl ? (
-          <ZiinaEmbeddedCheckout
-            embeddedUrl={embeddedUrl}
-            applicationId={applicationId}
-            confirming={confirming}
-            onCompleted={checkout.onZiinaCompleted}
-            onFailed={checkout.onZiinaFailed}
-            onCanceled={checkout.onZiinaCanceled}
-          />
-        ) : null
-      }
-      onPlaceOrder={(selection) => void placeChoice(selection)}
-      onBack={backFromChoice}
-      onSelectionChange={(selection) => onPaymentCurrencyChange?.(selection.currency)}
-    />
-  ) : null;
+  const choiceProps = {
+    choices: app.paymentChoices ?? [],
+    termsAccepted,
+    onTermsAcceptedChange,
+    termsError,
+    onTermsError,
+    confirming,
+    resume: Boolean(stripeHold) && !stripeSession,
+    cancelLocked,
+    lockedSelection: stripeHold
+      ? { provider: "stripe" as const, currency: stripeHold.currency }
+      : ziinaHold
+        ? {
+            provider: "ziina" as const,
+            currency:
+              ziinaHold.currency ||
+              (app.paymentChoices ?? []).find((choice) => choice.provider === "ziina")?.defaultCurrency ||
+              "USD",
+          }
+        : null,
+    ziinaForm: embeddedUrl ? (
+      <ZiinaEmbeddedCheckout
+        embeddedUrl={embeddedUrl}
+        applicationId={applicationId}
+        confirming={confirming}
+        onCompleted={checkout.onZiinaCompleted}
+        onFailed={checkout.onZiinaFailed}
+        onCanceled={checkout.onZiinaCanceled}
+      />
+    ) : null,
+    onBack: backFromChoice,
+    onSelectionChange: (selection: TPaymentChoiceSelection) => onPaymentCurrencyChange?.(selection.currency),
+  };
+  const choiceCard = !hasChoices ? null : stripeSession ? (
+    <StripeElementsCheckout
+      publishableKey={stripeSession.publishableKey}
+      clientSecret={stripeSession.clientSecret}
+    >
+      <StripeSessionChoice
+        {...choiceProps}
+        onError={checkout.onError}
+        onOtherProvider={(selection) => void placeChoice(selection)}
+        onPayingChange={onPayingChange}
+      />
+    </StripeElementsCheckout>
+  ) : (
+    <PaymentProviderChoice {...choiceProps} onPlaceOrder={(selection) => void placeChoice(selection)} />
+  );
 
   return (
     <section
