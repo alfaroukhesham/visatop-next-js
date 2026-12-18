@@ -36,6 +36,7 @@ import { ProcessingSpeedLine } from "@/components/apply/processing-speed-line";
 import type { TSettledRecap } from "@/lib/apply/charged-recap";
 import type { TCustomerMessageVars } from "@/lib/i18n/customer-messages";
 import { customerFacingServiceName } from "@/lib/apply/customer-service-name";
+import { cn } from "@/lib/utils";
 import { mixedVisaGroups, parseVisaAmountMinor } from "@/lib/apply/visa-recap-lines";
 
 type CatalogService = {
@@ -150,6 +151,8 @@ interface ICheckoutOrderRecapProps {
   showProcessingSpeed?: boolean;
   /** Pay already titles the in-flow order card. Hide this copy of the same heading. */
   showTitle?: boolean;
+  /** Payment page: the mobile Total lives in the top order card. Desktop keeps this one. */
+  hideTotalOnMobile?: boolean;
 }
 
 export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
@@ -159,6 +162,7 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
   settled = null,
   showProcessingSpeed = true,
   showTitle = true,
+  hideTotalOnMobile = false,
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
@@ -550,7 +554,10 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
             ))}
             {totalText || quoteState?.updating ? (
               <div
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-sm"
+                className={cn(
+                  "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-sm",
+                  hideTotalOnMobile && "max-lg:hidden",
+                )}
                 aria-busy={quoteState?.updating || undefined}
                 data-recap-total=""
               >

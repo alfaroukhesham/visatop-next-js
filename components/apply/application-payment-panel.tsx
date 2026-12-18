@@ -54,6 +54,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   const [showPaddleRetry, setShowPaddleRetry] = useState(false);
   const [stripeSession, setStripeSession] = useState<{ clientSecret: string; publishableKey: string } | null>(null);
   const [stripeHold, setStripeHold] = useState<{ currency: string } | null>(null);
+  const [ziinaHold, setZiinaHold] = useState<{ currency: string } | null>(null);
   const displayCurrency = usePaymentDisplayCurrency();
   const draft = useApplicationDraft(applicationId);
   const app = draft.app;
@@ -116,6 +117,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
       const data = res.data;
       if (data.kind === "stripe_summary") {
         setShowPaddleRetry(false);
+        setZiinaHold(null);
         setStripeHold({ currency: data.currency });
         return;
       }
@@ -142,7 +144,10 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
       }
       if (data.kind === "open") {
         setShowPaddleRetry(false);
+        setStripeHold(null);
+        setStripeSession(null);
         setEmbeddedUrl(data.embeddedUrl);
+        setZiinaHold({ currency: data.currency?.trim().toUpperCase() ?? "" });
         return;
       }
       if (data.kind === "paid") {
@@ -310,6 +315,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     setFincraFrameOpen(false);
     setStripeSession(null);
     setStripeHold(null);
+    setZiinaHold(null);
     setConfirming(false);
     setShowPaddleRetry(false);
     pollCleanupRef.current?.();
@@ -384,6 +390,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     !fincraHostedUrl &&
     !showPaddleRetry &&
     !stripeHold &&
+    !ziinaHold &&
     !stripeSession &&
     !checkoutError &&
     !confirming;
@@ -448,12 +455,14 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
           },
           onStripeSession: (session) => {
             setCheckoutError(null);
+            setZiinaHold(null);
             setStripeHold({ currency: session.currency });
             setStripeSession({ clientSecret: session.clientSecret, publishableKey: session.publishableKey });
           },
         }}
         stripeSession={stripeSession}
         stripeHold={stripeHold}
+        ziinaHold={ziinaHold}
         onPaymentCurrencyChange={displayCurrency?.setCurrency}
         embeddedUrl={embeddedUrl}
         fincraInline={fincraInline}

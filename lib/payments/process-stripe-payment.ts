@@ -1,13 +1,14 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import type { DbTransaction } from "@/lib/db";
-import { application, auditLog, payment, paymentEvent } from "@/lib/db/schema";
+import { application, applicationParty, auditLog, payment, paymentEvent } from "@/lib/db/schema";
 import {
   applyPaymentWebhookEvent,
   resolvePaymentRowForWebhook,
 } from "@/lib/payments/apply-payment-webhook-event";
 import { requirePaymentEventPayloadHashDedupeIndex } from "@/lib/payments/payment-webhook-db-guard";
 import {
+  classifyStripeRefund,
   matchStripeChargeToPayment,
   planStripeWebhookEffect,
   type TStripeParsedWebhook,
@@ -136,11 +137,62 @@ export const processStripePaymentInTransaction = async (
   }
 
   if (plan === "mark_refunded") {
+    const refundKind = classifyStripeRefund({
+      expectedAmountMinor: payRow.amount,
+      expectedCurrency: payRow.currency,
+      refundedAmountMinor: params.parsed.amountMinor,
+      refundedCurrency: params.parsed.currency,
+    });
+    if (refundKind !== "full") {
+      await tx.insert(auditLog).values({
+        actorType: "system",
+        actorId: null,
+        action: refundKind === "partial" ? "payment_partial_refund_recorded" : "payment_refund_not_applied",
+        entityType: "payment",
+        entityId: payRow.id,
+        beforeJson: JSON.stringify({
+          status: payRow.status,
+          expectedAmountMinor: payRow.amount.toString(),
+          expectedCurrency: payRow.currency,
+        }),
+        afterJson: JSON.stringify({
+          refundKind,
+          refundedAmountMinor: params.parsed.amountMinor,
+          refundedCurrency: params.parsed.currency,
+          providerEventId: params.parsed.eventId,
+        }),
+      });
+      if (refundKind !== "partial") {
+        await tx
+          .update(application)
+          .set({ adminAttentionRequired: true })
+          .where(eq(application.id, payRow.applicationId));
+      }
+      return {
+        outcome: refundKind === "partial" ? "applied" : "mismatch",
+        firstPaidApplicationId: null,
+      };
+    }
+    const [appRow] = await tx.select().from(application).where(eq(application.id, payRow.applicationId)).limit(1);
+    if (!appRow) return { outcome: "unknown_payment", firstPaidApplicationId: null };
+    const partyMembers = appRow.partyId
+      ? await tx
+          .select()
+          .from(application)
+          .where(eq(application.partyId, appRow.partyId))
+          .orderBy(asc(application.travelerIndex))
+      : [];
+    const members = partyMembers.length > 0 ? partyMembers : [appRow];
     await tx.update(payment).set({ status: "refunded" }).where(eq(payment.id, payRow.id));
-    await tx
-      .update(application)
-      .set({ paymentStatus: "refunded" })
-      .where(eq(application.id, payRow.applicationId));
+    for (const member of members) {
+      await tx.update(application).set({ paymentStatus: "refunded" }).where(eq(application.id, member.id));
+    }
+    if (appRow.partyId) {
+      await tx
+        .update(applicationParty)
+        .set({ paymentStatus: "refunded" })
+        .where(eq(applicationParty.id, appRow.partyId));
+    }
     return { outcome: "applied", firstPaidApplicationId: null };
   }
 

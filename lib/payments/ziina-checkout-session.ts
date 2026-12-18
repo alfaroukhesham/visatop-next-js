@@ -139,7 +139,7 @@ export const resolveZiinaCheckoutSession = async (
     const embeddedUrl = intent.embeddedUrl?.trim() ?? "";
     if (!isTrustedZiinaEmbeddedUrl(embeddedUrl)) return result({ kind: "unavailable" });
     await recordZiinaWidgetOpened(tx, payRow);
-    return result({ kind: "open", embeddedUrl });
+    return result({ kind: "open", embeddedUrl, currency: payRow.currency });
   }
 
   return result({ kind: "closed", status: intent.status });

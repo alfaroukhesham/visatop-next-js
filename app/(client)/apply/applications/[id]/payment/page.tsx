@@ -87,6 +87,7 @@ const ApplyApplicationPaymentPage = async ({ params }: IApplyApplicationPaymentP
                 trackCheckoutViewed
                 showProcessingSpeed={false}
                 showTitle={false}
+                hideTotalOnMobile
               />
             </div>
           }

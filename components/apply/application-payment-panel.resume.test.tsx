@@ -181,6 +181,45 @@ describe("ApplicationPaymentPanel resume", () => {
     expect(screen.getByRole("button", { name: "payment.continuePayment" })).toBeInTheDocument();
   });
 
+  it("shows a restored Ziina checkout on the Ziina row when payment choices are present", async () => {
+    harness.paymentChoices = [
+      {
+        provider: "stripe",
+        isDefault: true,
+        defaultCurrency: "NGN",
+        currencies: [{ code: "NGN", amountMinor: "250000" }],
+      },
+      {
+        provider: "ziina",
+        isDefault: false,
+        defaultCurrency: "USD",
+        currencies: [
+          { code: "USD", amountMinor: "18000" },
+          { code: "AED", amountMinor: "66000" },
+        ],
+      },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            ok: true,
+            meta: { requestId: "req-ziina-open" },
+            data: { kind: "open", embeddedUrl: "https://pay.ziina.com/embed/abc", currency: "AED" },
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
+    render(<ApplicationPaymentPanel applicationId="app-1" />);
+    expect(await screen.findByTestId("payment-provider-choice")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /payment\.ziinaOption/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /payment\.stripeOption/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByTitle("payment.iframeTitle")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-choice-ziina")).toContainElement(screen.getByTitle("payment.iframeTitle"));
+  });
+
   it("removes the Ziina iframe before the cancel request resolves", async () => {
     let resolveCancel: (value: boolean) => void = () => undefined;
     harness.cancelCheckout.mockImplementation(() => {

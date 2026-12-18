@@ -163,6 +163,23 @@ export const parseStripeWebhook = (rawBody: string): TStripeParsedWebhook => {
 
 export type TStripeChargeMatch = "match" | "amount_mismatch" | "currency_mismatch" | "missing_amount";
 
+export type TStripeRefundClass = "full" | "partial" | "currency_mismatch" | "missing";
+
+/** Full only when the refunded amount covers the stored charge in the same currency. */
+export const classifyStripeRefund = (params: {
+  expectedAmountMinor: bigint;
+  expectedCurrency: string;
+  refundedAmountMinor: number | null;
+  refundedCurrency: string | null;
+}): TStripeRefundClass => {
+  const expectedCurrency = params.expectedCurrency.trim().toUpperCase();
+  const refundedCurrency = (params.refundedCurrency ?? "").trim().toUpperCase();
+  if (!refundedCurrency || refundedCurrency !== expectedCurrency) return "currency_mismatch";
+  if (params.refundedAmountMinor === null || params.refundedAmountMinor < 0) return "missing";
+  if (BigInt(params.refundedAmountMinor) >= params.expectedAmountMinor) return "full";
+  return "partial";
+};
+
 export const matchStripeChargeToPayment = (params: {
   expectedAmountMinor: bigint;
   expectedCurrency: string;

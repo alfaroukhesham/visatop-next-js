@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  classifyStripeRefund,
   matchStripeChargeToPayment,
   parseStripeWebhook,
   planStripeWebhookEffect,
@@ -171,5 +172,45 @@ describe("planStripeWebhookEffect", () => {
         paymentStatus: "paid",
       }),
     ).toBe("mark_refunded");
+  });
+});
+
+describe("classifyStripeRefund", () => {
+  it("treats a refund for the full charge as a full refund and a smaller amount as partial", () => {
+    expect(
+      classifyStripeRefund({
+        expectedAmountMinor: 5000n,
+        expectedCurrency: "USD",
+        refundedAmountMinor: 5000,
+        refundedCurrency: "usd",
+      }),
+    ).toBe("full");
+    expect(
+      classifyStripeRefund({
+        expectedAmountMinor: 5000n,
+        expectedCurrency: "USD",
+        refundedAmountMinor: 1000,
+        refundedCurrency: "USD",
+      }),
+    ).toBe("partial");
+  });
+
+  it("does not call a refund full when the currency is missing or different", () => {
+    expect(
+      classifyStripeRefund({
+        expectedAmountMinor: 5000n,
+        expectedCurrency: "USD",
+        refundedAmountMinor: 5000,
+        refundedCurrency: "AED",
+      }),
+    ).toBe("currency_mismatch");
+    expect(
+      classifyStripeRefund({
+        expectedAmountMinor: 5000n,
+        expectedCurrency: "USD",
+        refundedAmountMinor: null,
+        refundedCurrency: "USD",
+      }),
+    ).toBe("missing");
   });
 });

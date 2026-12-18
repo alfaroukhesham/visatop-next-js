@@ -192,4 +192,20 @@ describe("PayOrderSummary", () => {
     expect(screen.getByTestId("pay-order-lines").textContent).toContain("30 Days - Multiple Entry\u00a0×\u00a02");
     expect(screen.getByTestId("pay-order-total").textContent).toMatch(/1,924\.90/);
   });
+
+  it("keeps the mobile Total when line items are hidden", () => {
+    render(
+      <PayOrderSummary
+        applicationId="app-1"
+        visaNames={["14 Days - Single Entry"]}
+        previewOverride={preview()}
+        showLineItems={false}
+      />,
+    );
+    expect(screen.queryByTestId("pay-order-lines")).toBeNull();
+    const total = screen.getByTestId("pay-order-total");
+    expect(total.className).toMatch(/lg:hidden/);
+    expect(total).toHaveTextContent("Total");
+    expect(total.textContent).toMatch(/362,139\.00/);
+  });
 });

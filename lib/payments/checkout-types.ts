@@ -10,7 +10,7 @@ export type CheckoutSessionData =
   | { provider: "fincra"; mode: "paid" };
 
 export type TZiinaCheckoutSession =
-  | { kind: "open"; embeddedUrl: string }
+  | { kind: "open"; embeddedUrl: string; currency?: string }
   | { kind: "none" }
   | { kind: "paid" }
   | { kind: "confirming" }

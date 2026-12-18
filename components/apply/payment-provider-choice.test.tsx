@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import type { ComponentProps } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -88,8 +89,9 @@ const KEYS = [
 
 const renderChoice = (
   choices: TPublicPaymentChoice[],
-  locale: "en" | "ar" = "en",
+  locale: (typeof FALLBACK_CUSTOMER_LOCALE_SLUGS)[number] = "en",
   onPlaceOrder = vi.fn(),
+  extra: Partial<ComponentProps<typeof PaymentProviderChoice>> = {},
 ) => {
   const bundle = getCustomerI18nBundle(locale);
   return render(
@@ -102,7 +104,8 @@ const renderChoice = (
           termsError={null}
           onTermsError={() => undefined}
           onPlaceOrder={onPlaceOrder}
-          onBack={() => undefined}
+          onBack={extra.onBack ?? (() => undefined)}
+          {...extra}
         />
       </CustomerI18nProvider>
     </div>,
@@ -118,7 +121,7 @@ describe("PaymentProviderChoice", () => {
     renderChoice(nigeria, "en", onPlaceOrder);
     const stripe = screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ });
     expect(stripe).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText(/naira/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/naira/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/The secure card form opens here/)).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: /Ziina/ }));
     expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
@@ -134,7 +137,7 @@ describe("PaymentProviderChoice", () => {
       "aria-checked",
       "true",
     );
-    expect(screen.getByText(/rand/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/rand/i).length).toBeGreaterThan(0);
   });
 
   it("lists USD and AED on both providers for other countries", async () => {
@@ -149,6 +152,68 @@ describe("PaymentProviderChoice", () => {
     const { container } = renderChoice(nigeria, "ar");
     expect(container.querySelector("[dir='rtl']")).not.toBeNull();
     expect(screen.getByRole("heading", { name: "تفاصيل الدفع" })).toBeInTheDocument();
+  });
+
+  it("lists Nigeria and South Africa currencies on collapsed rows", async () => {
+    const user = userEvent.setup();
+    renderChoice(nigeria);
+    const stripe = screen.getByTestId("payment-choice-stripe");
+    const ziina = screen.getByTestId("payment-choice-ziina");
+    expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "false");
+    expect(stripe).toHaveTextContent("NGN");
+    expect(ziina).toHaveTextContent("USD / AED");
+    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
+    expect(screen.getByTestId("payment-choice-stripe")).toHaveTextContent("NGN");
+    expect(screen.getByTestId("payment-choice-ziina")).toHaveTextContent("USD / AED");
+    cleanup();
+    renderChoice(southAfrica);
+    expect(screen.getByTestId("payment-choice-stripe")).toHaveTextContent("ZAR");
+    const zaZiina = screen.getByTestId("payment-choice-ziina");
+    expect(zaZiina).toHaveTextContent("USD / AED");
+    expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("lists each provider's currencies in every customer language, including Arabic", () => {
+    for (const locale of FALLBACK_CUSTOMER_LOCALE_SLUGS) {
+      const view = renderChoice(nigeria, locale);
+      const root = view.container.querySelector("[dir]") ?? view.container;
+      if (locale === "ar") expect(root).toHaveAttribute("dir", "rtl");
+      const ziina = screen.getByTestId("payment-choice-ziina");
+      const stripe = screen.getByTestId("payment-choice-stripe");
+      expect(ziina).toHaveTextContent("USD / AED");
+      expect(stripe).toHaveTextContent("NGN");
+      expect(screen.getByRole("radio", { name: /USD/ })).toHaveAttribute("aria-checked", "false");
+      cleanup();
+    }
+  });
+
+  it("keeps Express checkout and Link visible without a dead tap", () => {
+    renderChoice(nigeria);
+    expect(screen.queryByRole("button", { name: "Express checkout" })).toBeNull();
+    const row = screen.getByTestId("payment-express-checkout");
+    expect(row.tagName).toBe("DIV");
+    expect(row).toHaveTextContent("Express checkout");
+    expect(row).toHaveTextContent("Link");
+    expect(screen.getByText("OR")).toBeInTheDocument();
+    expect(screen.getByText(/Card, Apple Pay, Google Pay, and Link/)).toBeInTheDocument();
+  });
+
+  it("disables Back and Place order while cancel is in flight", () => {
+    const onBack = vi.fn();
+    const onPlaceOrder = vi.fn();
+    renderChoice(nigeria, "en", onPlaceOrder, { cancelLocked: true, onBack });
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
+  });
+
+  it("shows a restored Ziina widget with Ziina selected", () => {
+    renderChoice(nigeria, "en", vi.fn(), {
+      lockedSelection: { provider: "ziina", currency: "USD" },
+      ziinaForm: <iframe title="payment.iframeTitle" />,
+    });
+    expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /Card, Apple Pay/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByTitle("payment.iframeTitle")).toBeInTheDocument();
   });
 });
 

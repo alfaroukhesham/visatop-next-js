@@ -90,6 +90,7 @@ interface IDraftPaymentSectionProps {
   onLeaveCheckout?: () => Promise<boolean>;
   stripeSession?: { clientSecret: string; publishableKey: string } | null;
   stripeHold?: { currency: string } | null;
+  ziinaHold?: { currency: string } | null;
   onPaymentCurrencyChange?: (currency: string) => void;
 }
 
@@ -127,6 +128,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   onLeaveCheckout,
   stripeSession = null,
   stripeHold = null,
+  ziinaHold = null,
   onPaymentCurrencyChange,
 }) => {
   const t = useCustomerT();
@@ -398,7 +400,20 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       onTermsError={onTermsError}
       confirming={confirming}
       resume={Boolean(stripeHold) && !stripeSession}
-      lockedSelection={stripeHold ? { provider: "stripe", currency: stripeHold.currency } : null}
+      cancelLocked={cancelLocked}
+      lockedSelection={
+        stripeHold
+          ? { provider: "stripe", currency: stripeHold.currency }
+          : ziinaHold
+            ? {
+                provider: "ziina",
+                currency:
+                  ziinaHold.currency ||
+                  (app.paymentChoices ?? []).find((choice) => choice.provider === "ziina")?.defaultCurrency ||
+                  "USD",
+              }
+            : null
+      }
       stripeForm={
         stripeSession ? (
           <StripeEmbeddedCheckoutMount

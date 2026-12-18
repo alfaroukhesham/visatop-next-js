@@ -22,6 +22,8 @@ interface IPaymentProviderChoiceProps {
   onTermsError: (message: string | null) => void;
   paying?: boolean;
   confirming?: boolean;
+  /** True while checkout cancel is in flight. Disables Back and Place order. */
+  cancelLocked?: boolean;
   /** A saved checkout exists. The secure form stays closed until the applicant continues. */
   resume?: boolean;
   /** Open checkout. Place order continues this provider and currency. */
@@ -59,6 +61,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   onTermsError,
   paying = false,
   confirming = false,
+  cancelLocked = false,
   resume = false,
   lockedSelection = null,
   stripeForm = null,
@@ -88,7 +91,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
 
   const stripeChoice = choices.find((choice) => choice.provider === "stripe") ?? null;
   const selected = choices.find((choice) => choice.provider === activeProvider) ?? initial;
-  const busy = paying || confirming;
+  const busy = paying || confirming || cancelLocked;
 
   const selectProvider = (next: "stripe" | "ziina") => {
     if (lockedSelection && next !== lockedSelection.provider) return;
@@ -123,17 +126,15 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
       </div>
 
       {stripeChoice ? (
-        <button
-          type="button"
-          className="border-border hover:border-primary flex min-h-12 w-full min-w-0 items-center gap-3 rounded-[12px] border bg-white px-4 py-3 text-start"
-          onClick={() => selectProvider("stripe")}
-          aria-pressed={activeProvider === "stripe"}
+        <div
+          className="border-border flex min-h-12 w-full min-w-0 items-center gap-3 rounded-[12px] border bg-white px-4 py-3 text-start"
+          data-testid="payment-express-checkout"
         >
           <span className="text-sm font-semibold">{t("payment.expressCheckout")}</span>
           <span className="border-border ms-auto inline-flex h-7 items-center rounded border bg-white px-2 text-xs font-semibold">
             {t("payment.linkExpress")}
           </span>
-        </button>
+        </div>
       ) : null}
 
       <div className="flex items-center gap-3" aria-hidden="true">
@@ -177,7 +178,13 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
                     {isSelected ? <span className="bg-primary size-2 rounded-full" /> : null}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold">{label}</span>
+                    <span className="block text-sm font-semibold">
+                      {label}
+                      <span className="text-muted-foreground font-normal">
+                        {" · "}
+                        {choice.currencies.map((item) => item.code).join(" / ")}
+                      </span>
+                    </span>
                     {choice.isDefault ? (
                       <span className="text-secondary text-xs font-medium">{t("payment.recommended")}</span>
                     ) : null}

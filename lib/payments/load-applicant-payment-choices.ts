@@ -4,21 +4,23 @@ import { loadVisibleCatalogCurrencies } from "@/lib/catalog/load-visible-catalog
 import type { DbTransaction } from "@/lib/db";
 import { application } from "@/lib/db/schema";
 import type { TPublicPaymentChoice } from "@/lib/applications/public-application";
-import { getLocalCheckoutByNationality } from "@/lib/payments/local-checkout-config";
+import { applyPartyExtrasToCheckout } from "@/lib/checkout-extras/party-checkout-quote";
+import { getLocalCheckoutByNationality, isStoredLocalCheckoutCurrency } from "@/lib/payments/local-checkout-config";
 import { listApplicantPaymentChoices } from "@/lib/payments/applicant-payment-choices";
 import { membersHaveStoredPricesInCurrency } from "@/lib/payments/resolve-checkout-provider";
-import { sumCheckoutTotals } from "@/lib/payments/party-checkout-total";
 import { resolveCheckoutTotal } from "@/lib/pricing/resolve-customer-catalog-price";
+import type { TVisaChargeLine } from "@/lib/pricing/resolve-checkout-extras";
 
 type TApplicationRow = InferSelectModel<typeof application>;
 
 const quoteCurrencyMinor = async (
   tx: DbTransaction,
-  members: Array<{ nationalityCode: string; serviceId: string }>,
+  partyId: string | null,
+  members: Array<{ id: string; nationalityCode: string; serviceId: string }>,
   currency: string,
   storedOnly: boolean,
 ): Promise<string | null> => {
-  const totals = [];
+  const lines: TVisaChargeLine[] = [];
   for (const member of members) {
     const price = await resolveCheckoutTotal(tx, {
       nationalityCode: member.nationalityCode,
@@ -26,10 +28,22 @@ const quoteCurrencyMinor = async (
       catalogCurrency: currency,
     });
     if (!price || (storedOnly && price.wasFxDerived)) return null;
-    totals.push(price);
+    lines.push({
+      applicationId: member.id,
+      serviceId: member.serviceId,
+      amountMinor: price.displayMinor,
+      currency: price.currency,
+    });
   }
-  const sum = sumCheckoutTotals(totals);
-  return sum === null ? null : sum.toString();
+  if (lines.length === 0) return null;
+  const quoted = await applyPartyExtrasToCheckout(tx, {
+    partyId,
+    members: lines,
+    fxSource: isStoredLocalCheckoutCurrency(currency) ? "fixed_list" : null,
+    persist: false,
+  });
+  if (!quoted.ok) return null;
+  return quoted.totalMinor.toString();
 };
 
 export const loadPublicPaymentChoices = async (
@@ -39,12 +53,13 @@ export const loadPublicPaymentChoices = async (
   const members = row.partyId
     ? await tx
         .select({
+          id: application.id,
           nationalityCode: application.nationalityCode,
           serviceId: application.serviceId,
         })
         .from(application)
         .where(eq(application.partyId, row.partyId))
-    : [{ nationalityCode: row.nationalityCode, serviceId: row.serviceId }];
+    : [{ id: row.id, nationalityCode: row.nationalityCode, serviceId: row.serviceId }];
   const visible = await loadVisibleCatalogCurrencies(tx, row.nationalityCode);
   const local = getLocalCheckoutByNationality(row.nationalityCode);
   const hasStoredLocalPrice = local
@@ -63,7 +78,7 @@ export const loadPublicPaymentChoices = async (
     for (const code of choice.currencies) {
       let amountMinor: string | null = null;
       try {
-        amountMinor = await quoteCurrencyMinor(tx, members, code, code === localCode);
+        amountMinor = await quoteCurrencyMinor(tx, row.partyId, members, code, code === localCode);
       } catch {
         amountMinor = null;
       }

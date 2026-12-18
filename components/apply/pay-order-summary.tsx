@@ -102,7 +102,6 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
           <span className="text-foreground text-end lg:text-start">
             <bdi>{dateLabel}</bdi>
           </span>
-          {showLineItems ? (
           <div className="col-span-2 space-y-2 lg:hidden" data-testid="pay-order-total">
             <div className="border-border flex min-h-6 items-baseline justify-between gap-3 border-t pt-3 text-sm">
               <p className="text-foreground font-bold">{t("extras.recap.total")}</p>
@@ -117,7 +116,6 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
               </p>
             ) : null}
           </div>
-          ) : null}
         </div>
         {locked ? <p className="text-muted-foreground mt-2 text-sm">{t("extras.locked")}</p> : null}
       </div>
