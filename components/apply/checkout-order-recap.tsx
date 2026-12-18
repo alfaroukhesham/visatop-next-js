@@ -38,6 +38,7 @@ import type { TCustomerMessageVars } from "@/lib/i18n/customer-messages";
 import { customerFacingServiceName } from "@/lib/apply/customer-service-name";
 import { cn } from "@/lib/utils";
 import { mixedVisaGroups, parseVisaAmountMinor } from "@/lib/apply/visa-recap-lines";
+import { partySumMinor } from "@/lib/pricing/resolve-checkout-extras";
 
 type CatalogService = {
   id: string;
@@ -303,12 +304,16 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
     usingServerQuote
       ? formatMinorAmount(minor, amountCurrency, locale, quoteFormat)
       : (formatDisplayMinor(minor, currency) ?? "");
-  const extraSourceCurrency = (serverPreview?.currency ?? settled?.currency ?? "").trim();
-  const extraAmountText = (minor: string): string => {
-    if (!usingServerQuote && extraSourceCurrency) {
-      return formatMinorAmount(minor, extraSourceCurrency, locale, "code");
-    }
-    return formatQuote(minor);
+  const extraAmountText = (key: TCheckoutExtraKey, quoteMinor: string, count: number): string | null => {
+    if (usingServerQuote) return formatQuote(quoteMinor);
+    const offered = (serverPreview?.availableExtras ?? []).find((extra) => extra.key === key);
+    const stored = offered?.prices?.find(
+      (price) => price.currency.toUpperCase() === (displayCurrency ?? "").toUpperCase(),
+    );
+    if (!stored || !displayCurrency) return null;
+    const summed = partySumMinor(BigInt(stored.amountMinor), offered?.chargeBasis ?? "per_traveller", count);
+    if (summed <= BigInt(0)) return null;
+    return formatMinorAmount(summed.toString(), displayCurrency, locale, "code");
   };
   const visaAmountText = (applicationId: string, fallback: string | null): string | null => {
     if (!usingServerQuote) return fallback;
@@ -550,34 +555,37 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
               </p>
             ) : null}
           </>
-        ) : (
-          <p
-            className="text-muted-foreground text-sm"
-            role={loadError || services !== null ? "alert" : undefined}
-          >
-            {t("payment.catalogUnavailable", { serviceId: application.serviceId })}
+        ) : null}
+        {loadError || (services !== null && !service && members.length <= 1) ? (
+          <p className="text-muted-foreground text-sm" role="alert">
+            {t("payment.catalogUnavailable")}
           </p>
-        )}
+        ) : null}
         {members.length <= 1 ? applicantFields : null}
 
         {extraRows.length > 0 || visibleTotalText || quoteState?.updating ? (
           <div className="border-border space-y-2 border-t pt-4">
-            {extraRows.map((row) => (
-              <div
-                key={row.key}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-sm font-normal"
-                data-recap-line=""
-              >
-                <p className="text-foreground min-w-0">
-                  {extraLineLabel(row.key)}
-                  {"\u00a0"}
-                  <bdi className="text-muted-foreground whitespace-nowrap">{"\u00d7\u00a0"}{row.count}</bdi>
-                </p>
-                <p className="text-foreground text-end font-normal tabular-nums">
-                  <bdi>{extraAmountText(row.amountMinor)}</bdi>
-                </p>
-              </div>
-            ))}
+            {extraRows.map((row) => {
+              const extraAmount = extraAmountText(row.key, row.amountMinor, row.count);
+              return (
+                <div
+                  key={row.key}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-sm font-normal"
+                  data-recap-line=""
+                >
+                  <p className="text-foreground min-w-0">
+                    {extraLineLabel(row.key)}
+                    {"\u00a0"}
+                    <bdi className="text-muted-foreground whitespace-nowrap">{"\u00d7\u00a0"}{row.count}</bdi>
+                  </p>
+                  {extraAmount ? (
+                    <p className="text-foreground text-end font-normal tabular-nums">
+                      <bdi>{extraAmount}</bdi>
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
             {visibleTotalText || quoteState?.updating ? (
               <div
                 className={cn(

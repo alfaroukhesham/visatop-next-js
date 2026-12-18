@@ -313,7 +313,7 @@
     "notAddedYet": "Ещё не добавлено",
     "quantityOne": "× 1",
     "estimatedCheckoutNote": "Ориентировочно — точная сумма подтверждается при оплате",
-    "catalogUnavailable": "Визовая услуга {serviceId} — сведения из каталога недоступны.",
+    "catalogUnavailable": "Не удалось загрузить сведения о визе.",
     "subtotal": "Промежуточный итог",
     "total": "Итого",
     "badges": {

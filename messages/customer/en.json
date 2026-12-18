@@ -313,7 +313,7 @@
     "notAddedYet": "Not added yet",
     "quantityOne": "× 1",
     "estimatedCheckoutNote": "Estimated — exact total confirmed when you pay",
-    "catalogUnavailable": "Visa service {serviceId} — catalog details unavailable.",
+    "catalogUnavailable": "Visa details couldn't be loaded.",
     "subtotal": "Subtotal",
     "total": "Total",
     "badges": {

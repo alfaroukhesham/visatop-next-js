@@ -58,6 +58,8 @@ export type TAvailableExtraQuote = {
   descriptionI18n: Record<string, string>;
   promiseI18n: Record<string, string> | null;
   termsUrl: string | null;
+  /** Stored prices. The pay step uses the selected currency and does not convert. */
+  prices: Array<{ currency: string; amountMinor: string }>;
 };
 
 export type TQuotePreview = {
@@ -355,6 +357,10 @@ export const buildQuotePreview = (input: {
         descriptionI18n: copy?.descriptionI18n ?? {},
         promiseI18n: copy?.promiseI18n ?? null,
         termsUrl: copy?.termsUrl ?? null,
+        prices: (copy?.prices ?? []).map((price) => ({
+          currency: price.currency,
+          amountMinor: String(price.amountMinor),
+        })),
       },
     ];
   });

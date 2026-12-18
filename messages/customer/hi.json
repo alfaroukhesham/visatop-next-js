@@ -313,7 +313,7 @@
     "notAddedYet": "अभी नहीं जोड़ा गया",
     "quantityOne": "× 1",
     "estimatedCheckoutNote": "अनुमानित — सटीक कुल भुगतान पर पुष्टि",
-    "catalogUnavailable": "वीज़ा सेवा {serviceId} — कैटलॉग विवरण उपलब्ध नहीं।",
+    "catalogUnavailable": "वीज़ा विवरण लोड नहीं हो सका.",
     "subtotal": "उप-कुल",
     "total": "कुल",
     "badges": {

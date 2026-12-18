@@ -313,7 +313,7 @@
     "notAddedYet": "لم تتم الإضافة بعد",
     "quantityOne": "× 1",
     "estimatedCheckoutNote": "تقديري — يُؤكَّد الإجمالي الدقيق عند الدفع",
-    "catalogUnavailable": "خدمة التأشيرة {serviceId} — تفاصيل الفهرس غير متاحة.",
+    "catalogUnavailable": "تعذر تحميل تفاصيل التأشيرة.",
     "subtotal": "المجموع الفرعي",
     "total": "الإجمالي",
     "badges": {

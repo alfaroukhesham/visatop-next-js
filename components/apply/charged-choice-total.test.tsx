@@ -21,7 +21,25 @@ const quote: TClientQuotePreview = {
   travellerCount: 1,
   visaLines: [{ applicationId: "app-ng", serviceId: "svc-1", amountMinor: "33245000" }],
   extraLines: [{ key: "fast_track", applicationId: "app-ng", amountMinor: "13801500" }],
-  availableExtras: [],
+  availableExtras: [
+    {
+      key: "fast_track",
+      unitAmountMinor: "13801500",
+      travellerCount: 1,
+      sumAmountMinor: "13801500",
+      selected: true,
+      chargeBasis: "per_traveller",
+      labelI18n: {},
+      descriptionI18n: {},
+      promiseI18n: null,
+      termsUrl: null,
+      prices: [
+        { currency: "NGN", amountMinor: "13801500" },
+        { currency: "USD", amountMinor: "10000" },
+        { currency: "AED", amountMinor: "36700" },
+      ],
+    },
+  ],
   visaAmountMinor: "33245000",
   extrasAmountMinor: "13801500",
   totalAmountMinor: "47046500",
@@ -44,6 +62,8 @@ const choices: TPublicPaymentChoice[] = [
     ],
   },
 ];
+
+const activeQuote = vi.hoisted(() => ({ preview: null as TClientQuotePreview | null }));
 
 const catalog = vi.hoisted(() => ({
   mode: "pending" as "pending" | "fail" | "card",
@@ -69,7 +89,7 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "payment.currenciesLabel": "Currencies",
       "payment.payInCurrency": "Pay in {currency}",
       "payment.totalAtCheckout": "Total at checkout",
-      "payment.catalogUnavailable": "Visa service {serviceId} — catalog details unavailable.",
+      "payment.catalogUnavailable": "Visa details couldn't be loaded.",
       "payment.nameLabel": "Name",
       "payment.emailLabel": "Email",
       "payment.dateOfBirthLabel": "Date of birth",
@@ -99,7 +119,7 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
 
 vi.mock("@/components/apply/checkout-quote-provider", () => ({
   useCheckoutQuoteOptional: () => ({
-    preview: quote,
+    preview: activeQuote.preview,
     loading: false,
     updating: false,
     loadError: null,
@@ -203,6 +223,8 @@ const application = {
   },
 } as PublicApplication;
 
+activeQuote.preview = quote;
+
 const renderTotals = () =>
   render(
     <PaymentDisplayCurrencyProvider>
@@ -234,6 +256,7 @@ describe("charged Ziina total", () => {
     cleanup();
     catalog.mode = "pending";
     catalog.release = () => undefined;
+    activeQuote.preview = quote;
   });
 
   it("shows the Ziina quote, including fast track, while the catalog request is still pending and after it returns the card price", async () => {
@@ -242,6 +265,7 @@ describe("charged Ziina total", () => {
     renderTotals();
     expect(topTotal()).toMatch(/NGN\s*470,465\.00/);
     expect(sideTotal()).toMatch(/470,465\.00/);
+    expect(fastTrackRow()).toMatch(/NGN\s*138,015\.00/);
     await user.click(screen.getByRole("radio", { name: /Ziina/ }));
     await waitFor(() => expect(topTotal()).toMatch(/USD\s*350\.00/));
     await waitFor(() => expect(sideTotal()).toMatch(/USD\s*350\.00/));
@@ -249,8 +273,15 @@ describe("charged Ziina total", () => {
     expect(sideTotal()).not.toMatch(/250\.00/);
     expect(screen.getByRole("radio", { name: /Pay in USD/ }).closest("label")?.textContent).toMatch(/350\.00/);
     expect(screen.queryByText("Total at checkout")).toBeNull();
-    expect(fastTrackRow()).toMatch(/NGN\s*138,015\.00/);
-    expect(fastTrackRow()).not.toMatch(/USD|\$/);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Visa details couldn't be loaded.")).toBeNull();
+    expect(fastTrackRow()).toMatch(/USD\s*100\.00/);
+    expect(fastTrackRow()).not.toMatch(/NGN|138,015/);
+    await user.click(screen.getByRole("radio", { name: /Pay in AED/ }));
+    await waitFor(() => expect(fastTrackRow()).toMatch(/AED\s*367\.00/));
+    expect(fastTrackRow()).not.toMatch(/NGN|138,015|USD/);
+    await user.click(screen.getByRole("radio", { name: /Pay in USD/ }));
+    await waitFor(() => expect(fastTrackRow()).toMatch(/USD\s*100\.00/));
     catalog.release();
     await waitFor(() => expect(document.body.textContent).toMatch(/30 Days - Single Entry/));
     await waitFor(() => expect(sideTotal()).toMatch(/USD\s*350\.00/));
@@ -270,9 +301,8 @@ describe("charged Ziina total", () => {
     await waitFor(() => expect(topTotal()).toMatch(/AED\s*1,286\.00/));
     expect(sideTotal()).toMatch(/AED\s*1,286\.00/);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/catalog details unavailable/);
-    expect(alert.textContent).not.toMatch(/Invalid JSON|unavailable$/);
-    expect(screen.queryByText("unavailable")).toBeNull();
+    expect(alert.textContent).toBe("Visa details couldn't be loaded.");
+    expect(alert.textContent).not.toMatch(/svc-1|Invalid JSON/);
     expect(screen.getByText("Name")).toBeInTheDocument();
     expect(screen.getByText("Email")).toBeInTheDocument();
     expect(screen.getByText("Date of birth")).toBeInTheDocument();
@@ -282,5 +312,21 @@ describe("charged Ziina total", () => {
     await waitFor(() => expect(topTotal()).toMatch(/NGN\s*470,465\.00/));
     expect(sideTotal()).toMatch(/470,465\.00/);
     expect(topTotal()).not.toMatch(/AED|USD/);
+  });
+
+  it("leaves the fast-track amount blank when that currency has no stored price", async () => {
+    const user = userEvent.setup();
+    catalog.mode = "card";
+    const extra = quote.availableExtras[0];
+    if (!extra) throw new Error("missing fast track");
+    activeQuote.preview = {
+      ...quote,
+      availableExtras: [{ ...extra, prices: [{ currency: "NGN", amountMinor: "13801500" }] }],
+    };
+    renderTotals();
+    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
+    await waitFor(() => expect(topTotal()).toMatch(/USD\s*350\.00/));
+    expect(fastTrackRow()).toMatch(/Fast Track processing/);
+    expect(fastTrackRow()).not.toMatch(/NGN|138,015|USD|\$/);
   });
 });

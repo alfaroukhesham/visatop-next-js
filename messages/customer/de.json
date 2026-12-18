@@ -313,7 +313,7 @@
     "notAddedYet": "Noch nicht hinzugefügt",
     "quantityOne": "× 1",
     "estimatedCheckoutNote": "Geschätzt — genauer Gesamtbetrag bei Zahlung bestätigt",
-    "catalogUnavailable": "Visum-Service {serviceId} — Katalogdetails nicht verfügbar.",
+    "catalogUnavailable": "Visadetails konnten nicht geladen werden.",
     "subtotal": "Zwischensumme",
     "total": "Gesamt",
     "badges": {

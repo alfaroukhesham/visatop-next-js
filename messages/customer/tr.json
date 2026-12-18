@@ -313,7 +313,7 @@
     "notAddedYet": "Henüz eklenmedi",
     "quantityOne": "× 1",
     "estimatedCheckoutNote": "Tahmini — kesin toplam ödeme sırasında onaylanır",
-    "catalogUnavailable": "Vize hizmeti {serviceId} — katalog bilgileri kullanılamıyor.",
+    "catalogUnavailable": "Vize ayrıntıları yüklenemedi.",
     "subtotal": "Ara toplam",
     "total": "Toplam",
     "badges": {

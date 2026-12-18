@@ -313,7 +313,7 @@
     "notAddedYet": "Non ancora aggiunto",
     "quantityOne": "× 1",
     "estimatedCheckoutNote": "Stima — totale esatto confermato al momento del pagamento",
-    "catalogUnavailable": "Servizio visto {serviceId} — dettagli catalogo non disponibili.",
+    "catalogUnavailable": "Non è stato possibile caricare i dettagli del visto.",
     "subtotal": "Subtotale",
     "total": "Totale",
     "badges": {

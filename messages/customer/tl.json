@@ -313,7 +313,7 @@
     "notAddedYet": "Hindi pa idinagdag",
     "quantityOne": "× 1",
     "estimatedCheckoutNote": "Tantiya lang — eksaktong kabuuan makukumpirma kapag nagbayad ka",
-    "catalogUnavailable": "Visa service {serviceId} — hindi available ang catalog details.",
+    "catalogUnavailable": "Hindi ma-load ang mga detalye ng visa.",
     "subtotal": "Subtotal",
     "total": "Kabuuan",
     "badges": {
