@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
-import type { ReactNode } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { useEffect, type FC, type ReactNode } from "react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TClientQuotePreview } from "@/lib/apply/checkout-extras-ui";
 
@@ -38,6 +38,19 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
 }));
 
 import { PayOrderSummary } from "@/components/apply/pay-order-summary";
+import {
+  PaymentDisplayCurrencyProvider,
+  usePaymentDisplayCurrency,
+} from "@/components/apply/payment-display-currency";
+
+const SelectedTotal: FC<{ currency: string; text: string }> = ({ currency, text }) => {
+  const display = usePaymentDisplayCurrency();
+  useEffect(() => {
+    display?.setCurrency(currency);
+    display?.setTotal({ currency, text });
+  }, [display, currency, text]);
+  return <span data-testid="currency-ready">{display?.currency ?? ""}</span>;
+};
 
 const preview = (): TClientQuotePreview => ({
   currency: "NGN",
@@ -209,5 +222,57 @@ describe("PayOrderSummary", () => {
     expect(total.className).not.toMatch(/(?:^|\s)lg:hidden(?:\s|$)/);
     expect(total).toHaveTextContent("Total");
     expect(total.textContent).toMatch(/362,139\.00/);
+  });
+
+  it("shows the selected Ziina currency in the top Total", async () => {
+    const view = render(
+      <PaymentDisplayCurrencyProvider>
+        <SelectedTotal currency="USD" text="USD 250.00" />
+        <PayOrderSummary
+          applicationId="app-1"
+          visaNames={["14 Days - Single Entry"]}
+          previewOverride={preview()}
+          showLineItems={false}
+        />
+      </PaymentDisplayCurrencyProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("currency-ready")).toHaveTextContent("USD"));
+    const total = await screen.findByText("USD 250.00");
+    const row = screen.getByTestId("pay-order-total");
+    expect(row).toContainElement(total);
+    expect(row.textContent).not.toMatch(/NGN/);
+    expect(row.className).toMatch(/min-\[1025px\]:hidden/);
+    view.rerender(
+      <PaymentDisplayCurrencyProvider>
+        <SelectedTotal currency="AED" text="AED 918.00" />
+        <PayOrderSummary
+          applicationId="app-1"
+          visaNames={["14 Days - Single Entry"]}
+          previewOverride={preview()}
+          showLineItems={false}
+        />
+      </PaymentDisplayCurrencyProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("currency-ready")).toHaveTextContent("AED"));
+    expect(await screen.findByText("AED 918.00")).toBeInTheDocument();
+    expect(screen.getByTestId("pay-order-total").textContent).not.toMatch(/NGN|USD/);
+  });
+
+  it("keeps the local quote total when the selected currency matches", async () => {
+    render(
+      <PaymentDisplayCurrencyProvider>
+        <SelectedTotal currency="NGN" text="USD 250.00" />
+        <PayOrderSummary
+          applicationId="app-1"
+          visaNames={["14 Days - Single Entry"]}
+          previewOverride={preview()}
+          showLineItems={false}
+        />
+      </PaymentDisplayCurrencyProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("currency-ready")).toHaveTextContent("NGN"));
+    const row = screen.getByTestId("pay-order-total");
+    expect(row.textContent).toMatch(/362,139\.00/);
+    expect(row.textContent).not.toMatch(/USD 250\.00/);
   });
 });

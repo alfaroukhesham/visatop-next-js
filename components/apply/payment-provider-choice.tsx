@@ -126,14 +126,9 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
       </div>
 
       {stripeChoice ? (
-        <div
-          className="border-border flex min-h-12 w-full min-w-0 items-center gap-3 rounded-[12px] border bg-white px-4 py-3 text-start"
-          data-testid="payment-express-checkout"
-        >
-          <span className="text-sm font-semibold">{t("payment.expressCheckout")}</span>
-          <span className="border-border ms-auto inline-flex h-7 items-center rounded border bg-white px-2 text-xs font-semibold">
-            {t("payment.linkExpress")}
-          </span>
+        <div className="flex min-w-0 items-baseline gap-2" data-testid="payment-express-checkout">
+          <h3 className="text-foreground text-sm font-semibold">{t("payment.expressCheckout")}</h3>
+          <span className="text-muted-foreground text-xs font-semibold">{t("payment.linkExpress")}</span>
         </div>
       ) : null}
 

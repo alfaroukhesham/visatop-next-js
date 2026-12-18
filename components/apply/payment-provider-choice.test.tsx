@@ -180,6 +180,12 @@ describe("PaymentProviderChoice", () => {
       if (locale === "ar") expect(root).toHaveAttribute("dir", "rtl");
       const ziina = screen.getByTestId("payment-choice-ziina");
       const stripe = screen.getByTestId("payment-choice-stripe");
+      const messages = getCustomerI18nBundle(locale).messages;
+      const express = screen.getByTestId("payment-express-checkout");
+      expect(express.tagName).toBe("DIV");
+      expect(express.className).not.toMatch(/\bborder\b/);
+      expect(express).toHaveTextContent(lookupCustomerMessage(messages, "payment.expressCheckout") ?? "");
+      expect(express).toHaveTextContent(lookupCustomerMessage(messages, "payment.linkExpress") ?? "");
       expect(ziina).toHaveTextContent("USD / AED");
       expect(stripe).toHaveTextContent("NGN");
       expect(screen.getByRole("radio", { name: /USD/ })).toHaveAttribute("aria-checked", "false");
@@ -192,7 +198,10 @@ describe("PaymentProviderChoice", () => {
     expect(screen.queryByRole("button", { name: "Express checkout" })).toBeNull();
     const row = screen.getByTestId("payment-express-checkout");
     expect(row.tagName).toBe("DIV");
-    expect(row).toHaveTextContent("Express checkout");
+    expect(row.className).not.toMatch(/\bborder\b/);
+    expect(row.className).not.toMatch(/bg-white/);
+    expect(row.querySelector("[class*='border']")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Express checkout" })).toBeInTheDocument();
     expect(row).toHaveTextContent("Link");
     expect(screen.getByText("OR")).toBeInTheDocument();
     expect(screen.getByText(/Card, Apple Pay, Google Pay, and Link/)).toBeInTheDocument();

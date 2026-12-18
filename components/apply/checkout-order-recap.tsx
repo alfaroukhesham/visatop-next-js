@@ -334,6 +334,10 @@ export const CheckoutOrderRecap: FC<ICheckoutOrderRecapProps> = ({
 
   const totalText =
     resolvedTotalMinor === null ? null : formatQuote(resolvedTotalMinor.toString());
+  const publishTotal = usePaymentDisplayCurrency()?.setTotal;
+  useEffect(() => {
+    publishTotal?.(totalText ? { currency: amountCurrency, text: totalText } : null);
+  }, [publishTotal, totalText, amountCurrency]);
 
   useEffect(() => {
     if (resolvedTotalMinor === null) return;
