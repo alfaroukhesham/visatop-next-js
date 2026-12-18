@@ -29,7 +29,14 @@ interface IPaymentProviderChoiceProps {
   resume?: boolean;
   /** Open checkout. Place order continues this provider and currency. */
   lockedSelection?: TPaymentChoiceSelection | null;
-  /** Stripe Express Checkout (Link, and wallets the browser can use). Absent until a session exists. */
+  /** Restores the radios after the choice card remounts for a new Checkout Session. */
+  initialSelection?: TPaymentChoiceSelection | null;
+  /**
+   * Currency of the open Stripe Checkout Session. Other Stripe currencies stay disabled.
+   * The provider radios stay usable so Ziina can still be chosen.
+   */
+  sessionCurrency?: string | null;
+  /** Stripe Express Checkout (Link, and wallets the browser can use). */
   expressCheckout?: ReactNode;
   stripeForm?: ReactNode;
   ziinaForm?: ReactNode;
@@ -67,6 +74,8 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   cancelLocked = false,
   resume = false,
   lockedSelection = null,
+  initialSelection = null,
+  sessionCurrency = null,
   expressCheckout = null,
   stripeForm = null,
   ziinaForm = null,
@@ -79,11 +88,16 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const displayCurrency = usePaymentDisplayCurrency();
   const initial = choices.find((choice) => choice.isDefault) ?? choices[0];
   const [provider, setProvider] = useState<"stripe" | "ziina">(
-    lockedSelection?.provider ?? initial?.provider ?? "stripe",
+    lockedSelection?.provider ?? initialSelection?.provider ?? initial?.provider ?? "stripe",
   );
-  const [currency, setCurrency] = useState(lockedSelection?.currency ?? initial?.defaultCurrency ?? "USD");
+  const [currency, setCurrency] = useState(
+    lockedSelection?.currency ?? initialSelection?.currency ?? initial?.defaultCurrency ?? "USD",
+  );
   const activeProvider = lockedSelection?.provider ?? provider;
-  const activeCurrency = lockedSelection?.currency ?? currency;
+  const activeCurrency =
+    lockedSelection?.currency ??
+    (activeProvider === "stripe" && sessionCurrency ? sessionCurrency : currency);
+  const resumeStripe = resume && activeProvider === "stripe" && !stripeForm;
   const onSelectionChangeRef = useRef(onSelectionChange);
 
   useEffect(() => {
@@ -112,22 +126,29 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const busy = paying || confirming || cancelLocked;
 
   const selectProvider = (next: "stripe" | "ziina") => {
+    if (confirming || cancelLocked) return;
     if (lockedSelection && next !== lockedSelection.provider) return;
     const choice = choices.find((item) => item.provider === next);
     if (!choice) return;
     setProvider(next);
-    if (!choice.currencies.some((item) => item.code === activeCurrency)) {
+    const nextCurrency = next === "stripe" && sessionCurrency ? sessionCurrency : activeCurrency;
+    if (!choice.currencies.some((item) => item.code === nextCurrency)) {
       setCurrency(choice.defaultCurrency);
     }
   };
 
   const place = () => {
-    if (!selected) return;
+    if (busy || !selected) return;
     if (!termsAccepted) {
       onTermsError(t("checkout.errors.termsRequired"));
       return;
     }
     onPlaceOrder({ provider: selected.provider, currency: activeCurrency });
+  };
+
+  const back = () => {
+    if (busy) return;
+    onBack();
   };
 
   return (
@@ -227,9 +248,24 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
                             name={`payment-currency-${choice.provider}`}
                             className="accent-primary size-4"
                             checked={activeCurrency === item.code}
-                            disabled={Boolean(lockedSelection) && item.code !== lockedSelection?.currency}
+                            disabled={
+                              confirming ||
+                              cancelLocked ||
+                              (Boolean(lockedSelection) && item.code !== lockedSelection?.currency) ||
+                              (choice.provider === "stripe" &&
+                                Boolean(sessionCurrency) &&
+                                item.code !== sessionCurrency)
+                            }
                             onChange={() => {
+                              if (confirming || cancelLocked) return;
                               if (lockedSelection && item.code !== lockedSelection.currency) return;
+                              if (
+                                choice.provider === "stripe" &&
+                                sessionCurrency &&
+                                item.code !== sessionCurrency
+                              ) {
+                                return;
+                              }
                               setCurrency(item.code);
                             }}
                           />
@@ -242,7 +278,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
                     })}
                   </fieldset>
                   {form ?? <p className="text-muted-foreground text-sm">{pending}</p>}
-                  {resume && !form ? (
+                  {resumeStripe && !form ? (
                     <p className="text-muted-foreground text-sm">{t("payment.resumeHint")}</p>
                   ) : null}
                 </div>
@@ -268,7 +304,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
           variant="outline"
           className="w-full min-w-0"
           disabled={busy}
-          onClick={onBack}
+          onClick={back}
         >
           {t("payment.back")}
         </ClientButton>
@@ -279,7 +315,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
           disabled={busy}
           onClick={place}
         >
-          {resume ? t("payment.continuePayment") : t("payment.placeOrder")}
+          {resumeStripe ? t("payment.continuePayment") : t("payment.placeOrder")}
         </ClientButton>
       </div>
       <p className="text-muted-foreground text-center text-xs">{t("payment.secureCardLine")}</p>

@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
 import type { ComponentProps } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CustomerI18nProvider } from "@/components/client/customer-i18n-provider";
@@ -194,6 +194,39 @@ describe("PaymentProviderChoice", () => {
     expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
     expect(screen.queryByText("OR")).toBeNull();
     expect(screen.getByText(/Card, Apple Pay, Google Pay, and Link/)).toBeInTheDocument();
+  });
+
+  it("keeps Ziina selectable while the express checkout slot is showing", async () => {
+    const user = userEvent.setup();
+    renderChoice(nigeria, "en", vi.fn(), {
+      expressCheckout: <button type="button">Link</button>,
+      sessionCurrency: "NGN",
+    });
+    expect(screen.getByRole("button", { name: "Link" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
+    expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    expect(screen.getByRole("button", { name: "Link" })).toBeInTheDocument();
+    expect(screen.getByText("OR").compareDocumentPosition(screen.getByTestId("payment-choice-ziina")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("ignores Place order and Back while a payment confirm is in flight", () => {
+    const onPlaceOrder = vi.fn();
+    const onBack = vi.fn();
+    renderChoice(nigeria, "en", onPlaceOrder, { paying: true, onBack });
+    fireEvent.click(screen.getByRole("button", { name: "Place order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(onPlaceOrder).not.toHaveBeenCalled();
+    expect(onBack).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
   });
 
   it("places the Link button under Express checkout and above the card option", () => {

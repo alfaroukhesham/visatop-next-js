@@ -140,6 +140,12 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const [fincraWindowFailed, setFincraWindowFailed] = useState(false);
   const [hostedLinkCopied, setHostedLinkCopied] = useState(false);
   const [hostedCopyFailed, setHostedCopyFailed] = useState(false);
+  const [openingCheckout, setOpeningCheckout] = useState(false);
+  const [pickedChoice, setPickedChoice] = useState<TPaymentChoiceSelection | null>(null);
+  const placeInFlight = useRef(false);
+  const preparedSessionKey = useRef<string | null>(null);
+  const pickedChoiceRef = useRef(pickedChoice);
+  const placeChoiceRef = useRef<(selection: TPaymentChoiceSelection) => Promise<void>>(async () => undefined);
   const sectionRef = useRef<HTMLElement>(null);
   const compact = useNarrowViewport(APPLY_STICKY_CTA_MEDIA_QUERY);
   const [sectionInView, setSectionInView] = useState(false);
@@ -312,8 +318,18 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
 
   const hasChoices = (app.paymentChoices?.length ?? 0) > 0;
   const placeChoice = async (selection: TPaymentChoiceSelection) => {
+    if (placeInFlight.current) return;
+    placeInFlight.current = true;
+    setOpeningCheckout(true);
     onPayingChange?.(true);
     try {
+      if (selection.provider === "ziina" && (stripeSession || stripeHold)) {
+        const released = onLeaveCheckout ? await onLeaveCheckout() : false;
+        if (!released) {
+          checkout.onError(t("payment.leaveCheckoutFailed"));
+          return;
+        }
+      }
       const res = await fetch(apiHref("/checkout"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -377,10 +393,46 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     } catch (err: unknown) {
       checkout.onError(err instanceof Error ? err.message : t("checkout.errors.failedDot"));
     } finally {
+      placeInFlight.current = false;
+      setOpeningCheckout(false);
       onPayingChange?.(false);
     }
   };
+  useEffect(() => {
+    pickedChoiceRef.current = pickedChoice;
+  }, [pickedChoice]);
+  useEffect(() => {
+    placeChoiceRef.current = placeChoice;
+  });
+  const stripeChoice = (app.paymentChoices ?? []).find((choice) => choice.provider === "stripe") ?? null;
+  useEffect(() => {
+    if (!termsAccepted || payBlocked || confirming || cancelLocked) return;
+    if (!stripeChoice) return;
+    if (stripeSession || stripeHold || ziinaHold || embeddedUrl || fincraInline || fincraHostedUrl) return;
+    if (app.paymentStatus !== "unpaid") return;
+    const picked = pickedChoiceRef.current;
+    const currency = picked?.provider === "stripe" ? picked.currency : stripeChoice.defaultCurrency;
+    const key = `${applicationId}:${currency}`;
+    if (preparedSessionKey.current === key) return;
+    preparedSessionKey.current = key;
+    void placeChoiceRef.current({ provider: "stripe", currency });
+  }, [
+    app.paymentStatus,
+    applicationId,
+    cancelLocked,
+    confirming,
+    embeddedUrl,
+    fincraHostedUrl,
+    fincraInline,
+    payBlocked,
+    stripeChoice,
+    stripeHold,
+    stripeSession,
+    termsAccepted,
+    ziinaHold,
+  ]);
   const backFromChoice = () => {
+    if (openingCheckout || confirming || cancelLocked) return;
     const sessionOpen = Boolean(stripeSession) || Boolean(embeddedUrl) || app.paymentStatus === "checkout_created";
     if (!sessionOpen) {
       onPrevious?.();
@@ -400,17 +452,17 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     confirming,
     resume: Boolean(stripeHold) && !stripeSession,
     cancelLocked,
-    lockedSelection: stripeHold
-      ? { provider: "stripe" as const, currency: stripeHold.currency }
-      : ziinaHold
-        ? {
-            provider: "ziina" as const,
-            currency:
-              ziinaHold.currency ||
-              (app.paymentChoices ?? []).find((choice) => choice.provider === "ziina")?.defaultCurrency ||
-              "USD",
-          }
-        : null,
+    initialSelection: pickedChoice,
+    sessionCurrency: stripeSession ? stripeHold?.currency ?? null : null,
+    lockedSelection: ziinaHold
+      ? {
+          provider: "ziina" as const,
+          currency:
+            ziinaHold.currency ||
+            (app.paymentChoices ?? []).find((choice) => choice.provider === "ziina")?.defaultCurrency ||
+            "USD",
+        }
+      : null,
     ziinaForm: embeddedUrl ? (
       <ZiinaEmbeddedCheckout
         embeddedUrl={embeddedUrl}
@@ -422,7 +474,10 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       />
     ) : null,
     onBack: backFromChoice,
-    onSelectionChange: (selection: TPaymentChoiceSelection) => onPaymentCurrencyChange?.(selection.currency),
+    onSelectionChange: (selection: TPaymentChoiceSelection) => {
+      setPickedChoice(selection);
+      onPaymentCurrencyChange?.(selection.currency);
+    },
   };
   const choiceCard = !hasChoices ? null : stripeSession ? (
     <StripeElementsCheckout
@@ -437,7 +492,11 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       />
     </StripeElementsCheckout>
   ) : (
-    <PaymentProviderChoice {...choiceProps} onPlaceOrder={(selection) => void placeChoice(selection)} />
+    <PaymentProviderChoice
+      {...choiceProps}
+      paying={openingCheckout}
+      onPlaceOrder={(selection) => void placeChoice(selection)}
+    />
   );
 
   return (

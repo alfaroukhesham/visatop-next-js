@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type ComponentProps, type FC, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type FC, type ReactNode } from "react";
 import { loadStripe, type StripeExpressCheckoutElementConfirmEvent } from "@stripe/stripe-js";
 import {
   CheckoutElementsProvider,
@@ -35,30 +35,63 @@ export const StripeElementsCheckout: FC<IStripeElementsCheckoutProps> = ({
 
 interface IStripeExpressCheckoutSlotProps {
   onError: (message: string) => void;
+  termsAccepted: boolean;
+  onTermsRejected: () => void;
+  /** Returns false when a confirm is already in flight. */
+  onChargeStart: () => boolean;
+  onChargeEnd: () => void;
 }
 
-export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({ onError }) => {
+export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
+  onError,
+  termsAccepted,
+  onTermsRejected,
+  onChargeStart,
+  onChargeEnd,
+}) => {
   const t = useCustomerT();
   const checkoutState = useCheckoutElements();
   const checkoutRef = useRef(checkoutState);
   const onErrorRef = useRef(onError);
+  const termsAcceptedRef = useRef(termsAccepted);
+  const onTermsRejectedRef = useRef(onTermsRejected);
+  const onChargeStartRef = useRef(onChargeStart);
+  const onChargeEndRef = useRef(onChargeEnd);
 
   useEffect(() => {
     checkoutRef.current = checkoutState;
     onErrorRef.current = onError;
-  }, [checkoutState, onError]);
+    termsAcceptedRef.current = termsAccepted;
+    onTermsRejectedRef.current = onTermsRejected;
+    onChargeStartRef.current = onChargeStart;
+    onChargeEndRef.current = onChargeEnd;
+  }, [checkoutState, onChargeEnd, onChargeStart, onError, onTermsRejected, termsAccepted]);
 
   const confirmExpress = async (event: StripeExpressCheckoutElementConfirmEvent) => {
+    if (!termsAcceptedRef.current) {
+      onTermsRejectedRef.current();
+      return;
+    }
+    if (!onChargeStartRef.current()) return;
     const current = checkoutRef.current;
     if (current.type !== "success") {
+      onChargeEndRef.current();
       onErrorRef.current(t("checkout.errors.failedDot"));
       return;
     }
-    const result = await current.checkout.confirm({
-      expressCheckoutConfirmEvent: event,
-      redirect: "always",
-    });
-    if (result.type === "error") onErrorRef.current(result.error.message);
+    try {
+      const result = await current.checkout.confirm({
+        expressCheckoutConfirmEvent: event,
+        redirect: "always",
+      });
+      if (result.type === "error") {
+        onChargeEndRef.current();
+        onErrorRef.current(result.error.message);
+      }
+    } catch {
+      onChargeEndRef.current();
+      onErrorRef.current(t("checkout.errors.failedDot"));
+    }
   };
 
   if (checkoutState.type !== "success") {
@@ -105,34 +138,58 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
   const checkoutState = useCheckoutElements();
   const checkoutRef = useRef(checkoutState);
   const onErrorRef = useRef(onError);
+  const onBackRef = useRef(rest.onBack);
+  const chargeRef = useRef(false);
+  const [chargePending, setChargePending] = useState(false);
   const loadError = checkoutState.type === "error" ? checkoutState.error.message : null;
 
   useEffect(() => {
     checkoutRef.current = checkoutState;
     onErrorRef.current = onError;
-  }, [checkoutState, onError]);
+    onBackRef.current = rest.onBack;
+  }, [checkoutState, onError, rest.onBack]);
 
   useEffect(() => {
     if (loadError) onErrorRef.current(loadError);
   }, [loadError]);
 
+  const startCharge = () => {
+    if (chargeRef.current) return false;
+    chargeRef.current = true;
+    setChargePending(true);
+    onPayingChange?.(true);
+    return true;
+  };
+
+  const endCharge = () => {
+    chargeRef.current = false;
+    setChargePending(false);
+    onPayingChange?.(false);
+  };
+
   const place = (selection: TPaymentChoiceSelection) => {
+    if (chargeRef.current) return;
     if (selection.provider !== "stripe") {
       onOtherProvider(selection);
       return;
     }
+    if (!startCharge()) return;
     void (async () => {
       const current = checkoutRef.current;
       if (current.type !== "success") {
+        endCharge();
         onError(current.type === "error" ? current.error.message : t("checkout.errors.failedDot"));
         return;
       }
-      onPayingChange?.(true);
       try {
         const result = await current.checkout.confirm({ redirect: "always" });
-        if (result.type === "error") onError(result.error.message);
-      } finally {
-        onPayingChange?.(false);
+        if (result.type === "error") {
+          endCharge();
+          onError(result.error.message);
+        }
+      } catch {
+        endCharge();
+        onError(t("checkout.errors.failedDot"));
       }
     })();
   };
@@ -141,9 +198,22 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
     <PaymentProviderChoice
       {...rest}
       paying={checkoutState.type === "loading"}
-      expressCheckout={<StripeExpressCheckoutSlot onError={onError} />}
+      confirming={Boolean(rest.confirming) || chargePending}
+      expressCheckout={
+        <StripeExpressCheckoutSlot
+          onError={onError}
+          termsAccepted={rest.termsAccepted}
+          onTermsRejected={() => rest.onTermsError(t("checkout.errors.termsRequired"))}
+          onChargeStart={startCharge}
+          onChargeEnd={endCharge}
+        />
+      }
       stripeForm={<StripePaymentElementSlot />}
       onPlaceOrder={place}
+      onBack={() => {
+        if (chargeRef.current) return;
+        onBackRef.current();
+      }}
     />
   );
 };
