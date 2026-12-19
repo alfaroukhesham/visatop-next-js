@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
+import { ApplyAccessDenied } from "@/components/apply/apply-access-denied";
 import { ApplyTwoColumn } from "@/components/apply/apply-two-column";
 import { CheckoutOrderRecap } from "@/components/apply/checkout-order-recap";
 import { CheckoutQuoteProvider } from "@/components/apply/checkout-quote-provider";
 import { PaymentDisplayCurrencyProvider } from "@/components/apply/payment-display-currency";
 import { PayOrderSummary } from "@/components/apply/pay-order-summary";
 import { ApplicationPaymentPanel } from "@/components/apply/application-payment-panel";
-import { loadApplicationRowForRequest } from "@/lib/applications/load-application-row-for-request";
+import { resolveApplyPageAccess } from "@/lib/applications/apply-page-access";
+import { privateApplicationRobots } from "@/lib/applications/private-application-robots";
 import { loadPaymentUploadPresence } from "@/lib/applications/load-payment-upload-presence";
 import { loadPartyMembers } from "@/lib/applications/load-party-members";
 import { paymentPanelMayShow } from "@/lib/applications/payment-panel-may-show";
@@ -27,16 +29,22 @@ interface IApplyApplicationPaymentPageProps {
 export const generateMetadata = async (): Promise<Metadata> => {
   const cookieStore = await cookies();
   const t = createCustomerT(parseCustomerLocale(cookieStore.get(CUSTOMER_LOCALE_COOKIE)?.value));
-  return { title: t("payment.pageTitle") };
+  return { title: t("payment.pageTitle"), robots: privateApplicationRobots };
 };
 
 const ApplyApplicationPaymentPage = async ({ params }: IApplyApplicationPaymentPageProps) => {
   const [{ id }, hdrs, cookieStore] = await Promise.all([params, headers(), cookies()]);
   const t = createCustomerT(parseCustomerLocale(cookieStore.get(CUSTOMER_LOCALE_COOKIE)?.value));
-  const row = await loadApplicationRowForRequest(id, hdrs.get("cookie"));
-  if (!row) {
-    notFound();
+  const access = await resolveApplyPageAccess(id, hdrs.get("cookie"));
+  if (access.kind !== "granted") {
+    return (
+      <ApplyAccessDenied
+        access={access}
+        returnPath={`/apply/applications/${encodeURIComponent(id)}/payment`}
+      />
+    );
   }
+  const row = access.row;
   if (row.paymentStatus === "paid") {
     redirect(`/apply/applications/${encodeURIComponent(id)}/submitted`);
   }

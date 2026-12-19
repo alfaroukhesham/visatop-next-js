@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { loadApplicationRowForRequest } from "@/lib/applications/load-application-row-for-request";
+import { privateApplicationRobots } from "@/lib/applications/private-application-robots";
 import { CheckoutReturnClient } from "./checkout-return-client";
 import { CUSTOMER_LOCALE_COOKIE, parseCustomerLocale } from "@/lib/i18n/customer-locale";
 import { createCustomerT } from "@/lib/i18n/load-customer-catalog";
@@ -12,6 +13,7 @@ export const generateMetadata = async (): Promise<Metadata> => {
   return {
     title: t("checkout.returnPageTitle"),
     description: t("checkout.returnPageDescription"),
+    robots: privateApplicationRobots,
   };
 };
 

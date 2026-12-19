@@ -35,7 +35,9 @@
     "linkExpired": "This link has expired. Start again or request a new link.",
     "startAgain": "Start again",
     "requestNewLink": "Request a new link",
-    "applicationMissing": "We couldn't find this application"
+    "applicationMissing": "We couldn't find this application",
+    "sessionTitle": "Ipagpatuloy o subaybayan ang aplikasyon",
+    "sessionBody": "Nabuksan ang link na ito nang walang naka-save na session para sa aplikasyong ito. Subaybayan ito gamit ang email o telepono, o mag-sign in kung nasa account mo ito."
   },
   "header": {
     "loginRegister": "Login / Register",

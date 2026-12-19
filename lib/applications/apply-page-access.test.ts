@@ -2,9 +2,38 @@ import { describe, expect, it } from "vitest";
 import { classifyApplyPageAccess, isResumeSessionMismatch } from "./resume-session-mismatch";
 
 describe("classifyApplyPageAccess", () => {
-  it("shows the latest-link notice when a guest draft exists without a matching session", () => {
-    expect(classifyApplyPageAccess({ granted: false, guestDraftExists: true })).toBe("stale_resume");
+  it("recovers a real application opened without its session and 404s unknown ids", () => {
     expect(classifyApplyPageAccess({ granted: true, guestDraftExists: false })).toBe("granted");
+    expect(
+      classifyApplyPageAccess({
+        granted: false,
+        guestDraftExists: true,
+        resumeCookiePresent: false,
+      }),
+    ).toBe("recover");
+    expect(
+      classifyApplyPageAccess({
+        granted: false,
+        guestDraftExists: true,
+        resumeCookiePresent: true,
+      }),
+    ).toBe("stale_resume");
+    expect(
+      classifyApplyPageAccess({
+        granted: false,
+        guestDraftExists: false,
+        accountApplicationExists: true,
+        hasSession: false,
+      }),
+    ).toBe("sign_in");
+    expect(
+      classifyApplyPageAccess({
+        granted: false,
+        guestDraftExists: false,
+        accountApplicationExists: true,
+        hasSession: true,
+      }),
+    ).toBe("recover");
     expect(classifyApplyPageAccess({ granted: false, guestDraftExists: false })).toBe("not_found");
   });
 

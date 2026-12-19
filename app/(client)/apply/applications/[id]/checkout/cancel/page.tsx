@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ClarityApplicationTracker } from "@/components/analytics/clarity-application-tracker";
 import { cookies } from "next/headers";
+import { privateApplicationRobots } from "@/lib/applications/private-application-robots";
 import { CUSTOMER_LOCALE_COOKIE, parseCustomerLocale } from "@/lib/i18n/customer-locale";
 import { createCustomerT } from "@/lib/i18n/load-customer-catalog";
 
@@ -11,6 +12,7 @@ export const generateMetadata = async (): Promise<Metadata> => {
   return {
     title: t("checkout.cancelPageTitle"),
     description: t("checkout.cancelPageDescription"),
+    robots: privateApplicationRobots,
   };
 };
 

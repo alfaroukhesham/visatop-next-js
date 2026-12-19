@@ -35,7 +35,9 @@
     "linkExpired": "This link has expired. Start again or request a new link.",
     "startAgain": "Start again",
     "requestNewLink": "Request a new link",
-    "applicationMissing": "We couldn't find this application"
+    "applicationMissing": "We couldn't find this application",
+    "sessionTitle": "Riprendi o segui la tua domanda",
+    "sessionBody": "Questo link si è aperto senza la sessione salvata di questa domanda. Seguila con email o telefono, oppure accedi se è sul tuo account."
   },
   "header": {
     "loginRegister": "Accedi / Registrati",

@@ -35,7 +35,9 @@
     "linkExpired": "This link has expired. Start again or request a new link.",
     "startAgain": "Start again",
     "requestNewLink": "Request a new link",
-    "applicationMissing": "We couldn't find this application"
+    "applicationMissing": "We couldn't find this application",
+    "sessionTitle": "Продолжите или отследите заявку",
+    "sessionBody": "Эта ссылка открылась без сохранённой сессии заявки. Отследите её по email или телефону либо войдите, если она привязана к аккаунту."
   },
   "header": {
     "loginRegister": "Вход / Регистрация",

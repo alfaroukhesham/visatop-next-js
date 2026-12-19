@@ -100,7 +100,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (tokens.length === 0) {
     if (await guestDraftExists(id)) return mismatch();
     // Guest without cookie: 403 (distinct from 404) so clients can distinguish
-    // “no possession proof” from unknown id. RSC `/submitted` uses unified 404.
+    // “no possession proof” from unknown id. RSC application pages show a
+    // recovery screen when the row exists and 404 only for an unknown id.
     return jsonError("FORBIDDEN", "Missing resume session", { status: 403, requestId });
   }
   const loaded = await loadGuestApplicationByResumeCookie(id, tokens);
