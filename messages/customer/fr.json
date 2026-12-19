@@ -357,6 +357,8 @@
     "placeOrder": "Passer la commande",
     "back": "Retour",
     "secureCardLine": "Payez en toute sécurité avec votre carte. Toutes les transactions sont chiffrées.",
+    "secureZiinaLine": "Payez en toute sécurité avec Ziina. Toutes les transactions sont chiffrées.",
+    "cardDetailsRequired": "Saisissez les informations de votre carte pour passer la commande.",
     "stripeFormPending": "Le formulaire de carte sécurisé s'ouvre ici, sur cette page, lorsque vous passez la commande.",
     "ziinaFormPending": "Ziina s'ouvre ici, sur cette page, lorsque vous passez la commande.",
     "resumeHint": "Votre demande est enregistrée. Le paiement s'ouvre sur cette page uniquement lorsque vous continuez.",

@@ -357,6 +357,8 @@
     "placeOrder": "Siparişi ver",
     "back": "Geri",
     "secureCardLine": "Kartınızla güvenle ödeyin. Tüm işlemler şifrelenir.",
+    "secureZiinaLine": "Ziina ile güvenle ödeyin. Tüm işlemler şifrelenir.",
+    "cardDetailsRequired": "Siparişi vermek için kart bilgilerinizi girin.",
     "stripeFormPending": "Güvenli kart formu, siparişi verdiğinizde bu sayfada açılır.",
     "ziinaFormPending": "Ziina, siparişi verdiğinizde bu sayfada açılır.",
     "resumeHint": "Başvurunuz kaydedildi. Ödeme yalnızca devam ettiğinizde bu sayfada açılır.",

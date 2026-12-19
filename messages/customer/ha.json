@@ -357,6 +357,8 @@
     "placeOrder": "Sanya oda",
     "back": "Komawa",
     "secureCardLine": "Biya da katin ku cikin tsaro. An ɓoye duk ma'amaloli.",
+    "secureZiinaLine": "Biya da Ziina cikin tsaro. An ɓoye duk ma'amaloli.",
+    "cardDetailsRequired": "Shigar da bayanan katin ku don yin oda.",
     "stripeFormPending": "Fom ɗin kati mai tsaro zai buɗe a nan a wannan shafin idan ka sanya oda.",
     "ziinaFormPending": "Ziina zai buɗe a nan a wannan shafin idan ka sanya oda.",
     "resumeHint": "An adana aikace-aikacen ku. Biyan kuɗi zai buɗe a wannan shafin kawai idan ka ci gaba.",

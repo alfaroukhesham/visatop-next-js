@@ -357,6 +357,8 @@
     "placeOrder": "Place order",
     "back": "Back",
     "secureCardLine": "Pay securely with your card. All transactions are encrypted.",
+    "secureZiinaLine": "Pay securely with Ziina. All transactions are encrypted.",
+    "cardDetailsRequired": "Enter your card details to place the order.",
     "stripeFormPending": "The secure card form opens here, on this page, when you place the order.",
     "ziinaFormPending": "Ziina opens here, on this page, when you place the order.",
     "resumeHint": "Your application is saved. Payment opens on this page only when you continue.",

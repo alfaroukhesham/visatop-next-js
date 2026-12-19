@@ -357,6 +357,8 @@
     "placeOrder": "Effettua l'ordine",
     "back": "Indietro",
     "secureCardLine": "Paga in modo sicuro con la tua carta. Tutte le transazioni sono crittografate.",
+    "secureZiinaLine": "Paga in modo sicuro con Ziina. Tutte le transazioni sono crittografate.",
+    "cardDetailsRequired": "Inserisci i dati della carta per effettuare l'ordine.",
     "stripeFormPending": "Il modulo sicuro della carta si apre qui, in questa pagina, quando effettui l'ordine.",
     "ziinaFormPending": "Ziina si apre qui, in questa pagina, quando effettui l'ordine.",
     "resumeHint": "La tua domanda è salvata. Il pagamento si apre in questa pagina solo quando continui.",

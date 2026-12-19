@@ -33,7 +33,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
   const quote = useCheckoutQuoteOptional();
   const router = useRouter();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(true);
   const [termsError, setTermsError] = useState<string | null>(null);
   const termsResetKey = quote?.termsResetKey ?? 0;
   const [seenTermsResetKey, setSeenTermsResetKey] = useState(termsResetKey);
@@ -343,17 +343,18 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     return () => setPaymentConfirming(false);
   }, [setPaymentConfirming, confirming]);
 
+  const setCheckoutSessionOpen = quote?.setCheckoutSessionOpen;
   useEffect(() => {
-    if (!quote) return;
+    if (!setCheckoutSessionOpen) return;
     const open =
       app?.paymentStatus === "checkout_created" ||
       Boolean(embeddedUrl) ||
       Boolean(fincraHostedUrl) ||
       fincraFrameOpen ||
       confirming;
-    quote.setCheckoutSessionOpen(open);
-    return () => quote.setCheckoutSessionOpen(false);
-  }, [quote, app?.paymentStatus, embeddedUrl, fincraHostedUrl, fincraFrameOpen, confirming]);
+    setCheckoutSessionOpen(open);
+    return () => setCheckoutSessionOpen(false);
+  }, [setCheckoutSessionOpen, app?.paymentStatus, embeddedUrl, fincraHostedUrl, fincraFrameOpen, confirming]);
 
   if (draft.loading) {
     return <ClientDraftPanelSkeleton />;

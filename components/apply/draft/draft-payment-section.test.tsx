@@ -485,6 +485,61 @@ describe("DraftPaymentSection terms error", () => {
     vi.unstubAllGlobals();
   });
 
+  it("starts the Stripe session on load when terms are already accepted", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          ok: true,
+          data: { provider: "stripe", clientSecret: "cs_test", publishableKey: "pk_test" },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={{
+          ...app,
+          paymentStatus: "unpaid",
+          paymentChoices: [
+            {
+              provider: "stripe",
+              isDefault: true,
+              defaultCurrency: "NGN",
+              currencies: [{ code: "NGN", amountMinor: "250000" }],
+            },
+          ],
+        }}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={null}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body ?? "{}")) as {
+      paymentProvider?: string;
+      termsAccepted?: boolean;
+    };
+    expect(body).toMatchObject({ paymentProvider: "stripe", termsAccepted: true });
+    vi.unstubAllGlobals();
+  });
+
   it("cancels the open Stripe session before Place order starts Ziina", async () => {
     const user = userEvent.setup();
     const onLeaveCheckout = vi.fn(async () => true);

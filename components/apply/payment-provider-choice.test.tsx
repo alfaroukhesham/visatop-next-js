@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps, type FC } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -81,6 +81,8 @@ const KEYS = [
   "payment.placeOrder",
   "payment.back",
   "payment.secureCardLine",
+  "payment.secureZiinaLine",
+  "payment.cardDetailsRequired",
   "payment.stripeFormPending",
   "payment.ziinaFormPending",
   "payment.resumeHint",
@@ -267,6 +269,85 @@ describe("PaymentProviderChoice", () => {
     expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: /Card, Apple Pay/ })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByTitle("payment.iframeTitle")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
+    expect(screen.getByText("Pay securely with Ziina. All transactions are encrypted.")).toBeInTheDocument();
+  });
+
+  it("keeps Place order disabled until Stripe can validate the card", () => {
+    const onPlaceOrder = vi.fn();
+    renderChoice(nigeria, "en", onPlaceOrder);
+    const place = screen.getByRole("button", { name: "Place order" });
+    expect(place).toBeDisabled();
+    fireEvent.click(place);
+    expect(onPlaceOrder).not.toHaveBeenCalled();
+    expect(screen.getByText("Pay securely with your card. All transactions are encrypted.")).toBeInTheDocument();
+  });
+
+  it("enables Place order once the Stripe card form is ready", () => {
+    renderChoice(nigeria, "en", vi.fn(), {
+      stripeCheckout: "ready",
+      stripeForm: <div data-testid="card-form" />,
+    });
+    expect(screen.getByRole("button", { name: "Place order" })).toBeEnabled();
+  });
+
+  it("keeps Place order disabled while Stripe is still loading", () => {
+    renderChoice(nigeria, "en", vi.fn(), {
+      stripeCheckout: "loading",
+      stripeForm: <div />,
+    });
+    expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
+  });
+
+  it("enables Place order for Ziina and uses the Ziina footnote", async () => {
+    const user = userEvent.setup();
+    const onPlaceOrder = vi.fn();
+    renderChoice(nigeria, "en", onPlaceOrder);
+    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
+    const place = screen.getByRole("button", { name: "Place order" });
+    expect(place).toBeEnabled();
+    expect(screen.getByText("Pay securely with Ziina. All transactions are encrypted.")).toBeInTheDocument();
+    const form = place.closest("form");
+    expect(form).not.toBeNull();
+    const submitted = vi.fn((event: Event) => event.preventDefault());
+    form?.addEventListener("submit", submitted);
+    await user.click(place);
+    expect(submitted).not.toHaveBeenCalled();
+    expect(onPlaceOrder).toHaveBeenCalledWith({ provider: "ziina", currency: "USD" });
+  });
+
+  it("shows the Terms prompt as soon as the box is unticked and blocks Place order", async () => {
+    const user = userEvent.setup();
+    const onPlaceOrder = vi.fn();
+    const TermsHarness: FC = () => {
+      const [accepted, setAccepted] = useState(true);
+      const [error, setError] = useState<string | null>(null);
+      const bundle = getCustomerI18nBundle("en");
+      return (
+        <CustomerI18nProvider locale="en" messages={bundle.messages} fallback={bundle.fallback}>
+          <PaymentProviderChoice
+            choices={nigeria}
+            termsAccepted={accepted}
+            onTermsAcceptedChange={setAccepted}
+            termsError={error}
+            onTermsError={setError}
+            stripeCheckout="ready"
+            stripeForm={<div />}
+            onPlaceOrder={onPlaceOrder}
+            onBack={() => undefined}
+          />
+        </CustomerI18nProvider>
+      );
+    };
+    render(<TermsHarness />);
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    await user.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("alert")).toHaveTextContent(/terms of use/i);
+    await user.click(screen.getByRole("button", { name: "Place order" }));
+    expect(onPlaceOrder).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("checkbox"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 
