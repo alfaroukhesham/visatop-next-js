@@ -520,6 +520,9 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         <div className="space-y-4">
           {checkoutError ? <CheckoutErrorAlert message={checkoutError} /> : null}
           {choiceCard}
+          <div data-whatsapp-inline="">
+            <PaymentWhatsAppHelp />
+          </div>
         </div>
       ) : null}
 
@@ -556,6 +559,9 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         <div className="space-y-4">
           {checkoutError ? <CheckoutErrorAlert message={checkoutError} /> : null}
           {choiceCard}
+          <div data-whatsapp-inline="">
+            <PaymentWhatsAppHelp />
+          </div>
         </div>
       ) : null}
 
