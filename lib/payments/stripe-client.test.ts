@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createStripeEmbeddedCheckout, stripeCheckoutFormBody } from "./stripe-client";
 
 describe("createStripeEmbeddedCheckout", () => {
-  it("asks Stripe for an embedded card and Link session without calling a live account", async () => {
+  it("asks Stripe for a card and Link elements session without calling a live account", async () => {
     let seenUrl = "";
     let seenBody = "";
     let seenAuth = "";
@@ -31,9 +31,11 @@ describe("createStripeEmbeddedCheckout", () => {
     expect(seenUrl).toBe("https://api.stripe.com/v1/checkout/sessions");
     expect(seenAuth).toBe("Bearer sk_test_example");
     expect(seenKey).toBe("pay_1");
-    expect(seenBody).toContain("ui_mode=embedded");
-    expect(seenBody).toContain("payment_method_types%5B0%5D=card");
-    expect(seenBody).toContain("payment_method_types%5B1%5D=link");
+    expect(seenBody).toContain("ui_mode=elements");
+    expect(seenBody).not.toContain("ui_mode=embedded");
+    expect(seenBody).toContain("allowed_payment_method_types%5B0%5D=card");
+    expect(seenBody).toContain("allowed_payment_method_types%5B1%5D=link");
+    expect(seenBody).not.toMatch(/(?:^|&)payment_method_types(?:%5B|=)/);
     expect(seenBody).toContain("unit_amount%5D=150000");
     expect(seenBody).toContain("currency%5D=zar");
     expect(seenBody).toContain("metadata%5BapplicationId%5D=app_1");

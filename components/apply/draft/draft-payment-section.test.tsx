@@ -1,7 +1,8 @@
 /** @vitest-environment jsdom */
 
 import { useEffect, useState } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicApplication } from "@/lib/applications/public-application";
@@ -69,6 +70,21 @@ vi.mock("../paddle-checkout-button", () => ({
       Proceed to payment
     </button>
   ),
+}));
+
+vi.mock("@stripe/stripe-js", () => ({
+  loadStripe: vi.fn(async () => ({})),
+}));
+
+vi.mock("@stripe/react-stripe-js/checkout", () => ({
+  CheckoutElementsProvider: ({ children }: { children: ReactNode }) => children,
+  ExpressCheckoutElement: () => (
+    <button type="button" data-testid="stripe-link-element">
+      Link
+    </button>
+  ),
+  PaymentElement: () => <div data-testid="stripe-card-element" />,
+  useCheckoutElements: () => ({ type: "success" as const, checkout: { confirm: vi.fn() } }),
 }));
 
 import { CHECKOUT_TERMS_CHECKBOX_ID, CHECKOUT_TERMS_ERROR_ID } from "../checkout-terms-checkbox";
@@ -373,5 +389,176 @@ describe("DraftPaymentSection terms error", () => {
     expect(screen.getByRole("button", { name: "Edit details" })).toBeInTheDocument();
     expect(screen.queryByText("Secure payment")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows Link from Express Checkout after terms, before the provider is locked", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          ok: true,
+          data: { provider: "stripe", clientSecret: "cs_test", publishableKey: "pk_test" },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const SessionHarness = () => {
+      const [termsAccepted, setTermsAccepted] = useState(false);
+      const [stripeSession, setStripeSession] = useState<{ clientSecret: string; publishableKey: string } | null>(
+        null,
+      );
+      const [stripeHold, setStripeHold] = useState<{ currency: string } | null>(null);
+      return (
+        <DraftPaymentSection
+          applicationId="app-1"
+          app={{
+            ...app,
+            paymentStatus: "unpaid",
+            paymentChoices: [
+              {
+                provider: "stripe",
+                isDefault: true,
+                defaultCurrency: "NGN",
+                currencies: [{ code: "NGN", amountMinor: "250000" }],
+              },
+              {
+                provider: "ziina",
+                isDefault: false,
+                defaultCurrency: "USD",
+                currencies: [
+                  { code: "USD", amountMinor: "18000" },
+                  { code: "AED", amountMinor: "66120" },
+                ],
+              },
+            ],
+          }}
+          paymentReadiness="ready"
+          requiredSlotKeys={[]}
+          uploadedTypes={[]}
+          countdown={null}
+          checkoutError={null}
+          onDismissCheckoutError={() => undefined}
+          onCancelCheckout={() => undefined}
+          checkout={{
+            ...checkout,
+            onStripeSession: (session) => {
+              setStripeSession({ clientSecret: session.clientSecret, publishableKey: session.publishableKey });
+              setStripeHold({ currency: session.currency });
+            },
+          }}
+          embeddedUrl={null}
+          fincraInline={null}
+          confirming={false}
+          sessionLoading={false}
+          showPaddleRetry={false}
+          termsAccepted={termsAccepted}
+          onTermsAcceptedChange={setTermsAccepted}
+          termsError={null}
+          onTermsError={() => undefined}
+          stripeSession={stripeSession}
+          stripeHold={stripeHold}
+        />
+      );
+    };
+    render(<SessionHarness />);
+    expect(screen.queryByTestId("stripe-link-element")).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("checkbox"));
+    expect(await screen.findByTestId("stripe-link-element")).toHaveTextContent("Link");
+    expect(screen.getByTestId("stripe-express-checkout")).toContainElement(screen.getByTestId("stripe-link-element"));
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    expect(screen.getByRole("radio", { name: /2,500\.00/ })).toBeChecked();
+    const stripeCall = fetchMock.mock.calls.find((call) => {
+      const body = JSON.parse(String((call[1] as RequestInit | undefined)?.body ?? "{}")) as {
+        paymentProvider?: string;
+      };
+      return body.paymentProvider === "stripe";
+    });
+    expect(stripeCall).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: /payment\.ziinaOption/ }));
+    expect(screen.getByRole("radio", { name: /payment\.ziinaOption/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /payment\.stripeOption/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    expect(screen.getByRole("radio", { name: /180\.00/ })).toBeChecked();
+    vi.unstubAllGlobals();
+  });
+
+  it("cancels the open Stripe session before Place order starts Ziina", async () => {
+    const user = userEvent.setup();
+    const onLeaveCheckout = vi.fn(async () => true);
+    const onZiinaEmbedded = vi.fn();
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          ok: true,
+          data: { provider: "ziina", embeddedUrl: "https://pay.ziina.com/embed/abc" },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={{
+          ...app,
+          paymentStatus: "unpaid",
+          paymentChoices: [
+            {
+              provider: "stripe",
+              isDefault: true,
+              defaultCurrency: "NGN",
+              currencies: [{ code: "NGN", amountMinor: "250000" }],
+            },
+            {
+              provider: "ziina",
+              isDefault: false,
+              defaultCurrency: "USD",
+              currencies: [
+                { code: "USD", amountMinor: "18000" },
+                { code: "AED", amountMinor: "66120" },
+              ],
+            },
+          ],
+        }}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={null}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={{ ...checkout, onZiinaEmbedded }}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        onLeaveCheckout={onLeaveCheckout}
+        stripeSession={{ clientSecret: "cs_test", publishableKey: "pk_test" }}
+        stripeHold={{ currency: "NGN" }}
+      />,
+    );
+    expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    await user.click(screen.getByRole("radio", { name: /payment\.ziinaOption/ }));
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    expect(screen.getByRole("radio", { name: /180\.00/ })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "payment.placeOrder" }));
+    await waitFor(() => expect(onZiinaEmbedded).toHaveBeenCalledWith("https://pay.ziina.com/embed/abc"));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body ?? "{}")) as {
+      paymentProvider?: string;
+      paymentCurrency?: string;
+    };
+    expect(body).toMatchObject({ paymentProvider: "ziina", paymentCurrency: "USD", termsAccepted: true });
+    expect(onLeaveCheckout.mock.invocationCallOrder[0]).toBeLessThan(fetchMock.mock.invocationCallOrder[0] ?? 0);
+    vi.unstubAllGlobals();
   });
 });

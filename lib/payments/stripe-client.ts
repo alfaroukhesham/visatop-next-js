@@ -69,13 +69,14 @@ export const createStripeEmbeddedCheckout = async (params: {
 }): Promise<TStripeEmbeddedSession> => {
   const fields: Record<string, string> = {
     mode: "payment",
-    ui_mode: "embedded",
+    // `embedded` was removed. `elements` is the mode that can mount Express Checkout (Link) and the card form.
+    ui_mode: "elements",
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": params.currency.toLowerCase(),
     "line_items[0][price_data][unit_amount]": String(params.amountMinor),
     "line_items[0][price_data][product_data][name]": params.productName,
-    "payment_method_types[0]": "card",
-    "payment_method_types[1]": "link",
+    "allowed_payment_method_types[0]": "card",
+    "allowed_payment_method_types[1]": "link",
   };
   for (const [key, value] of Object.entries(params.metadata)) {
     if (value) fields[`metadata[${key}]`] = value;
