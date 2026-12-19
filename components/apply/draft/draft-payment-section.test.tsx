@@ -540,6 +540,76 @@ describe("DraftPaymentSection terms error", () => {
     vi.unstubAllGlobals();
   });
 
+  it("retries a failed Stripe session from Place order without reloading", async () => {
+    const user = userEvent.setup();
+    const onError = vi.fn();
+    let attempts = 0;
+    const fetchMock = vi.fn(async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        return new Response(JSON.stringify({ ok: false, error: { message: "Stripe is unavailable" } }), {
+          status: 200,
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          data: { provider: "stripe", clientSecret: "cs_retry", publishableKey: "pk_retry" },
+        }),
+        { status: 200 },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={{
+          ...app,
+          paymentStatus: "unpaid",
+          paymentChoices: [
+            {
+              provider: "stripe",
+              isDefault: true,
+              defaultCurrency: "NGN",
+              currencies: [{ code: "NGN", amountMinor: "250000" }],
+            },
+          ],
+        }}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={null}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={{ ...checkout, onError }}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+      />,
+    );
+    await waitFor(() => {
+      expect(onError).toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "payment.placeOrder" })).toBeEnabled();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const place = screen.getByRole("button", { name: "payment.placeOrder" });
+    await user.click(place);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const retry = JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.body ?? "{}")) as {
+      paymentProvider?: string;
+      termsAccepted?: boolean;
+    };
+    expect(retry).toMatchObject({ paymentProvider: "stripe", termsAccepted: true });
+    vi.unstubAllGlobals();
+  });
+
   it("cancels the open Stripe session before Place order starts Ziina", async () => {
     const user = userEvent.setup();
     const onLeaveCheckout = vi.fn(async () => true);

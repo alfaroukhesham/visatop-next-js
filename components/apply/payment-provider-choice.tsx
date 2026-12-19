@@ -52,8 +52,8 @@ interface IPaymentProviderChoiceProps {
   stripeForm?: ReactNode;
   ziinaForm?: ReactNode;
   /**
-   * Stripe card form readiness. While Stripe is selected and this is not "ready",
-   * Place order stays disabled so it cannot submit before the form can validate.
+   * Stripe card form readiness. "loading" disables Place order.
+   * With no card element mounted, Place order stays available so a failed session start can be retried.
    */
   stripeCheckout?: "loading" | "ready";
   /** A provider frame (Ziina, Fincra) is already collecting payment. */
@@ -182,10 +182,12 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
     }
   };
 
-  const stripeSubmitReady = activeProvider === "stripe" && stripeCheckout === "ready" && Boolean(stripeForm);
   const placeOrderHidden = hidePlaceOrder || (activeProvider === "ziina" && Boolean(ziinaForm));
   const placeOrderDisabled =
-    busy || (activeProvider === "stripe" && !resumeStripe && !stripeSubmitReady);
+    busy ||
+    (activeProvider === "stripe" &&
+      !resumeStripe &&
+      (stripeCheckout === "loading" || (Boolean(stripeForm) && stripeCheckout !== "ready")));
 
   const place = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();

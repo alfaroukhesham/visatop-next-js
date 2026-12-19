@@ -391,6 +391,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       }
       throw new Error(checkoutErrorToUserMessage(envelope.error, t));
     } catch (err: unknown) {
+      if (selection.provider === "stripe") preparedSessionKey.current = null;
       checkout.onError(err instanceof Error ? err.message : t("checkout.errors.failedDot"));
     } finally {
       placeInFlight.current = false;

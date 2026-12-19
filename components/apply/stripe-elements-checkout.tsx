@@ -160,6 +160,11 @@ export const StripePaymentElementSlot: FC<IStripePaymentElementSlotProps> = ({ o
   const onChange = useCallback((event: StripePaymentElementChangeEvent) => {
     onCardCompleteChangeRef.current(event.complete);
   }, []);
+  useLayoutEffect(() => {
+    return () => {
+      onCardCompleteChangeRef.current(false);
+    };
+  }, []);
   return (
     <div className="min-h-24 w-full min-w-0" data-testid="stripe-payment-element">
       <PaymentElement options={STRIPE_PAYMENT_ELEMENT_OPTIONS} onChange={onChange} />
@@ -255,7 +260,6 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
     }
     if (stripePhase !== "success") return;
     if (!startCharge()) return;
-    const cardComplete = cardCompleteRef.current;
     void (async () => {
       const current = checkoutRef.current;
       if (current.type !== "success") {
@@ -264,14 +268,13 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
         return;
       }
       try {
-        if (!cardComplete) {
-          // Highlight empty card fields in place. confirm() with a redirect would leave the page.
-          const validation = await current.checkout.validateElements();
-          if (validation.type === "error") {
-            endCharge();
-            onError(t("payment.cardDetailsRequired"));
-            return;
-          }
+        // Always validate first. A remounted Payment Element can leave cardCompleteRef stale,
+        // and confirm({ redirect: "always" }) leaves the page when the card is empty.
+        const validation = await current.checkout.validateElements();
+        if (validation.type === "error") {
+          endCharge();
+          onError(t("payment.cardDetailsRequired"));
+          return;
         }
         const result = await current.checkout.confirm({ redirect: "always" });
         if (result.type === "error") {

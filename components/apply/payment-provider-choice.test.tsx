@@ -273,13 +273,13 @@ describe("PaymentProviderChoice", () => {
     expect(screen.getByText("Pay securely with Ziina. All transactions are encrypted.")).toBeInTheDocument();
   });
 
-  it("keeps Place order disabled until Stripe can validate the card", () => {
+  it("keeps Place order enabled when the Stripe card form is not mounted yet", () => {
     const onPlaceOrder = vi.fn();
     renderChoice(nigeria, "en", onPlaceOrder);
     const place = screen.getByRole("button", { name: "Place order" });
-    expect(place).toBeDisabled();
+    expect(place).toBeEnabled();
     fireEvent.click(place);
-    expect(onPlaceOrder).not.toHaveBeenCalled();
+    expect(onPlaceOrder).toHaveBeenCalledWith({ provider: "stripe", currency: "NGN" });
     expect(screen.getByText("Pay securely with your card. All transactions are encrypted.")).toBeInTheDocument();
   });
 
