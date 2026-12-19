@@ -36,10 +36,7 @@ const ExtrasPage = async ({ params }: IExtrasPageProps) => {
   const access = await resolveApplyPageAccess(id, hdrs.get("cookie"));
   if (access.kind !== "granted") {
     return (
-      <ApplyAccessDenied
-        access={access}
-        returnPath={`/apply/applications/${encodeURIComponent(id)}/extras`}
-      />
+      <ApplyAccessDenied returnPath={`/apply/applications/${encodeURIComponent(id)}/extras`} />
     );
   }
   const row = access.row;

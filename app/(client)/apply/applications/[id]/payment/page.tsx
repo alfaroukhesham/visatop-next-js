@@ -38,10 +38,7 @@ const ApplyApplicationPaymentPage = async ({ params }: IApplyApplicationPaymentP
   const access = await resolveApplyPageAccess(id, hdrs.get("cookie"));
   if (access.kind !== "granted") {
     return (
-      <ApplyAccessDenied
-        access={access}
-        returnPath={`/apply/applications/${encodeURIComponent(id)}/payment`}
-      />
+      <ApplyAccessDenied returnPath={`/apply/applications/${encodeURIComponent(id)}/payment`} />
     );
   }
   const row = access.row;

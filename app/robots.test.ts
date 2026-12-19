@@ -10,7 +10,13 @@ describe("private application robots", () => {
   it("disallows application urls in robots.txt and marks them noindex, nofollow", () => {
     const rules = robots().rules;
     const disallow = Array.isArray(rules) ? rules.flatMap((rule) => rule.disallow ?? []) : rules?.disallow;
-    expect(disallow).toEqual(expect.arrayContaining(["/admin/", "/apply/applications/"]));
+    expect(disallow).toEqual(
+      expect.arrayContaining([
+        "/admin/",
+        "/apply/applications/",
+        "/visa-processing/apply/applications/",
+      ]),
+    );
     expect(privateApplicationRobots).toEqual({ index: false, follow: false });
 
     const headers = read("next.config.ts");
@@ -41,9 +47,17 @@ describe("private application robots", () => {
       expect(src).not.toContain("notFound()");
     }
 
-    const probe = read("lib/applications/apply-page-access.ts");
-    expect(probe).toContain("select({ isGuest: application.isGuest })");
-    expect(probe).not.toMatch(/\.select\(\{[^}]*guestEmail/);
-    expect(probe).not.toMatch(/\.select\(\{[^}]*nationalityCode/);
+    const access = read("lib/applications/apply-page-access.ts");
+    const resolve = access.slice(access.indexOf("export const resolveApplyPageAccess"));
+    expect(resolve).toContain('kind: "recover"');
+    expect(resolve).not.toContain("isGuest");
+    expect(resolve).not.toContain("guestDraftExists");
+    const classifier = read("lib/applications/resume-session-mismatch.ts");
+    expect(classifier).not.toContain("not_found");
+    expect(classifier).not.toContain("sign_in");
+    expect(classifier).not.toContain("stale_resume");
+    const denied = read("components/apply/apply-access-denied.tsx");
+    expect(denied).not.toContain("notFound");
+    expect(denied).not.toContain("redirect");
   });
 });

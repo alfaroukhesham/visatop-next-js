@@ -1,12 +1,7 @@
 import type { FC } from "react";
-import { notFound, redirect } from "next/navigation";
 import { StaleResumeNotice } from "@/components/apply/stale-resume-notice";
-import type { TApplyPageAccess } from "@/lib/applications/apply-page-access";
-
-type TDeniedApplyAccess = Exclude<TApplyPageAccess, { kind: "granted" }>;
 
 interface IApplyAccessDeniedProps {
-  access: TDeniedApplyAccess;
   returnPath: string;
 }
 
@@ -25,16 +20,7 @@ export const safeApplicationReturnPath = (returnPath: string): string => {
   return returnPath;
 };
 
-export const ApplyAccessDenied: FC<IApplyAccessDeniedProps> = ({ access, returnPath }) => {
-  if (access.kind === "not_found") notFound();
-  const callback = safeApplicationReturnPath(returnPath);
-  if (access.kind === "sign_in") {
-    redirect(`/sign-in?callbackUrl=${encodeURIComponent(callback)}`);
-  }
-  return (
-    <StaleResumeNotice
-      reason={access.kind === "recover" ? "session" : "stale"}
-      returnPath={callback}
-    />
-  );
-};
+/** One recovery screen for every id the caller cannot open. */
+export const ApplyAccessDenied: FC<IApplyAccessDeniedProps> = ({ returnPath }) => (
+  <StaleResumeNotice reason="session" returnPath={safeApplicationReturnPath(returnPath)} />
+);

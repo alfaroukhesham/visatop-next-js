@@ -41,10 +41,7 @@ const ApplyApplicationPage = async ({ params, searchParams }: Props) => {
   const access = await resolveApplyPageAccess(id, hdrs.get("cookie"));
   if (access.kind !== "granted") {
     return (
-      <ApplyAccessDenied
-        access={access}
-        returnPath={`/apply/applications/${encodeURIComponent(id)}`}
-      />
+      <ApplyAccessDenied returnPath={`/apply/applications/${encodeURIComponent(id)}`} />
     );
   }
   const row = access.row;

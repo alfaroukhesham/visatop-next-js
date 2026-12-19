@@ -8,12 +8,8 @@ import { getEnglishCustomerMessages } from "@/lib/i18n/load-customer-catalog";
 import { ApplyAccessDenied, safeApplicationReturnPath } from "./apply-access-denied";
 
 const nav = vi.hoisted(() => ({
-  notFound: vi.fn(() => {
-    throw new Error("NEXT_NOT_FOUND");
-  }),
-  redirect: vi.fn((url: string) => {
-    throw new Error(`NEXT_REDIRECT:${url}`);
-  }),
+  notFound: vi.fn(),
+  redirect: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -30,6 +26,12 @@ const renderDenied = (ui: ReactNode) => {
   );
 };
 
+const visibleRecovery = () => ({
+  reason: screen.getByTestId("stale-resume-notice").getAttribute("data-reason"),
+  heading: screen.getByRole("heading").textContent,
+  body: screen.getByText(/without the saved session/).textContent,
+});
+
 describe("safeApplicationReturnPath", () => {
   it("keeps application paths and rejects off-site targets", () => {
     expect(safeApplicationReturnPath("/apply/applications/app-1/payment")).toBe(
@@ -43,11 +45,17 @@ describe("safeApplicationReturnPath", () => {
 });
 
 describe("ApplyAccessDenied", () => {
-  it("shows track and sign-in for a real application opened without its session", () => {
-    renderDenied(
-      <ApplyAccessDenied access={{ kind: "recover" }} returnPath="/apply/applications/app-1/payment" />,
+  it("shows the same track and sign-in screen for a known path and an unknown id", () => {
+    const first = renderDenied(
+      <ApplyAccessDenied returnPath="/apply/applications/app-1/payment" />,
     );
-    expect(screen.getByRole("heading", { name: "Resume or track your application" })).toBeInTheDocument();
+    const known = visibleRecovery();
+    expect(known).toEqual({
+      reason: "session",
+      heading: "Resume or track your application",
+      body: expect.stringMatching(/without the saved session/),
+    });
+    expect(screen.getByTestId("stale-resume-track")).toHaveAttribute("href", "/apply/track");
     expect(screen.getByTestId("stale-resume-sign-in")).toHaveAttribute(
       "href",
       "/sign-in?callbackUrl=%2Fapply%2Fapplications%2Fapp-1%2Fpayment",
@@ -55,28 +63,11 @@ describe("ApplyAccessDenied", () => {
     expect(screen.getByTestId("stale-resume-notice").textContent ?? "").not.toMatch(
       /passport|guest@|AED|paid/i,
     );
+    first.unmount();
+
+    renderDenied(<ApplyAccessDenied returnPath="/apply/applications/missing-id/submitted" />);
+    expect(visibleRecovery()).toEqual(known);
     expect(nav.notFound).not.toHaveBeenCalled();
     expect(nav.redirect).not.toHaveBeenCalled();
-  });
-
-  it("sends an account application without a session to sign-in", () => {
-    expect(() =>
-      renderDenied(
-        <ApplyAccessDenied
-          access={{ kind: "sign_in" }}
-          returnPath="/apply/applications/app-1/payment"
-        />,
-      ),
-    ).toThrow("NEXT_REDIRECT:/sign-in?callbackUrl=%2Fapply%2Fapplications%2Fapp-1%2Fpayment");
-    expect(nav.redirect).toHaveBeenCalledWith(
-      "/sign-in?callbackUrl=%2Fapply%2Fapplications%2Fapp-1%2Fpayment",
-    );
-  });
-
-  it("keeps an unknown id on the not-found path", () => {
-    expect(() =>
-      renderDenied(<ApplyAccessDenied access={{ kind: "not_found" }} returnPath="/apply/applications/missing" />),
-    ).toThrow("NEXT_NOT_FOUND");
-    expect(nav.notFound).toHaveBeenCalled();
   });
 });

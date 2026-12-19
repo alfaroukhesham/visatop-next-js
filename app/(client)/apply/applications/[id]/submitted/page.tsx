@@ -34,10 +34,7 @@ const SubmittedApplicationPage = async ({ params }: ISubmittedApplicationPagePro
   const access = await resolveApplyPageAccess(id, hdrs.get("cookie"));
   if (access.kind !== "granted") {
     return (
-      <ApplyAccessDenied
-        access={access}
-        returnPath={`/apply/applications/${encodeURIComponent(id)}/submitted`}
-      />
+      <ApplyAccessDenied returnPath={`/apply/applications/${encodeURIComponent(id)}/submitted`} />
     );
   }
   const row = access.row;
