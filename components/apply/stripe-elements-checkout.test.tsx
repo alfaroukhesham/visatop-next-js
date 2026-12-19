@@ -17,7 +17,10 @@ const harness = vi.hoisted(() => ({
   validateElements: vi.fn(),
   loadStripe: vi.fn<(publishableKey: string, options?: { locale?: string }) => Promise<Record<string, never>>>(),
   providerOptions: null as { clientSecret?: string } | null,
-  expressOptions: null as { buttonHeight?: number } | null,
+  expressOptions: null as {
+    buttonHeight?: number;
+    paymentMethods?: { applePay?: string; googlePay?: string; link?: string };
+  } | null,
   mounts: 0,
   wallets: {
     amazonPay: false,
@@ -67,7 +70,10 @@ vi.mock("@stripe/react-stripe-js/checkout", () => ({
       elementType: "expressCheckout";
       availablePaymentMethods: typeof harness.wallets;
     }) => void;
-    options?: { buttonHeight?: number };
+    options?: {
+      buttonHeight?: number;
+      paymentMethods?: { applePay?: string; googlePay?: string; link?: string };
+    };
   }) => {
     const mountId = useRef(0);
     if (mountId.current === 0) {
@@ -217,13 +223,28 @@ describe("StripeSessionChoice", () => {
     expect(harness.providerOptions).toEqual({ clientSecret: "cs_test" });
   });
 
+  it("shows Apple Pay and Google Pay whenever Stripe allows them, and keeps Link on auto", () => {
+    renderSession();
+    expect(harness.expressOptions).toEqual({
+      buttonHeight: 44,
+      paymentMethods: {
+        applePay: "always",
+        googlePay: "always",
+        link: "auto",
+      },
+    });
+  });
+
   it("mounts Express Checkout Link before the provider is locked and keeps Ziina selectable", async () => {
     const user = userEvent.setup();
     renderSession();
     const link = screen.getByTestId("stripe-link-element");
     expect(link).toHaveTextContent("Link");
     expect(screen.getByTestId("stripe-express-checkout")).toContainElement(link);
-    expect(harness.expressOptions).toEqual({ buttonHeight: 44 });
+    expect(harness.expressOptions).toEqual({
+      buttonHeight: 44,
+      paymentMethods: { applePay: "always", googlePay: "always", link: "auto" },
+    });
     expect(screen.getByTestId("stripe-link-element")).toHaveAttribute("data-mount", "2");
     expect(screen.getByTestId("stripe-express-frame")).toHaveStyle({ minHeight: "44px" });
     expect(screen.getByRole("heading", { name: "Express checkout" })).toBeInTheDocument();
