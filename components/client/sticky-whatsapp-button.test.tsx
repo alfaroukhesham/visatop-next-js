@@ -139,13 +139,31 @@ describe("StickyWhatsAppButton", () => {
 
   it("hides the corner WhatsApp button on the payment step only at 1024px and below", () => {
     const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
-    const mobileAt = css.indexOf("@media (max-width: 1024px)");
+    const mobileAt = css.indexOf("@media (max-width: 1024px) {");
+    const open = css.indexOf("{", mobileAt);
+    let depth = 0;
+    let close = -1;
+    for (let index = open; index < css.length; index += 1) {
+      if (css[index] === "{") depth += 1;
+      else if (css[index] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          close = index;
+          break;
+        }
+      }
+    }
     const desktopAt = css.indexOf("@media (min-width: 1025px)");
-    const ruleAt = css.indexOf(
-      "html:has(#draft-payment-section) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked])",
-    );
-    expect(ruleAt).toBeGreaterThan(mobileAt);
-    expect(ruleAt).toBeLessThan(desktopAt);
+    const rule = "html:has(#draft-payment-section) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked])";
+    const ruleAt = css.indexOf(rule);
+    expect(open).toBeGreaterThan(-1);
+    expect(close).toBeGreaterThan(ruleAt);
+    expect(ruleAt).toBeGreaterThan(open);
+    expect(close).toBeLessThan(desktopAt);
     expect(css.slice(ruleAt, css.indexOf("}", ruleAt))).toMatch(/display:\s*none/);
+    const inlineAt = css.indexOf("[data-whatsapp-inline]");
+    const desktopOpen = css.indexOf("{", desktopAt);
+    expect(inlineAt).toBeGreaterThan(desktopOpen);
+    expect(css.slice(inlineAt, css.indexOf("}", inlineAt))).toMatch(/display:\s*none/);
   });
 });

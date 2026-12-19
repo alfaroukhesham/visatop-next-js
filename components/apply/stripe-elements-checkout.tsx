@@ -16,6 +16,7 @@ import {
   type StripeCheckoutExpressCheckoutElementOptions,
   type StripeCheckoutPaymentElementOptions,
   type StripeExpressCheckoutElementConfirmEvent,
+  type StripeExpressCheckoutElementReadyEvent,
   type StripePaymentElementChangeEvent,
 } from "@stripe/stripe-js";
 import {
@@ -57,9 +58,14 @@ const readFrameSize = (frame: HTMLIFrameElement): { width: number; height: numbe
   const box = frame.getBoundingClientRect();
   const styledWidth = Number.parseFloat(frame.style.width);
   const styledHeight = Number.parseFloat(frame.style.height);
+  const styledMinHeight = Number.parseFloat(frame.style.minHeight);
+  const heightFromStyle = Math.max(
+    Number.isFinite(styledHeight) ? styledHeight : 0,
+    Number.isFinite(styledMinHeight) ? styledMinHeight : 0,
+  );
   return {
     width: box.width > 0 ? box.width : Number.isFinite(styledWidth) ? styledWidth : 0,
-    height: box.height > 0 ? box.height : Number.isFinite(styledHeight) ? styledHeight : 0,
+    height: box.height > 0 ? box.height : heightFromStyle,
   };
 };
 
@@ -71,8 +77,21 @@ const ensureButtonHeight = (node: HTMLElement) => {
   node.style.minHeight = `${EXPRESS_BUTTON_PX}px`;
 };
 
+const hasExpressWallet = (methods: StripeExpressCheckoutElementReadyEvent["availablePaymentMethods"]) =>
+  Boolean(methods && Object.values(methods).some(Boolean));
+
+const hostHasCollapsedExpressFrame = (host: HTMLElement | null) => {
+  if (!host) return false;
+  for (const frame of host.querySelectorAll("iframe")) {
+    const { width, height } = readFrameSize(frame);
+    if (width >= 8 && height > 0 && height < 40) return true;
+  }
+  return false;
+};
+
 /** A visible Express Checkout iframe under 40px is Stripe's collapsed placeholder, not an empty wallet row. */
-const expandCollapsedExpressFrame = (host: HTMLElement) => {
+const expandCollapsedExpressFrame = (host: HTMLElement, walletsAvailable: boolean) => {
+  if (!walletsAvailable) return;
   for (const frame of host.querySelectorAll("iframe")) {
     const { width, height } = readFrameSize(frame);
     if (width < 8 || height <= 0 || height >= 40) continue;
@@ -133,14 +152,42 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
   const linkCanCharge = useExpressChargeAllowed();
   const linkCanChargeRef = useRef(linkCanCharge);
   const hostRef = useRef<HTMLDivElement>(null);
+  const walletsAvailableRef = useRef(false);
   const [chargeGate, setChargeGate] = useState(linkCanCharge);
   const [mountKey, setMountKey] = useState(0);
-  // Continue payment mounts Link while the charge gate is still inert (paying).
-  // Stripe then leaves the iframe at its 8px placeholder. Remount when the gate opens.
-  if (linkCanCharge !== chargeGate) {
-    setChargeGate(linkCanCharge);
-    if (linkCanCharge) setMountKey((key) => key + 1);
+  const [sawMount, setSawMount] = useState(false);
+  const [mountedWhileClosed, setMountedWhileClosed] = useState(false);
+  const [frameCollapsed, setFrameCollapsed] = useState(false);
+  const elementMounted = checkoutState.type === "success";
+  // Continue payment mounts Link while the charge gate is still inert. Remember that
+  // mount, and replace it once when the gate opens. A later close/open (Ziina, a failed
+  // confirm) keeps the element that Stripe already measured.
+  if (!elementMounted) {
+    if (sawMount) setSawMount(false);
+    if (mountedWhileClosed) setMountedWhileClosed(false);
+    if (frameCollapsed) setFrameCollapsed(false);
+  } else if (!sawMount) {
+    setSawMount(true);
+    setMountedWhileClosed(!linkCanCharge);
   }
+  if (linkCanCharge !== chargeGate) {
+    const remount = linkCanCharge && (mountedWhileClosed || frameCollapsed);
+    setChargeGate(linkCanCharge);
+    if (remount) {
+      setMountedWhileClosed(false);
+      setMountKey((key) => key + 1);
+    }
+  }
+
+  const onExpressReady = useCallback((event: StripeExpressCheckoutElementReadyEvent) => {
+    const walletsAvailable = hasExpressWallet(event.availablePaymentMethods);
+    walletsAvailableRef.current = walletsAvailable;
+    const host = hostRef.current;
+    if (!host) return;
+    expandCollapsedExpressFrame(host, walletsAvailable);
+    const collapsed = hostHasCollapsedExpressFrame(host);
+    setFrameCollapsed((current) => (current === collapsed ? current : collapsed));
+  }, []);
 
   useLayoutEffect(() => {
     linkCanChargeRef.current = linkCanCharge;
@@ -149,7 +196,7 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
   useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host || checkoutState.type !== "success") return;
-    const fix = () => expandCollapsedExpressFrame(host);
+    const fix = () => expandCollapsedExpressFrame(host, walletsAvailableRef.current);
     fix();
     const observer = new MutationObserver(fix);
     observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
@@ -211,6 +258,7 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
         <ExpressCheckoutElement
           key={mountKey}
           options={STRIPE_EXPRESS_CHECKOUT_OPTIONS}
+          onReady={onExpressReady}
           onConfirm={(event) => void confirmExpress(event)}
         />
       ) : null}

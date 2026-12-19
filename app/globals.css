@@ -592,6 +592,11 @@ html:has([data-fincra-payment-panel]) a[data-whatsapp-fab] {
     display: none;
   }
 
+  /* The corner button stays on desktop. This in-flow link is the <=1024px replacement. */
+  [data-whatsapp-inline] {
+    display: none;
+  }
+
   /* AR documents: Previous sits on the physical right, under the corner FAB. */
   html[dir="rtl"] [data-apply-documents-actions] {
     padding-right: calc(3.5rem + 1.5rem - 1rem + 0.25rem);
