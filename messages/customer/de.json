@@ -359,6 +359,8 @@
     "placeOrder": "Bestellung aufgeben",
     "back": "Zurück",
     "secureCardLine": "Zahlen Sie sicher mit Ihrer Karte. Alle Transaktionen sind verschlüsselt.",
+    "secureZiinaLine": "Zahlen Sie sicher mit Ziina. Alle Transaktionen sind verschlüsselt.",
+    "cardDetailsRequired": "Geben Sie Ihre Kartendaten ein, um die Bestellung aufzugeben.",
     "stripeFormPending": "Das sichere Kartenformular öffnet sich hier auf dieser Seite, wenn Sie die Bestellung aufgeben.",
     "ziinaFormPending": "Ziina öffnet sich hier auf dieser Seite, wenn Sie die Bestellung aufgeben.",
     "resumeHint": "Ihr Antrag ist gespeichert. Die Zahlung öffnet sich auf dieser Seite erst, wenn Sie fortfahren.",

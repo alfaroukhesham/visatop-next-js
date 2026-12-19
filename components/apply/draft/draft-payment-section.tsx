@@ -287,7 +287,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         checked={termsAccepted}
         onCheckedChange={(next) => {
           onTermsAcceptedChange(next);
-          if (next) onTermsError(null);
+          onTermsError(next ? null : t("checkout.errors.termsRequired"));
         }}
         error={termsError}
         errorKey={termsErrorNonce}
@@ -391,6 +391,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       }
       throw new Error(checkoutErrorToUserMessage(envelope.error, t));
     } catch (err: unknown) {
+      if (selection.provider === "stripe") preparedSessionKey.current = null;
       checkout.onError(err instanceof Error ? err.message : t("checkout.errors.failedDot"));
     } finally {
       placeInFlight.current = false;
@@ -474,8 +475,11 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       />
     ) : null,
     onBack: backFromChoice,
+    hidePlaceOrder: Boolean(fincraInline) || Boolean(fincraHostedUrl),
     onSelectionChange: (selection: TPaymentChoiceSelection) => {
-      setPickedChoice(selection);
+      setPickedChoice((current) =>
+        current?.provider === selection.provider && current.currency === selection.currency ? current : selection,
+      );
       onPaymentCurrencyChange?.(selection.currency);
     },
   };

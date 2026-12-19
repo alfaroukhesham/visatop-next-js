@@ -359,6 +359,8 @@
     "placeOrder": "Ilagay ang order",
     "back": "Bumalik",
     "secureCardLine": "Magbayad nang ligtas gamit ang card. Naka-encrypt ang lahat ng transaksyon.",
+    "secureZiinaLine": "Magbayad nang ligtas gamit ang Ziina. Naka-encrypt ang lahat ng transaksyon.",
+    "cardDetailsRequired": "Ilagay ang detalye ng card para mag-order.",
     "stripeFormPending": "Bubukas dito sa pahinang ito ang ligtas na form ng card kapag inilagay mo ang order.",
     "ziinaFormPending": "Bubukas dito sa pahinang ito ang Ziina kapag inilagay mo ang order.",
     "resumeHint": "Naka-save ang aplikasyon. Bubukas ang bayad sa pahinang ito kapag nagpatuloy ka.",

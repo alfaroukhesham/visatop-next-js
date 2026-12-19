@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -10,12 +11,18 @@ import {
   type FC,
   type ReactNode,
 } from "react";
-import { loadStripe, type StripeExpressCheckoutElementConfirmEvent } from "@stripe/stripe-js";
+import {
+  loadStripe,
+  type StripeCheckoutPaymentElementOptions,
+  type StripeExpressCheckoutElementConfirmEvent,
+  type StripePaymentElementChangeEvent,
+} from "@stripe/stripe-js";
 import {
   CheckoutElementsProvider,
   ExpressCheckoutElement,
   PaymentElement,
   useCheckoutElements,
+  type StripeUseCheckoutElementsResult,
 } from "@stripe/react-stripe-js/checkout";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
 import {
@@ -30,14 +37,21 @@ interface IStripeElementsCheckoutProps {
   children: ReactNode;
 }
 
+/** Stable identity so CheckoutElementsProvider does not re-run init on every parent render. */
+const checkoutOptions = (clientSecret: string) => ({ clientSecret });
+
+/** Stable identity so the Payment Element mount effect does not see a fresh `{}` each render. */
+const STRIPE_PAYMENT_ELEMENT_OPTIONS: StripeCheckoutPaymentElementOptions = {};
+
 export const StripeElementsCheckout: FC<IStripeElementsCheckoutProps> = ({
   publishableKey,
   clientSecret,
   children,
 }) => {
   const stripePromise = useMemo(() => loadStripe(publishableKey), [publishableKey]);
+  const options = useMemo(() => checkoutOptions(clientSecret), [clientSecret]);
   return (
-    <CheckoutElementsProvider stripe={stripePromise} options={{ clientSecret }}>
+    <CheckoutElementsProvider stripe={stripePromise} options={options}>
       {children}
     </CheckoutElementsProvider>
   );
@@ -134,16 +148,49 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
   );
 };
 
-export const StripePaymentElementSlot: FC = () => {
-  const checkoutState = useCheckoutElements();
-  if (checkoutState.type !== "success") {
-    return <div className="min-h-24 w-full min-w-0" data-testid="stripe-payment-element" />;
-  }
+interface IStripePaymentElementSlotProps {
+  onCardCompleteChange: (complete: boolean) => void;
+}
+
+export const StripePaymentElementSlot: FC<IStripePaymentElementSlotProps> = ({ onCardCompleteChange }) => {
+  const onCardCompleteChangeRef = useRef(onCardCompleteChange);
+  useLayoutEffect(() => {
+    onCardCompleteChangeRef.current = onCardCompleteChange;
+  }, [onCardCompleteChange]);
+  const onChange = useCallback((event: StripePaymentElementChangeEvent) => {
+    onCardCompleteChangeRef.current(event.complete);
+  }, []);
+  useLayoutEffect(() => {
+    return () => {
+      onCardCompleteChangeRef.current(false);
+    };
+  }, []);
   return (
     <div className="min-h-24 w-full min-w-0" data-testid="stripe-payment-element">
-      <PaymentElement />
+      <PaymentElement options={STRIPE_PAYMENT_ELEMENT_OPTIONS} onChange={onChange} />
     </div>
   );
+};
+
+type TStripePhase = "loading" | "success" | "error";
+
+/** Writes the latest checkout snapshot without re-rendering the payment card on every session change. */
+const CheckoutSnapshotWriter: FC<{
+  snapshotRef: { current: StripeUseCheckoutElementsResult };
+  onPhase: (phase: TStripePhase, message: string | null) => void;
+}> = ({ snapshotRef, onPhase }) => {
+  const checkoutState = useCheckoutElements();
+  const onPhaseRef = useRef(onPhase);
+  useLayoutEffect(() => {
+    onPhaseRef.current = onPhase;
+  }, [onPhase]);
+  const phase = checkoutState.type;
+  const message = checkoutState.type === "error" ? checkoutState.error.message : null;
+  useLayoutEffect(() => {
+    snapshotRef.current = checkoutState;
+    onPhaseRef.current(phase, message);
+  }, [checkoutState, message, phase, snapshotRef]);
+  return null;
 };
 
 type TChoiceProps = Omit<
@@ -164,19 +211,28 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
   ...rest
 }) => {
   const t = useCustomerT();
-  const checkoutState = useCheckoutElements();
-  const checkoutRef = useRef(checkoutState);
+  const checkoutRef = useRef<StripeUseCheckoutElementsResult>({ type: "loading" });
   const onErrorRef = useRef(onError);
   const onBackRef = useRef(rest.onBack);
+  const cardCompleteRef = useRef(false);
   const chargeRef = useRef(false);
   const [chargePending, setChargePending] = useState(false);
-  const loadError = checkoutState.type === "error" ? checkoutState.error.message : null;
+  const [stripePhase, setStripePhase] = useState<TStripePhase>("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    checkoutRef.current = checkoutState;
+  useLayoutEffect(() => {
     onErrorRef.current = onError;
     onBackRef.current = rest.onBack;
-  }, [checkoutState, onError, rest.onBack]);
+  }, [onError, rest.onBack]);
+
+  const onPhase = useCallback((phase: TStripePhase, message: string | null) => {
+    setStripePhase((current) => (current === phase ? current : phase));
+    setLoadError((current) => (current === message ? current : message));
+  }, []);
+
+  const onCardCompleteChange = useCallback((complete: boolean) => {
+    cardCompleteRef.current = complete;
+  }, []);
 
   useEffect(() => {
     if (loadError) onErrorRef.current(loadError);
@@ -202,6 +258,7 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
       onOtherProvider(selection);
       return;
     }
+    if (stripePhase !== "success") return;
     if (!startCharge()) return;
     void (async () => {
       const current = checkoutRef.current;
@@ -211,6 +268,14 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
         return;
       }
       try {
+        // Always validate first. A remounted Payment Element can leave cardCompleteRef stale,
+        // and confirm({ redirect: "always" }) leaves the page when the card is empty.
+        const validation = await current.checkout.validateElements();
+        if (validation.type === "error") {
+          endCharge();
+          onError(t("payment.cardDetailsRequired"));
+          return;
+        }
         const result = await current.checkout.confirm({ redirect: "always" });
         if (result.type === "error") {
           endCharge();
@@ -224,25 +289,35 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
   };
 
   return (
-    <PaymentProviderChoice
-      {...rest}
-      paying={checkoutState.type === "loading"}
-      confirming={Boolean(rest.confirming) || chargePending}
-      expressCheckout={
-        <StripeExpressCheckoutSlot
-          onError={onError}
-          termsAccepted={rest.termsAccepted}
-          onTermsRejected={() => rest.onTermsError(t("checkout.errors.termsRequired"))}
-          onChargeStart={startCharge}
-          onChargeEnd={endCharge}
-        />
-      }
-      stripeForm={<StripePaymentElementSlot />}
-      onPlaceOrder={place}
-      onBack={() => {
-        if (chargeRef.current) return;
-        onBackRef.current();
-      }}
-    />
+    <>
+      <CheckoutSnapshotWriter snapshotRef={checkoutRef} onPhase={onPhase} />
+      <PaymentProviderChoice
+        {...rest}
+        paying={stripePhase === "loading"}
+        confirming={Boolean(rest.confirming) || chargePending}
+        stripeCheckout={stripePhase === "success" ? "ready" : "loading"}
+        expressCheckout={
+          <StripeExpressCheckoutSlot
+            onError={onError}
+            termsAccepted={rest.termsAccepted}
+            onTermsRejected={() => rest.onTermsError(t("checkout.errors.termsRequired"))}
+            onChargeStart={startCharge}
+            onChargeEnd={endCharge}
+          />
+        }
+        stripeForm={
+          stripePhase === "success" ? (
+            <StripePaymentElementSlot onCardCompleteChange={onCardCompleteChange} />
+          ) : (
+            <div className="min-h-24 w-full min-w-0" data-testid="stripe-payment-element" />
+          )
+        }
+        onPlaceOrder={place}
+        onBack={() => {
+          if (chargeRef.current) return;
+          onBackRef.current();
+        }}
+      />
+    </>
   );
 };

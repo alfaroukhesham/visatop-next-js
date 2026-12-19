@@ -179,6 +179,7 @@ describe("ApplicationPaymentPanel resume", () => {
     expect(screen.getByText("payment.resumeHint")).toBeInTheDocument();
     expect(screen.queryByTestId("stripe-embedded-checkout")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "payment.continuePayment" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toBeChecked();
   });
 
   it("shows a restored Ziina checkout on the Ziina row when payment choices are present", async () => {

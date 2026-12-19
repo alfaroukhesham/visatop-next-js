@@ -14,8 +14,10 @@ type TExpressConfirm = (event: { paymentFailed: (payload?: { reason?: string }) 
 
 const harness = vi.hoisted(() => ({
   confirm: vi.fn(),
+  validateElements: vi.fn(),
   state: "success" as "success" | "loading" | "error",
   onConfirm: null as TExpressConfirm | null,
+  onCardChange: null as ((event: { complete: boolean }) => void) | null,
 }));
 
 vi.mock("@stripe/react-stripe-js/checkout", () => ({
@@ -32,11 +34,17 @@ vi.mock("@stripe/react-stripe-js/checkout", () => ({
       </button>
     );
   },
-  PaymentElement: () => <div data-testid="stripe-card-element" />,
+  PaymentElement: ({ onChange }: { onChange?: (event: { complete: boolean }) => void }) => {
+    harness.onCardChange = onChange ?? null;
+    return <div data-testid="stripe-card-element" />;
+  },
   useCheckoutElements: () => {
     if (harness.state === "loading") return { type: "loading" as const };
     if (harness.state === "error") return { type: "error" as const, error: { message: "Stripe failed to load" } };
-    return { type: "success" as const, checkout: { confirm: harness.confirm } };
+    return {
+      type: "success" as const,
+      checkout: { confirm: harness.confirm, validateElements: harness.validateElements },
+    };
   },
 }));
 
@@ -105,8 +113,10 @@ describe("StripeSessionChoice", () => {
   afterEach(() => {
     cleanup();
     harness.confirm.mockReset();
+    harness.validateElements.mockReset();
     harness.state = "success";
     harness.onConfirm = null;
+    harness.onCardChange = null;
   });
 
   it("mounts Express Checkout Link before the provider is locked and keeps Ziina selectable", async () => {
@@ -195,6 +205,47 @@ describe("StripeSessionChoice", () => {
     expect(paymentFailed).toHaveBeenCalledWith({ reason: "fail" });
   });
 
+  it("asks Stripe to highlight an incomplete card and stays on the page", async () => {
+    const user = userEvent.setup();
+    const onError = vi.fn();
+    harness.validateElements.mockResolvedValue({
+      type: "error",
+      error: { message: "Your card number is incomplete.", code: "validation_error", validation_errors: [] },
+    });
+    renderSession({ onError });
+    const place = screen.getByRole("button", { name: "Place order" });
+    const form = place.closest("form");
+    const submitted = vi.fn((event: Event) => event.preventDefault());
+    form?.addEventListener("submit", submitted);
+    await user.click(place);
+    expect(submitted).not.toHaveBeenCalled();
+    expect(harness.validateElements).toHaveBeenCalledTimes(1);
+    expect(harness.confirm).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith("Enter your card details to place the order.");
+    expect(place).toBeEnabled();
+  });
+
+  it("does not confirm a remounted empty card that previously reported complete", async () => {
+    const user = userEvent.setup();
+    const onError = vi.fn();
+    harness.validateElements.mockResolvedValue({
+      type: "error",
+      error: { message: "Your card number is incomplete.", code: "validation_error", validation_errors: [] },
+    });
+    renderSession({ onError });
+    act(() => {
+      harness.onCardChange?.({ complete: true });
+    });
+    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
+    expect(screen.queryByTestId("stripe-card-element")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ }));
+    expect(screen.getByTestId("stripe-card-element")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Place order" }));
+    expect(harness.validateElements).toHaveBeenCalledTimes(1);
+    expect(harness.confirm).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith("Enter your card details to place the order.");
+  });
+
   it("disables Place order and Back for the whole confirm and ignores a second click", async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();
@@ -205,10 +256,15 @@ describe("StripeSessionChoice", () => {
           resolveConfirm = resolve;
         }),
     );
+    harness.validateElements.mockResolvedValue({ type: "success" });
     renderSession({ onBack });
+    act(() => {
+      harness.onCardChange?.({ complete: true });
+    });
     const place = screen.getByRole("button", { name: "Place order" });
     const back = screen.getByRole("button", { name: "Back" });
     await user.click(place);
+    expect(harness.validateElements).toHaveBeenCalledTimes(1);
     expect(harness.confirm).toHaveBeenCalledTimes(1);
     expect(harness.confirm).toHaveBeenCalledWith({ redirect: "always" });
     expect(place).toBeDisabled();

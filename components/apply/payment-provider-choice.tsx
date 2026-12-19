@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
   type FC,
+  type FormEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { ClientButton } from "@/components/client/client-button";
@@ -49,6 +51,13 @@ interface IPaymentProviderChoiceProps {
   expressCheckout?: ReactNode;
   stripeForm?: ReactNode;
   ziinaForm?: ReactNode;
+  /**
+   * Stripe card form readiness. "loading" disables Place order.
+   * With no card element mounted, Place order stays available so a failed session start can be retried.
+   */
+  stripeCheckout?: "loading" | "ready";
+  /** A provider frame (Ziina, Fincra) is already collecting payment. */
+  hidePlaceOrder?: boolean;
   onPlaceOrder: (selection: TPaymentChoiceSelection) => void;
   onBack: () => void;
   onSelectionChange?: (selection: TPaymentChoiceSelection) => void;
@@ -97,6 +106,8 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   expressCheckout = null,
   stripeForm = null,
   ziinaForm = null,
+  stripeCheckout,
+  hidePlaceOrder = false,
   onPlaceOrder,
   onBack,
   onSelectionChange,
@@ -117,19 +128,31 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
     (activeProvider === "stripe" && sessionCurrency ? sessionCurrency : currency);
   const resumeStripe = resume && activeProvider === "stripe" && !stripeForm;
   const onSelectionChangeRef = useRef(onSelectionChange);
+  const displayCurrencyRef = useRef(displayCurrency);
+  const publishedSelectionRef = useRef<TPaymentChoiceSelection | null>(null);
 
   useEffect(() => {
     onSelectionChangeRef.current = onSelectionChange;
   }, [onSelectionChange]);
 
   useLayoutEffect(() => {
-    onSelectionChangeRef.current?.({ provider: activeProvider, currency: activeCurrency });
+    displayCurrencyRef.current = displayCurrency;
+  }, [displayCurrency]);
+
+  useLayoutEffect(() => {
+    const next = { provider: activeProvider, currency: activeCurrency };
+    const published = publishedSelectionRef.current;
+    if (!published || published.provider !== next.provider || published.currency !== next.currency) {
+      publishedSelectionRef.current = next;
+      onSelectionChangeRef.current?.(next);
+    }
     const quoted =
       choices
         .find((item) => item.provider === activeProvider)
         ?.currencies.find((item) => item.code === activeCurrency)?.amountMinor ?? null;
-    displayCurrency?.setCurrency(activeCurrency);
-    displayCurrency?.setTotal(
+    const display = displayCurrencyRef.current;
+    display?.setCurrency(activeCurrency);
+    display?.setTotal(
       quoted
         ? {
             currency: activeCurrency,
@@ -137,7 +160,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
           }
         : null,
     );
-  }, [activeProvider, activeCurrency, choices, displayCurrency, locale]);
+  }, [activeProvider, activeCurrency, choices, locale]);
 
   const stripeChoice = choices.find((choice) => choice.provider === "stripe") ?? null;
   const selected = choices.find((choice) => choice.provider === activeProvider) ?? initial;
@@ -159,13 +182,25 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
     }
   };
 
-  const place = () => {
-    if (busy || !selected) return;
+  const placeOrderHidden = hidePlaceOrder || (activeProvider === "ziina" && Boolean(ziinaForm));
+  const placeOrderDisabled =
+    busy ||
+    (activeProvider === "stripe" &&
+      !resumeStripe &&
+      (stripeCheckout === "loading" || (Boolean(stripeForm) && stripeCheckout !== "ready")));
+
+  const place = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    if (placeOrderDisabled || placeOrderHidden || !selected) return;
     if (!termsAccepted) {
       onTermsError(t("checkout.errors.termsRequired"));
       return;
     }
     onPlaceOrder({ provider: selected.provider, currency: activeCurrency });
+  };
+
+  const blockNativeSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
   };
 
   const back = () => {
@@ -326,12 +361,12 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
         checked={termsAccepted}
         onCheckedChange={(next) => {
           onTermsAcceptedChange(next);
-          if (next) onTermsError(null);
+          onTermsError(next ? null : t("checkout.errors.termsRequired"));
         }}
         error={termsError}
       />
 
-      <div className="flex flex-col gap-3">
+      <form className="flex flex-col gap-3" onSubmit={blockNativeSubmit}>
         <ClientButton
           type="button"
           brand="white"
@@ -342,17 +377,21 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
         >
           {t("payment.back")}
         </ClientButton>
-        <ClientButton
-          type="button"
-          brand="cta"
-          className="w-full min-w-0"
-          disabled={busy}
-          onClick={place}
-        >
-          {resumeStripe ? t("payment.continuePayment") : t("payment.placeOrder")}
-        </ClientButton>
-      </div>
-      <p className="text-muted-foreground text-center text-xs">{t("payment.secureCardLine")}</p>
+        {placeOrderHidden ? null : (
+          <ClientButton
+            type="button"
+            brand="cta"
+            className="w-full min-w-0"
+            disabled={placeOrderDisabled}
+            onClick={place}
+          >
+            {resumeStripe ? t("payment.continuePayment") : t("payment.placeOrder")}
+          </ClientButton>
+        )}
+      </form>
+      <p className="text-muted-foreground text-center text-xs">
+        {activeProvider === "ziina" ? t("payment.secureZiinaLine") : t("payment.secureCardLine")}
+      </p>
     </section>
   );
 };
