@@ -554,6 +554,11 @@ html:has([data-fincra-payment-panel]) a[data-whatsapp-fab] {
   html:has([data-apply-sticky-total]) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked]) {
     bottom: calc(var(--apply-sticky-cta-height, calc(8.5rem + env(safe-area-inset-bottom, 0px))) + 1rem) !important;
   }
+
+  /* The corner button sits on the Stripe card fields. Desktop keeps the corner control. */
+  html:has(#draft-payment-section) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked]) {
+    display: none;
+  }
 }
 
 /* Phone landscape only. Portrait and 1024x768 stay on the column rules above. */
@@ -584,6 +589,11 @@ html:has([data-fincra-payment-panel]) a[data-whatsapp-fab] {
 
 @media (min-width: 1025px) {
   [data-apply-sticky-cta-portal] {
+    display: none;
+  }
+
+  /* The corner button stays on desktop. This in-flow link is the <=1024px replacement. */
+  [data-whatsapp-inline] {
     display: none;
   }
 

@@ -462,6 +462,10 @@ describe("DraftPaymentSection terms error", () => {
       );
     };
     render(<SessionHarness />);
+    expect(document.querySelector("#draft-payment-section [data-whatsapp-inline] a")).toHaveAttribute(
+      "href",
+      expect.stringContaining("wa.me"),
+    );
     expect(screen.queryByTestId("stripe-link-element")).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
     await user.click(screen.getByRole("checkbox"));

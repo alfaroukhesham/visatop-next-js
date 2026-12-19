@@ -1,12 +1,12 @@
 /** @vitest-environment jsdom */
 
-import type { FC, ReactNode } from "react";
+import { useLayoutEffect, useRef, type FC, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CustomerI18nProvider } from "@/components/client/customer-i18n-provider";
 import { PaymentDisplayCurrencyProvider, usePaymentDisplayCurrency } from "@/components/apply/payment-display-currency";
-import { StripeSessionChoice } from "@/components/apply/stripe-elements-checkout";
+import { StripeElementsCheckout, StripeSessionChoice } from "@/components/apply/stripe-elements-checkout";
 import { getCustomerI18nBundle } from "@/lib/i18n/load-customer-catalog";
 import type { TPublicPaymentChoice } from "@/lib/applications/public-application";
 
@@ -15,22 +15,84 @@ type TExpressConfirm = (event: { paymentFailed: (payload?: { reason?: string }) 
 const harness = vi.hoisted(() => ({
   confirm: vi.fn(),
   validateElements: vi.fn(),
+  loadStripe: vi.fn<(publishableKey: string, options?: { locale?: string }) => Promise<Record<string, never>>>(),
+  providerOptions: null as { clientSecret?: string } | null,
+  expressOptions: null as { buttonHeight?: number } | null,
+  mounts: 0,
+  wallets: {
+    amazonPay: false,
+    applePay: false,
+    googlePay: false,
+    link: true,
+    paypal: false,
+    klarna: false,
+  } as
+    | {
+        amazonPay: boolean;
+        applePay: boolean;
+        googlePay: boolean;
+        link: boolean;
+        paypal: boolean;
+        klarna: boolean;
+      }
+    | undefined,
   state: "success" as "success" | "loading" | "error",
   onConfirm: null as TExpressConfirm | null,
   onCardChange: null as ((event: { complete: boolean }) => void) | null,
 }));
 
+vi.mock("@stripe/stripe-js", () => ({
+  loadStripe: (publishableKey: string, options?: { locale?: string }) =>
+    harness.loadStripe(publishableKey, options),
+}));
+
 vi.mock("@stripe/react-stripe-js/checkout", () => ({
-  CheckoutElementsProvider: ({ children }: { children: ReactNode }) => children,
-  ExpressCheckoutElement: ({ onConfirm }: { onConfirm?: TExpressConfirm }) => {
+  CheckoutElementsProvider: ({
+    children,
+    options,
+  }: {
+    children: ReactNode;
+    options?: { clientSecret?: string };
+  }) => {
+    harness.providerOptions = options ?? null;
+    return children;
+  },
+  ExpressCheckoutElement: ({
+    onConfirm,
+    onReady,
+    options,
+  }: {
+    onConfirm?: TExpressConfirm;
+    onReady?: (event: {
+      elementType: "expressCheckout";
+      availablePaymentMethods: typeof harness.wallets;
+    }) => void;
+    options?: { buttonHeight?: number };
+  }) => {
+    const mountId = useRef(0);
+    if (mountId.current === 0) {
+      harness.mounts += 1;
+      mountId.current = harness.mounts;
+    }
     harness.onConfirm = onConfirm ?? null;
+    harness.expressOptions = options ?? null;
+    useLayoutEffect(() => {
+      onReady?.({ elementType: "expressCheckout", availablePaymentMethods: harness.wallets });
+    }, [onReady]);
     return (
       <button
         type="button"
         data-testid="stripe-link-element"
+        data-mount={mountId.current}
         onClick={() => onConfirm?.({ paymentFailed: vi.fn() })}
       >
         Link
+        <iframe
+          title="Link"
+          sandbox=""
+          data-testid="stripe-express-frame"
+          style={{ height: "8px", width: "320px" }}
+        />
       </button>
     );
   },
@@ -117,6 +179,42 @@ describe("StripeSessionChoice", () => {
     harness.state = "success";
     harness.onConfirm = null;
     harness.onCardChange = null;
+    harness.providerOptions = null;
+    harness.expressOptions = null;
+    harness.mounts = 0;
+    harness.wallets = {
+      amazonPay: false,
+      applePay: false,
+      googlePay: false,
+      link: true,
+      paypal: false,
+      klarna: false,
+    };
+    harness.loadStripe.mockClear();
+  });
+
+  it("passes the active page locale into Stripe Elements", () => {
+    const bundle = getCustomerI18nBundle("ar");
+    render(
+      <CustomerI18nProvider locale="ar" messages={bundle.messages} fallback={bundle.fallback}>
+        <StripeElementsCheckout publishableKey="pk_test" clientSecret="cs_test">
+          <div>Checkout</div>
+        </StripeElementsCheckout>
+      </CustomerI18nProvider>,
+    );
+    expect(harness.loadStripe).toHaveBeenCalledWith("pk_test", { locale: "ar" });
+    expect(harness.providerOptions).toEqual({ clientSecret: "cs_test" });
+
+    const english = getCustomerI18nBundle("en");
+    render(
+      <CustomerI18nProvider locale="en" messages={english.messages} fallback={english.fallback}>
+        <StripeElementsCheckout publishableKey="pk_test" clientSecret="cs_test">
+          <div>Checkout</div>
+        </StripeElementsCheckout>
+      </CustomerI18nProvider>,
+    );
+    expect(harness.loadStripe).toHaveBeenCalledWith("pk_test", { locale: "en" });
+    expect(harness.providerOptions).toEqual({ clientSecret: "cs_test" });
   });
 
   it("mounts Express Checkout Link before the provider is locked and keeps Ziina selectable", async () => {
@@ -125,6 +223,9 @@ describe("StripeSessionChoice", () => {
     const link = screen.getByTestId("stripe-link-element");
     expect(link).toHaveTextContent("Link");
     expect(screen.getByTestId("stripe-express-checkout")).toContainElement(link);
+    expect(harness.expressOptions).toEqual({ buttonHeight: 44 });
+    expect(screen.getByTestId("stripe-link-element")).toHaveAttribute("data-mount", "2");
+    expect(screen.getByTestId("stripe-express-frame")).toHaveStyle({ minHeight: "44px" });
     expect(screen.getByRole("heading", { name: "Express checkout" })).toBeInTheDocument();
     expect(
       screen.getByTestId("stripe-express-checkout").compareDocumentPosition(screen.getByText("OR")) &
@@ -141,6 +242,38 @@ describe("StripeSessionChoice", () => {
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByRole("button", { name: "Place order" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+  });
+
+  it("remounts Link once after the inert mount opens and keeps that element afterwards", async () => {
+    const user = userEvent.setup();
+    harness.confirm.mockResolvedValue({ type: "error", error: { message: "Card was declined" } });
+    renderSession();
+    expect(screen.getByTestId("stripe-link-element")).toHaveAttribute("data-mount", "2");
+    expect(harness.mounts).toBe(2);
+
+    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
+    await user.click(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ }));
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    expect(screen.getByTestId("stripe-link-element")).toHaveAttribute("data-mount", "2");
+    expect(harness.mounts).toBe(2);
+
+    await clickLink();
+    expect(harness.confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("stripe-link-element")).toHaveAttribute("data-mount", "2");
+    expect(harness.mounts).toBe(2);
+  });
+
+  it("does not pin an Express Checkout iframe when Stripe reports no wallets", () => {
+    harness.wallets = {
+      amazonPay: false,
+      applePay: false,
+      googlePay: false,
+      link: false,
+      paypal: false,
+      klarna: false,
+    };
+    renderSession();
+    expect(screen.getByTestId("stripe-express-frame")).not.toHaveStyle({ minHeight: "44px" });
   });
 
   it("charges Link only when the total on screen is the Stripe session amount", async () => {
