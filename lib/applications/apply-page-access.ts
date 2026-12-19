@@ -11,6 +11,7 @@ export {
   resumeSessionMismatchDetails,
 } from "@/lib/applications/resume-session-mismatch";
 
+/** Used by the application JSON API. Page renders do not call this. */
 export const guestDraftExists = async (applicationId: string): Promise<boolean> =>
   withSystemDbActor(async (tx) => {
     const rows = await tx
@@ -23,19 +24,15 @@ export const guestDraftExists = async (applicationId: string): Promise<boolean> 
 
 export type TApplyPageAccess =
   | { kind: "granted"; row: ApplicationRow }
-  | { kind: "stale_resume" }
-  | { kind: "not_found" };
+  | { kind: "recover" };
 
 export const resolveApplyPageAccess = async (
   applicationId: string,
   cookieHeader: string | null,
 ): Promise<TApplyPageAccess> => {
   const row = await loadApplicationRowForRequest(applicationId, cookieHeader);
-  const kind = classifyApplyPageAccess({
-    granted: Boolean(row),
-    guestDraftExists: row ? false : await guestDraftExists(applicationId),
-  });
-  if (kind === "granted" && row) return { kind: "granted", row };
-  if (kind === "stale_resume") return { kind: "stale_resume" };
-  return { kind: "not_found" };
+  if (row && classifyApplyPageAccess({ granted: Boolean(row) }) === "granted") {
+    return { kind: "granted", row };
+  }
+  return { kind: "recover" };
 };

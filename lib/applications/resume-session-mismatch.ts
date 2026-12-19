@@ -10,11 +10,11 @@ export const isResumeSessionMismatch = (
   return (details as { code?: unknown }).code === RESUME_SESSION_MISMATCH_CODE;
 };
 
-export const classifyApplyPageAccess = (input: {
-  granted: boolean;
-  guestDraftExists: boolean;
-}): "granted" | "stale_resume" | "not_found" => {
-  if (input.granted) return "granted";
-  if (input.guestDraftExists) return "stale_resume";
-  return "not_found";
-};
+export type TApplyAccessKind = "granted" | "recover";
+
+/**
+ * Anyone who is not granted the row gets the same recovery screen.
+ * The result does not say whether an id exists or whether it is a guest draft.
+ */
+export const classifyApplyPageAccess = (input: { granted: boolean }): TApplyAccessKind =>
+  input.granted ? "granted" : "recover";

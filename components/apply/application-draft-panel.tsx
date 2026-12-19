@@ -14,7 +14,9 @@ export function ApplicationDraftPanel({ applicationId }: { applicationId: string
   const draft = useApplicationDraft(applicationId);
 
   if (draft.staleResume) {
-    return <StaleResumeNotice />;
+    return (
+      <StaleResumeNotice returnPath={`/apply/applications/${encodeURIComponent(applicationId)}`} />
+    );
   }
 
   if (draft.loading) {

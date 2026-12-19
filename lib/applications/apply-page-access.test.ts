@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import { classifyApplyPageAccess, isResumeSessionMismatch } from "./resume-session-mismatch";
 
 describe("classifyApplyPageAccess", () => {
-  it("shows the latest-link notice when a guest draft exists without a matching session", () => {
-    expect(classifyApplyPageAccess({ granted: false, guestDraftExists: true })).toBe("stale_resume");
-    expect(classifyApplyPageAccess({ granted: true, guestDraftExists: false })).toBe("granted");
-    expect(classifyApplyPageAccess({ granted: false, guestDraftExists: false })).toBe("not_found");
+  it("returns one recovery result for every caller who is not granted the row", () => {
+    expect(classifyApplyPageAccess({ granted: true })).toBe("granted");
+    expect(classifyApplyPageAccess({ granted: false })).toBe("recover");
   });
 
   it("detects the resume mismatch error code", () => {

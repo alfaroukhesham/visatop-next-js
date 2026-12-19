@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
+import { ApplyAccessDenied } from "@/components/apply/apply-access-denied";
 import { ApplyTwoColumn } from "@/components/apply/apply-two-column";
 import { CheckoutOrderRecap } from "@/components/apply/checkout-order-recap";
 import { Suspense } from "react";
@@ -8,7 +9,7 @@ import { ApplicationDraftPanel } from "@/components/apply/application-draft-pane
 import { CheckoutQuoteProvider } from "@/components/apply/checkout-quote-provider";
 import { ClientDraftPanelSkeleton } from "@/components/client/client-loading";
 import { resolveApplyPageAccess } from "@/lib/applications/apply-page-access";
-import { StaleResumeNotice } from "@/components/apply/stale-resume-notice";
+import { privateApplicationRobots } from "@/lib/applications/private-application-robots";
 import { loadPartyMembers } from "@/lib/applications/load-party-members";
 import { settledRecapFromPreview } from "@/lib/apply/charged-recap";
 import { previewPartyQuote } from "@/lib/checkout-extras/party-checkout-quote";
@@ -32,14 +33,17 @@ type Props = {
 export const generateMetadata = async (): Promise<Metadata> => {
   const cookieStore = await cookies();
   const t = createCustomerT(parseCustomerLocale(cookieStore.get(CUSTOMER_LOCALE_COOKIE)?.value));
-  return { title: t("seo.applicationPageTitle") };
+  return { title: t("seo.applicationPageTitle"), robots: privateApplicationRobots };
 };
 
 const ApplyApplicationPage = async ({ params, searchParams }: Props) => {
   const [{ id }, hdrs, query] = await Promise.all([params, headers(), searchParams]);
   const access = await resolveApplyPageAccess(id, hdrs.get("cookie"));
-  if (access.kind === "stale_resume") return <StaleResumeNotice />;
-  if (access.kind === "not_found") notFound();
+  if (access.kind !== "granted") {
+    return (
+      <ApplyAccessDenied returnPath={`/apply/applications/${encodeURIComponent(id)}`} />
+    );
+  }
   const row = access.row;
   if (row.paymentStatus === "paid") {
     redirect(`/apply/applications/${encodeURIComponent(id)}/submitted`);

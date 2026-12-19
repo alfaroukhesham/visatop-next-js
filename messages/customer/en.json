@@ -35,7 +35,9 @@
     "linkExpired": "This link has expired. Start again or request a new link.",
     "startAgain": "Start again",
     "requestNewLink": "Request a new link",
-    "applicationMissing": "We couldn't find this application"
+    "applicationMissing": "We couldn't find this application",
+    "sessionTitle": "Resume or track your application",
+    "sessionBody": "This link opened without the saved session for this application. Track it with your email or phone, or sign in if it is on your account."
   },
   "header": {
     "loginRegister": "Login / Register",

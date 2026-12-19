@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
+import { ApplyAccessDenied } from "@/components/apply/apply-access-denied";
 import { ApplyTwoColumn } from "@/components/apply/apply-two-column";
 import { CheckoutQuoteProvider } from "@/components/apply/checkout-quote-provider";
 import { ClarityApplicationTracker } from "@/components/analytics/clarity-application-tracker";
 import { ExtrasAside, ExtrasStepSection } from "@/components/apply/extras-step-section";
-import { loadApplicationRowForRequest } from "@/lib/applications/load-application-row-for-request";
+import { resolveApplyPageAccess } from "@/lib/applications/apply-page-access";
+import { privateApplicationRobots } from "@/lib/applications/private-application-robots";
 import { loadPartyMembers } from "@/lib/applications/load-party-members";
 import { paymentPanelMayShow } from "@/lib/applications/payment-panel-may-show";
 import { loadPaymentUploadPresence } from "@/lib/applications/load-payment-upload-presence";
@@ -25,14 +27,19 @@ interface IExtrasPageProps {
 export const generateMetadata = async (): Promise<Metadata> => {
   const cookieStore = await cookies();
   const t = createCustomerT(parseCustomerLocale(cookieStore.get(CUSTOMER_LOCALE_COOKIE)?.value));
-  return { title: t("extras.title") };
+  return { title: t("extras.title"), robots: privateApplicationRobots };
 };
 
 const ExtrasPage = async ({ params }: IExtrasPageProps) => {
   const [{ id }, hdrs, cookieStore] = await Promise.all([params, headers(), cookies()]);
   const t = createCustomerT(parseCustomerLocale(cookieStore.get(CUSTOMER_LOCALE_COOKIE)?.value));
-  const row = await loadApplicationRowForRequest(id, hdrs.get("cookie"));
-  if (!row) notFound();
+  const access = await resolveApplyPageAccess(id, hdrs.get("cookie"));
+  if (access.kind !== "granted") {
+    return (
+      <ApplyAccessDenied returnPath={`/apply/applications/${encodeURIComponent(id)}/extras`} />
+    );
+  }
+  const row = access.row;
   if (row.paymentStatus === "paid") {
     redirect(`/apply/applications/${encodeURIComponent(id)}/submitted`);
   }

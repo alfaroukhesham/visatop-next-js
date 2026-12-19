@@ -35,7 +35,9 @@
     "linkExpired": "This link has expired. Start again or request a new link.",
     "startAgain": "Start again",
     "requestNewLink": "Request a new link",
-    "applicationMissing": "We couldn't find this application"
+    "applicationMissing": "We couldn't find this application",
+    "sessionTitle": "Başvurunuza devam edin veya takip edin",
+    "sessionBody": "Bu bağlantı, başvurunun kayıtlı oturumu olmadan açıldı. E-posta veya telefonla takip edin ya da hesabınızdaysa giriş yapın."
   },
   "header": {
     "loginRegister": "Giriş / Kayıt",

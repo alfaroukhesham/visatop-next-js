@@ -35,7 +35,9 @@
     "linkExpired": "This link has expired. Start again or request a new link.",
     "startAgain": "Start again",
     "requestNewLink": "Request a new link",
-    "applicationMissing": "We couldn't find this application"
+    "applicationMissing": "We couldn't find this application",
+    "sessionTitle": "Ci gaba ko bi aikace-aikacenku",
+    "sessionBody": "An buɗe wannan mahaɗin ba tare da adana zaman aikace-aikacen ba. Bi shi da imel ko waya, ko shiga idan yana kan asusunku."
   },
   "header": {
     "loginRegister": "Shiga / Yi rijista",

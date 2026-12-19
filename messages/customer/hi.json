@@ -35,7 +35,9 @@
     "linkExpired": "This link has expired. Start again or request a new link.",
     "startAgain": "Start again",
     "requestNewLink": "Request a new link",
-    "applicationMissing": "We couldn't find this application"
+    "applicationMissing": "We couldn't find this application",
+    "sessionTitle": "अपना आवेदन जारी रखें या ट्रैक करें",
+    "sessionBody": "यह लिंक इस आवेदन की सहेजी गई सेशन के बिना खुला। ईमेल या फ़ोन से ट्रैक करें, या अगर यह आपके खाते पर है तो साइन इन करें।"
   },
   "header": {
     "loginRegister": "लॉगिन / रजिस्टर",
