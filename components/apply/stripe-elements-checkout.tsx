@@ -13,6 +13,7 @@ import {
 } from "react";
 import {
   loadStripe,
+  type StripeCheckoutExpressCheckoutElementOptions,
   type StripeCheckoutPaymentElementOptions,
   type StripeExpressCheckoutElementConfirmEvent,
   type StripePaymentElementChangeEvent,
@@ -24,7 +25,8 @@ import {
   useCheckoutElements,
   type StripeUseCheckoutElementsResult,
 } from "@stripe/react-stripe-js/checkout";
-import { useCustomerT } from "@/components/client/customer-i18n-provider";
+import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
+import { stripeElementLocale } from "@/lib/payments/stripe-element-locale";
 import {
   PaymentProviderChoice,
   useExpressChargeAllowed,
@@ -37,18 +39,65 @@ interface IStripeElementsCheckoutProps {
   children: ReactNode;
 }
 
+/** Stripe's Link iframe starts at this placeholder and stays there if the first measure is discarded. */
+const EXPRESS_BUTTON_PX = 44;
+
 /** Stable identity so CheckoutElementsProvider does not re-run init on every parent render. */
 const checkoutOptions = (clientSecret: string) => ({ clientSecret });
 
 /** Stable identity so the Payment Element mount effect does not see a fresh `{}` each render. */
 const STRIPE_PAYMENT_ELEMENT_OPTIONS: StripeCheckoutPaymentElementOptions = {};
 
+/** Default Link height. Partial on purpose: the checkout type lists every key, and unused keys must stay unset. */
+const STRIPE_EXPRESS_CHECKOUT_OPTIONS = {
+  buttonHeight: EXPRESS_BUTTON_PX,
+} as StripeCheckoutExpressCheckoutElementOptions;
+
+const readFrameSize = (frame: HTMLIFrameElement): { width: number; height: number } => {
+  const box = frame.getBoundingClientRect();
+  const styledWidth = Number.parseFloat(frame.style.width);
+  const styledHeight = Number.parseFloat(frame.style.height);
+  return {
+    width: box.width > 0 ? box.width : Number.isFinite(styledWidth) ? styledWidth : 0,
+    height: box.height > 0 ? box.height : Number.isFinite(styledHeight) ? styledHeight : 0,
+  };
+};
+
+const expandedFrames = new WeakSet<HTMLElement>();
+
+const ensureButtonHeight = (node: HTMLElement) => {
+  if (expandedFrames.has(node)) return;
+  expandedFrames.add(node);
+  node.style.minHeight = `${EXPRESS_BUTTON_PX}px`;
+};
+
+/** A visible Express Checkout iframe under 40px is Stripe's collapsed placeholder, not an empty wallet row. */
+const expandCollapsedExpressFrame = (host: HTMLElement) => {
+  for (const frame of host.querySelectorAll("iframe")) {
+    const { width, height } = readFrameSize(frame);
+    if (width < 8 || height <= 0 || height >= 40) continue;
+    ensureButtonHeight(frame);
+    let node = frame.parentElement;
+    while (node && node !== host) {
+      const nodeHeight = node.getBoundingClientRect().height || Number.parseFloat(node.style.height) || 0;
+      if (nodeHeight > 0 && nodeHeight < 40) ensureButtonHeight(node);
+      node = node.parentElement;
+    }
+  }
+};
+
 export const StripeElementsCheckout: FC<IStripeElementsCheckoutProps> = ({
   publishableKey,
   clientSecret,
   children,
 }) => {
-  const stripePromise = useMemo(() => loadStripe(publishableKey), [publishableKey]);
+  // Checkout elementsOptions only accepts appearance, loader, fonts, and syncAddressCheckbox.
+  // Stripe(publishableKey, { locale }) is what localizes Elements created from this instance.
+  const locale = stripeElementLocale(useCustomerLocale());
+  const stripePromise = useMemo(
+    () => loadStripe(publishableKey, { locale }),
+    [locale, publishableKey],
+  );
   const options = useMemo(() => checkoutOptions(clientSecret), [clientSecret]);
   return (
     <CheckoutElementsProvider stripe={stripePromise} options={options}>
@@ -83,10 +132,29 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
   const onChargeEndRef = useRef(onChargeEnd);
   const linkCanCharge = useExpressChargeAllowed();
   const linkCanChargeRef = useRef(linkCanCharge);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [chargeGate, setChargeGate] = useState(linkCanCharge);
+  const [mountKey, setMountKey] = useState(0);
+  // Continue payment mounts Link while the charge gate is still inert (paying).
+  // Stripe then leaves the iframe at its 8px placeholder. Remount when the gate opens.
+  if (linkCanCharge !== chargeGate) {
+    setChargeGate(linkCanCharge);
+    if (linkCanCharge) setMountKey((key) => key + 1);
+  }
 
   useLayoutEffect(() => {
     linkCanChargeRef.current = linkCanCharge;
   }, [linkCanCharge]);
+
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    if (!host || checkoutState.type !== "success") return;
+    const fix = () => expandCollapsedExpressFrame(host);
+    fix();
+    const observer = new MutationObserver(fix);
+    observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+    return () => observer.disconnect();
+  }, [checkoutState.type, mountKey]);
 
   useEffect(() => {
     checkoutRef.current = checkoutState;
@@ -137,13 +205,15 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
     }
   };
 
-  if (checkoutState.type !== "success") {
-    return <div className="min-h-11 w-full min-w-0" data-testid="stripe-express-checkout" />;
-  }
-
   return (
-    <div className="min-h-11 w-full min-w-0" data-testid="stripe-express-checkout">
-      <ExpressCheckoutElement onConfirm={(event) => void confirmExpress(event)} />
+    <div ref={hostRef} className="min-h-11 w-full min-w-0" data-testid="stripe-express-checkout">
+      {checkoutState.type === "success" ? (
+        <ExpressCheckoutElement
+          key={mountKey}
+          options={STRIPE_EXPRESS_CHECKOUT_OPTIONS}
+          onConfirm={(event) => void confirmExpress(event)}
+        />
+      ) : null}
     </div>
   );
 };

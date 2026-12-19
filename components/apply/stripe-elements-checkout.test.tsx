@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CustomerI18nProvider } from "@/components/client/customer-i18n-provider";
 import { PaymentDisplayCurrencyProvider, usePaymentDisplayCurrency } from "@/components/apply/payment-display-currency";
-import { StripeSessionChoice } from "@/components/apply/stripe-elements-checkout";
+import { StripeElementsCheckout, StripeSessionChoice } from "@/components/apply/stripe-elements-checkout";
 import { getCustomerI18nBundle } from "@/lib/i18n/load-customer-catalog";
 import type { TPublicPaymentChoice } from "@/lib/applications/public-application";
 
@@ -15,15 +15,39 @@ type TExpressConfirm = (event: { paymentFailed: (payload?: { reason?: string }) 
 const harness = vi.hoisted(() => ({
   confirm: vi.fn(),
   validateElements: vi.fn(),
+  loadStripe: vi.fn<(publishableKey: string, options?: { locale?: string }) => Promise<Record<string, never>>>(),
+  providerOptions: null as { clientSecret?: string } | null,
+  expressOptions: null as { buttonHeight?: number } | null,
   state: "success" as "success" | "loading" | "error",
   onConfirm: null as TExpressConfirm | null,
   onCardChange: null as ((event: { complete: boolean }) => void) | null,
 }));
 
+vi.mock("@stripe/stripe-js", () => ({
+  loadStripe: (publishableKey: string, options?: { locale?: string }) =>
+    harness.loadStripe(publishableKey, options),
+}));
+
 vi.mock("@stripe/react-stripe-js/checkout", () => ({
-  CheckoutElementsProvider: ({ children }: { children: ReactNode }) => children,
-  ExpressCheckoutElement: ({ onConfirm }: { onConfirm?: TExpressConfirm }) => {
+  CheckoutElementsProvider: ({
+    children,
+    options,
+  }: {
+    children: ReactNode;
+    options?: { clientSecret?: string };
+  }) => {
+    harness.providerOptions = options ?? null;
+    return children;
+  },
+  ExpressCheckoutElement: ({
+    onConfirm,
+    options,
+  }: {
+    onConfirm?: TExpressConfirm;
+    options?: { buttonHeight?: number };
+  }) => {
     harness.onConfirm = onConfirm ?? null;
+    harness.expressOptions = options ?? null;
     return (
       <button
         type="button"
@@ -31,6 +55,12 @@ vi.mock("@stripe/react-stripe-js/checkout", () => ({
         onClick={() => onConfirm?.({ paymentFailed: vi.fn() })}
       >
         Link
+        <iframe
+          title="Link"
+          sandbox=""
+          data-testid="stripe-express-frame"
+          style={{ height: "8px", width: "320px" }}
+        />
       </button>
     );
   },
@@ -117,6 +147,33 @@ describe("StripeSessionChoice", () => {
     harness.state = "success";
     harness.onConfirm = null;
     harness.onCardChange = null;
+    harness.providerOptions = null;
+    harness.expressOptions = null;
+    harness.loadStripe.mockClear();
+  });
+
+  it("passes the active page locale into Stripe Elements", () => {
+    const bundle = getCustomerI18nBundle("ar");
+    render(
+      <CustomerI18nProvider locale="ar" messages={bundle.messages} fallback={bundle.fallback}>
+        <StripeElementsCheckout publishableKey="pk_test" clientSecret="cs_test">
+          <div>Checkout</div>
+        </StripeElementsCheckout>
+      </CustomerI18nProvider>,
+    );
+    expect(harness.loadStripe).toHaveBeenCalledWith("pk_test", { locale: "ar" });
+    expect(harness.providerOptions).toEqual({ clientSecret: "cs_test" });
+
+    const english = getCustomerI18nBundle("en");
+    render(
+      <CustomerI18nProvider locale="en" messages={english.messages} fallback={english.fallback}>
+        <StripeElementsCheckout publishableKey="pk_test" clientSecret="cs_test">
+          <div>Checkout</div>
+        </StripeElementsCheckout>
+      </CustomerI18nProvider>,
+    );
+    expect(harness.loadStripe).toHaveBeenCalledWith("pk_test", { locale: "en" });
+    expect(harness.providerOptions).toEqual({ clientSecret: "cs_test" });
   });
 
   it("mounts Express Checkout Link before the provider is locked and keeps Ziina selectable", async () => {
@@ -125,6 +182,8 @@ describe("StripeSessionChoice", () => {
     const link = screen.getByTestId("stripe-link-element");
     expect(link).toHaveTextContent("Link");
     expect(screen.getByTestId("stripe-express-checkout")).toContainElement(link);
+    expect(harness.expressOptions).toEqual({ buttonHeight: 44 });
+    expect(screen.getByTestId("stripe-express-frame")).toHaveStyle({ minHeight: "44px" });
     expect(screen.getByRole("heading", { name: "Express checkout" })).toBeInTheDocument();
     expect(
       screen.getByTestId("stripe-express-checkout").compareDocumentPosition(screen.getByText("OR")) &

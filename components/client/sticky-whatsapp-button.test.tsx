@@ -136,4 +136,16 @@ describe("StickyWhatsAppButton", () => {
       /html:has\(#draft-payment-section\) a\[data-whatsapp-fab\]:not\(\[data-whatsapp-fab-docked\]\) \{\s*bottom:/,
     );
   });
+
+  it("hides the corner WhatsApp button on the payment step only at 1024px and below", () => {
+    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    const mobileAt = css.indexOf("@media (max-width: 1024px)");
+    const desktopAt = css.indexOf("@media (min-width: 1025px)");
+    const ruleAt = css.indexOf(
+      "html:has(#draft-payment-section) a[data-whatsapp-fab]:not([data-whatsapp-fab-docked])",
+    );
+    expect(ruleAt).toBeGreaterThan(mobileAt);
+    expect(ruleAt).toBeLessThan(desktopAt);
+    expect(css.slice(ruleAt, css.indexOf("}", ruleAt))).toMatch(/display:\s*none/);
+  });
 });
