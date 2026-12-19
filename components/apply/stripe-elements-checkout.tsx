@@ -49,9 +49,14 @@ const checkoutOptions = (clientSecret: string) => ({ clientSecret });
 /** Stable identity so the Payment Element mount effect does not see a fresh `{}` each render. */
 const STRIPE_PAYMENT_ELEMENT_OPTIONS: StripeCheckoutPaymentElementOptions = {};
 
-/** Default Link height. Partial on purpose: the checkout type lists every key, and unused keys must stay unset. */
+/** Partial on purpose: the checkout type lists every key, and unused keys must stay unset. */
 const STRIPE_EXPRESS_CHECKOUT_OPTIONS = {
   buttonHeight: EXPRESS_BUTTON_PX,
+  paymentMethods: {
+    applePay: "always",
+    googlePay: "always",
+    link: "auto",
+  } satisfies NonNullable<StripeCheckoutExpressCheckoutElementOptions["paymentMethods"]>,
 } as StripeCheckoutExpressCheckoutElementOptions;
 
 const readFrameSize = (frame: HTMLIFrameElement): { width: number; height: number } => {
