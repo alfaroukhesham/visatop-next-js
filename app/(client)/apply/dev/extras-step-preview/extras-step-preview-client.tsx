@@ -1,13 +1,14 @@
 "use client";
 
-import type { FC } from "react";
-import { APPLY_PRIMARY_CTA_CLASS, APPLY_PRIMARY_CTA_ROW_CLASS } from "@/components/apply/apply-primary-cta";
+import { useState, type FC } from "react";
 import { ApplyTwoColumn } from "@/components/apply/apply-two-column";
 import { ExtrasBreakdown } from "@/components/apply/extras-breakdown";
 import { ExtrasStepPanel } from "@/components/apply/extras-step-panel";
+import { MobilePaymentStepLine } from "@/components/apply/mobile-payment-step-line";
 import { PayOrderSummary } from "@/components/apply/pay-order-summary";
-import { ClientButton } from "@/components/client/client-button";
-import { useCustomerT } from "@/components/client/customer-i18n-provider";
+import { PaymentDisplayCurrencyProvider } from "@/components/apply/payment-display-currency";
+import { PaymentProviderChoice, type TExpressCheckoutMode } from "@/components/apply/payment-provider-choice";
+import type { TPublicPaymentChoice } from "@/lib/applications/public-application";
 import type { TClientQuotePreview } from "@/lib/apply/checkout-extras-ui";
 
 interface IExtrasStepPreviewClientProps {
@@ -83,15 +84,85 @@ const previewFor = (selected: boolean): TClientQuotePreview => {
 
 const visaNames = ["30-day tourist visa", "30-day tourist visa"];
 
+const paymentChoices = (totalMinor: string): TPublicPaymentChoice[] => [
+  {
+    provider: "stripe",
+    isDefault: true,
+    defaultCurrency: "AED",
+    currencies: [{ code: "AED", amountMinor: totalMinor }],
+  },
+  {
+    provider: "ziina",
+    isDefault: false,
+    defaultCurrency: "AED",
+    currencies: [{ code: "AED", amountMinor: totalMinor }],
+  },
+];
+
+/** Stand-in for Stripe's own Express Checkout Link button. The live button is drawn by Stripe and is not styled here. */
+const PreviewLinkButton: FC = () => (
+  <button
+    type="button"
+    className="flex h-11 w-full items-center justify-center rounded-[6px] bg-[#00D66F] text-[15px] font-semibold text-[#011E0F]"
+  >
+    Pay securely with Link
+  </button>
+);
+
+interface IPreviewWalletButtonProps {
+  label: string;
+  className: string;
+}
+
+const PreviewWalletButton: FC<IPreviewWalletButtonProps> = ({ label, className }) => (
+  <button type="button" className={className} aria-label={label}>
+    {label}
+  </button>
+);
+
+const PreviewCardForm: FC = () => (
+  <div className="space-y-3" data-testid="preview-card-form">
+    <label className="block space-y-1 text-sm">
+      <span>Card number</span>
+      <input
+        readOnly
+        tabIndex={-1}
+        className="border-border h-11 w-full rounded-[8px] border px-3"
+        placeholder="Card number"
+        autoComplete="off"
+      />
+    </label>
+    <div className="grid grid-cols-2 gap-3">
+      <label className="block space-y-1 text-sm">
+        <span>Expiry</span>
+        <input readOnly tabIndex={-1} className="border-border h-11 w-full rounded-[8px] border px-3" placeholder="MM / YY" autoComplete="off" />
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span>CVC</span>
+        <input readOnly tabIndex={-1} className="border-border h-11 w-full rounded-[8px] border px-3" placeholder="CVC" autoComplete="off" />
+      </label>
+    </div>
+  </div>
+);
+
 export const ExtrasStepPreviewClient: FC<IExtrasStepPreviewClientProps> = ({ view, selected }) => {
-  const t = useCustomerT();
   const preview = previewFor(selected);
+  const [expressMode, setExpressMode] = useState<TExpressCheckoutMode>("link");
+  const expressCheckout =
+    expressMode === "apple_pay" ? (
+      <PreviewWalletButton label="Apple Pay" className="flex h-11 w-full items-center justify-center rounded-[6px] bg-black text-[15px] font-semibold text-white" />
+    ) : expressMode === "google_pay" ? (
+      <PreviewWalletButton label="Google Pay" className="border-border flex h-11 w-full items-center justify-center rounded-[6px] border bg-white text-[15px] font-semibold text-[#3c4043]" />
+    ) : (
+      <PreviewLinkButton />
+    );
   return (
     <ApplyTwoColumn
       currentStep={view === "pay" ? 5 : 4}
       phase={view === "pay" ? undefined : "extras"}
       includeExtras
-      summaryFrom={view === "pay" ? "lg" : "desktop"}
+      summaryFrom={view === "pay" ? "always" : "desktop"}
+      contentFirstOnMobile={view === "pay"}
       applicationId="extras-fixture"
       tripHref="/apply/start?nationality=IN&application=extras-fixture&extras=1"
       hasSelectedVisa
@@ -102,6 +173,7 @@ export const ExtrasStepPreviewClient: FC<IExtrasStepPreviewClientProps> = ({ vie
             visaNames={visaNames}
             updating={false}
             showSpeed={view !== "pay"}
+            hideTotalOnMobile={view === "pay"}
             announcement={null}
           />
         </div>
@@ -109,14 +181,27 @@ export const ExtrasStepPreviewClient: FC<IExtrasStepPreviewClientProps> = ({ vie
       contentClassName="mx-auto w-full max-w-4xl space-y-8"
     >
       {view === "pay" ? (
-        <>
-          <PayOrderSummary applicationId="extras-fixture" visaNames={visaNames} previewOverride={preview} />
-          <div className={APPLY_PRIMARY_CTA_ROW_CLASS}>
-            <ClientButton type="button" brand="cta" className={APPLY_PRIMARY_CTA_CLASS}>
-              {t("payment.payAndSubmit")}
-            </ClientButton>
+        <PaymentDisplayCurrencyProvider>
+          <PayOrderSummary applicationId="extras-fixture" visaNames={visaNames} previewOverride={preview} showLineItems={false} />
+          <MobilePaymentStepLine step={5} total={6} />
+          <div id="draft-payment-section">
+          <PaymentProviderChoice
+            choices={paymentChoices(preview.totalAmountMinor)}
+            catalogCurrency="AED"
+            termsAccepted={false}
+            onTermsAcceptedChange={() => undefined}
+            termsError={null}
+            onTermsError={() => undefined}
+            wallets={{ applePay: true, googlePay: true }}
+            expressCheckout={expressCheckout}
+            onExpressModeChange={setExpressMode}
+            stripeForm={<PreviewCardForm />}
+            stripeCheckout="ready"
+            onPlaceOrder={() => undefined}
+            onBack={() => undefined}
+          />
           </div>
-        </>
+        </PaymentDisplayCurrencyProvider>
       ) : (
         <ExtrasStepPanel
           preview={preview}

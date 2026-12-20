@@ -1,4 +1,5 @@
 import { getLocalCheckoutByNationality } from "@/lib/payments/local-checkout-config";
+import { resolveJourneyChargeCurrency } from "@/lib/payments/journey-charge-currency";
 
 export type TPaymentChoiceProvider = "stripe" | "ziina";
 
@@ -24,13 +25,11 @@ const visibleGlobals = (
   return GLOBAL_PAYMENT_CURRENCIES.filter((code) => visible.has(code));
 };
 
-const prefer = (currencies: readonly string[], preferred: string): string =>
-  currencies.includes(preferred) ? preferred : currencies[0] ?? "";
-
 /**
- * Payment options an applicant may choose.
- * Nigeria and South Africa: Stripe in the stored local currency (default), Ziina in USD/AED.
- * Every other country: Stripe default and Ziina secondary, both in the visible USD/AED prices.
+ * One currency per provider. The currency is the one chosen at the start of the journey.
+ * Stripe charges that currency when it can, including NGN or ZAR when a stored price exists.
+ * It does not force the local currency when the journey started in another currency.
+ * Ziina charges USD unless the journey currency is AED.
  * Fincra is never offered for a new checkout.
  */
 export const listApplicantPaymentChoices = (input: {
@@ -39,43 +38,66 @@ export const listApplicantPaymentChoices = (input: {
   hasStoredLocalPrice: boolean;
   preferredCurrency?: string | null;
 }): TApplicantPaymentChoice[] => {
-  const preferred = norm(input.preferredCurrency);
+  const catalogCurrency = norm(input.preferredCurrency) || "USD";
   const globals = visibleGlobals(input.visibleCurrencies);
   const local = getLocalCheckoutByNationality(input.nationalityCode);
   const localCode = local ? norm(local.currency) : "";
   const localVisible = input.visibleCurrencies.some(
     (c) => norm(c.code) === localCode && c.kind === "local",
   );
-  const offerLocalStripe = Boolean(localCode && localVisible && input.hasStoredLocalPrice);
+  const stripeChargeable = [...globals];
+  if (localCode && localVisible && input.hasStoredLocalPrice && !stripeChargeable.includes(localCode)) {
+    stripeChargeable.push(localCode);
+  }
 
   const choices: TApplicantPaymentChoice[] = [];
-  if (offerLocalStripe) {
-    choices.push({
+  if (stripeChargeable.length > 0) {
+    const stripe = resolveJourneyChargeCurrency({
       provider: "stripe",
-      currencies: [localCode],
-      defaultCurrency: localCode,
-      isDefault: true,
+      catalogCurrency,
+      chargeableCurrencies: stripeChargeable,
     });
-  } else if (globals.length > 0) {
     choices.push({
       provider: "stripe",
-      currencies: [...globals],
-      defaultCurrency: prefer(globals, preferred),
+      currencies: [stripe.currency],
+      defaultCurrency: stripe.currency,
       isDefault: true,
     });
   }
 
   if (globals.length > 0) {
-    const ziinaPreferred = offerLocalStripe && (preferred === "USD" || preferred === "AED") ? preferred : preferred;
+    const ziina = resolveJourneyChargeCurrency({
+      provider: "ziina",
+      catalogCurrency,
+      chargeableCurrencies: globals,
+    });
     choices.push({
       provider: "ziina",
-      currencies: [...globals],
-      defaultCurrency: prefer(globals, offerLocalStripe ? ziinaPreferred : preferred),
-      isDefault: false,
+      currencies: [ziina.currency],
+      defaultCurrency: ziina.currency,
+      isDefault: choices.length === 0,
     });
   }
 
   return choices;
+};
+
+/**
+ * Currency the server charges for Stripe or Ziina.
+ * Ignores a client-sent currency. Returns null for Fincra so that path is unchanged.
+ */
+export const currencyForJourneyCheckout = (
+  choices: readonly TApplicantPaymentChoice[],
+  requestedProvider: string | null | undefined,
+): string | null => {
+  const normalized = norm(requestedProvider).toLowerCase();
+  if (normalized === "fincra") return null;
+  const matched =
+    choices.find((choice) => choice.provider === normalized) ??
+    choices.find((choice) => choice.isDefault) ??
+    choices[0];
+  if (!matched || (matched.provider !== "stripe" && matched.provider !== "ziina")) return null;
+  return matched.defaultCurrency;
 };
 
 export const selectApplicantPaymentChoice = (

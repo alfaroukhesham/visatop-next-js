@@ -82,7 +82,11 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "payment.linkExpress": "Link",
       "payment.choiceIntro": "You have two ways to pay.",
       "payment.recommended": "Recommended",
-      "payment.stripeOption": "Card, Apple Pay, and Google Pay",
+      "payment.stripeOption": "Credit/Debit Cards",
+      "payment.payingIn": "Paying in {currency} · {amount}",
+      "payment.chargesInUsd": "This payment method charges in US Dollar.",
+      "payment.applePayOption": "Apple Pay",
+      "payment.googlePayOption": "Google Pay",
       "payment.stripeMethods": "Card, Apple Pay, Google Pay, and Link",
       "payment.ziinaOption": "Ziina",
       "payment.ziinaMethods": "Ziina secure checkout",
@@ -241,6 +245,7 @@ const renderTotals = () =>
         onTermsAcceptedChange={() => undefined}
         termsError={null}
         onTermsError={() => undefined}
+        catalogCurrency="NGN"
         onBack={() => undefined}
         onPlaceOrder={() => undefined}
       />
@@ -271,17 +276,12 @@ describe("charged Ziina total", () => {
     await waitFor(() => expect(sideTotal()).toMatch(/USD\s*350\.00/));
     expect(topTotal()).not.toMatch(/250\.00|470,465\.00/);
     expect(sideTotal()).not.toMatch(/250\.00/);
-    expect(screen.getByRole("radio", { name: /Pay in USD/ }).closest("label")?.textContent).toMatch(/350\.00/);
+    expect(screen.queryByRole("radio", { name: /Pay in/ })).toBeNull();
     expect(screen.queryByText("Total at checkout")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText("Visa details couldn't be loaded.")).toBeNull();
     expect(fastTrackRow()).toMatch(/USD\s*100\.00/);
     expect(fastTrackRow()).not.toMatch(/NGN|138,015/);
-    await user.click(screen.getByRole("radio", { name: /Pay in AED/ }));
-    await waitFor(() => expect(fastTrackRow()).toMatch(/AED\s*367\.00/));
-    expect(fastTrackRow()).not.toMatch(/NGN|138,015|USD/);
-    await user.click(screen.getByRole("radio", { name: /Pay in USD/ }));
-    await waitFor(() => expect(fastTrackRow()).toMatch(/USD\s*100\.00/));
     catalog.release();
     await waitFor(() => expect(document.body.textContent).toMatch(/30 Days - Single Entry/));
     await waitFor(() => expect(sideTotal()).toMatch(/USD\s*350\.00/));
@@ -292,14 +292,13 @@ describe("charged Ziina total", () => {
     expect(sideTotal()).not.toMatch(/250\.00/);
   });
 
-  it("keeps the Ziina AED quote when the catalog request fails, and Stripe keeps its quote with extras", async () => {
+  it("keeps the Ziina US dollar quote when the catalog request fails, and Stripe keeps its quote with extras", async () => {
     const user = userEvent.setup();
     catalog.mode = "fail";
     renderTotals();
     await user.click(screen.getByRole("radio", { name: /Ziina/ }));
-    await user.click(screen.getByRole("radio", { name: /Pay in AED/ }));
-    await waitFor(() => expect(topTotal()).toMatch(/AED\s*1,286\.00/));
-    expect(sideTotal()).toMatch(/AED\s*1,286\.00/);
+    await waitFor(() => expect(topTotal()).toMatch(/USD\s*350\.00/));
+    expect(sideTotal()).toMatch(/USD\s*350\.00/);
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("Visa details couldn't be loaded.");
     expect(alert.textContent).not.toMatch(/svc-1|Invalid JSON/);
@@ -308,7 +307,7 @@ describe("charged Ziina total", () => {
     expect(screen.getByText("Date of birth")).toBeInTheDocument();
     expect(screen.getByText("Passport")).toBeInTheDocument();
     expect(topTotal()).not.toMatch(/470,465\.00/);
-    await user.click(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ }));
+    await user.click(screen.getByRole("radio", { name: /Credit\/Debit Cards/ }));
     await waitFor(() => expect(topTotal()).toMatch(/NGN\s*470,465\.00/));
     expect(sideTotal()).toMatch(/470,465\.00/);
     expect(topTotal()).not.toMatch(/AED|USD/);
