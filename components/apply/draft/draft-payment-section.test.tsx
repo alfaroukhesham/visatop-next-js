@@ -853,6 +853,85 @@ describe("DraftPaymentSection terms error", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps Cancel & Reset visible when cancelling the open session fails", async () => {
+    const user = userEvent.setup();
+    let finishCancel: (released: boolean) => void = () => undefined;
+    const cancelPending = new Promise<boolean>((resolve) => {
+      finishCancel = resolve;
+    });
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: "CONFLICT",
+              message: "Checkout cannot be started for this application",
+              details: { reason: "checkout_in_progress" },
+            },
+          }),
+          { status: 409 },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const expectButtonWhileAlertNamesIt = () => {
+      const alert = screen.queryByRole("alert");
+      if (alert?.textContent?.includes("Cancel & Reset")) {
+        expect(screen.getByRole("button", { name: "Cancel & Reset" })).toBeInTheDocument();
+      }
+    };
+    const FailureHarness = () => {
+      const [checkoutError, setCheckoutError] = useState<string | null>(null);
+      const [cancelLocked, setCancelLocked] = useState(false);
+      return (
+        <DraftPaymentSection
+          applicationId="app-1"
+          app={choiceApp}
+          paymentReadiness="ready"
+          requiredSlotKeys={[]}
+          uploadedTypes={[]}
+          countdown={null}
+          checkoutError={checkoutError}
+          onDismissCheckoutError={() => setCheckoutError(null)}
+          onCancelCheckout={() => {
+            setCancelLocked(true);
+            return cancelPending.then((released) => {
+              setCancelLocked(false);
+              return released;
+            });
+          }}
+          checkout={{
+            ...checkout,
+            onError: setCheckoutError,
+          }}
+          embeddedUrl={null}
+          fincraInline={null}
+          confirming={false}
+          sessionLoading={false}
+          showPaddleRetry={false}
+          termsAccepted
+          onTermsAcceptedChange={() => undefined}
+          termsError={null}
+          onTermsError={() => undefined}
+          cancelLocked={cancelLocked}
+          onLeaveCheckout={async () => false}
+        />
+      );
+    };
+    render(<FailureHarness />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cancel & Reset");
+    expectButtonWhileAlertNamesIt();
+    await user.click(screen.getByRole("button", { name: "Cancel & Reset" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Cancel & Reset");
+    expect(screen.getByRole("button", { name: "Cancel & Reset" })).toBeDisabled();
+    expectButtonWhileAlertNamesIt();
+    finishCancel(false);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel & Reset" })).toBeEnabled());
+    expect(screen.getByRole("alert")).toHaveTextContent("Cancel & Reset");
+    expectButtonWhileAlertNamesIt();
+    vi.unstubAllGlobals();
+  });
+
   it("starts a new Stripe session after Cancel & Reset clears the previous one", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(

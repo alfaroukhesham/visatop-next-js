@@ -413,7 +413,7 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
         countdown={draft.countdown}
         checkoutError={checkoutError}
         onDismissCheckoutError={() => setCheckoutError(null)}
-        onCancelCheckout={quote ? quote.cancelCheckout : () => void cancelOpenCheckout()}
+        onCancelCheckout={quote ? () => quote.cancelCheckout() : () => cancelOpenCheckout()}
         payBlocked={quote?.payBlocked ?? false}
         payDescribedBy={quote?.payDescribedBy ?? null}
         termsAccepted={termsAccepted}

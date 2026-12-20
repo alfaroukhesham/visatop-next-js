@@ -50,7 +50,7 @@ interface ICheckoutQuoteContext {
   refreshQuote: () => void;
   setDateBlocksPay: (blocked: boolean) => void;
   registerCancelCheckout: (cancel: (() => Promise<boolean> | boolean) | null) => void;
-  cancelCheckout: () => void;
+  cancelCheckout: () => Promise<boolean>;
   /** True while a Fincra or Ziina checkout session is open on the payment step. */
   checkoutSessionOpen: boolean;
   setCheckoutSessionOpen: (open: boolean) => void;
@@ -303,7 +303,7 @@ export const CheckoutQuoteProvider: FC<ICheckoutQuoteProviderProps> = ({
     return true;
   }, []);
 
-  const cancelCheckout = useCallback(() => {
+  const cancelCheckout = useCallback(async (): Promise<boolean> => {
     const wasLocked = Boolean(previewRef.current?.locked);
     setPaying(false);
     setLockedOverride(false);
@@ -313,20 +313,19 @@ export const CheckoutQuoteProvider: FC<ICheckoutQuoteProviderProps> = ({
       setPreview(unlocked);
     }
     const cancel = cancelRef.current;
-    if (!cancel) return;
-    void (async () => {
-      const ok = await cancel();
-      if (ok) {
-        setPaying(false);
-        setLockedOverride(false);
-        return;
-      }
-      if (!wasLocked || !previewRef.current) return;
-      const relocked = { ...previewRef.current, locked: true };
-      previewRef.current = relocked;
-      setPreview(relocked);
-      setLockedOverride(true);
-    })();
+    if (!cancel) return false;
+    const ok = await cancel();
+    if (ok) {
+      setPaying(false);
+      setLockedOverride(false);
+      return true;
+    }
+    if (!wasLocked || !previewRef.current) return false;
+    const relocked = { ...previewRef.current, locked: true };
+    previewRef.current = relocked;
+    setPreview(relocked);
+    setLockedOverride(true);
+    return false;
   }, []);
 
   const locked = Boolean(preview?.locked) || lockedOverride;

@@ -51,6 +51,8 @@ type CheckoutHandlers = {
   onStripeSession?: (session: { clientSecret: string; publishableKey: string; currency: string }) => void;
 };
 
+type TCancelCheckoutResult = void | boolean | Promise<void | boolean>;
+
 interface IDraftPaymentSectionProps {
   applicationId: string;
   app: PublicApplication;
@@ -60,7 +62,8 @@ interface IDraftPaymentSectionProps {
   countdown: number | null;
   checkoutError: string | null;
   onDismissCheckoutError: () => void;
-  onCancelCheckout: () => void;
+  /** True when the open session was released. False when the customer can try again. */
+  onCancelCheckout: () => TCancelCheckoutResult;
   checkout: CheckoutHandlers;
   embeddedUrl: string | null;
   fincraInline: TFincraInlineCheckoutData | null;
@@ -216,8 +219,11 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   };
   const requestCancel = () => {
     if (confirming || cancelLocked) return;
-    setSessionBlocked(false);
-    onCancelCheckout();
+    void (async () => {
+      const released = await onCancelCheckout();
+      if (released === true) setSessionBlocked(false);
+      if (released === false) setSessionBlocked(true);
+    })();
   };
   const confirmLeave = async () => {
     if (!onPrevious || confirming) return;
@@ -374,8 +380,8 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         if (failed && parsed && reason === "checkout_in_progress" && !recover) {
           recover = true;
           preparedSessionKey.current = null;
-          setSessionBlocked(false);
-          if (onLeaveCheckout) await onLeaveCheckout();
+          const released = onLeaveCheckout ? await onLeaveCheckout() : false;
+          if (released) setSessionBlocked(false);
           attempt = checkoutAttempt.current;
           continue;
         }
@@ -557,8 +563,9 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     />
   );
 
+  const alertNamesReset = Boolean(checkoutError?.includes(t("payment.cancelAndReset")));
   const openSessionReset =
-    sessionBlocked && !cancelLocked && hasChoices ? (
+    hasChoices && (sessionBlocked || alertNamesReset) ? (
       <div className="flex w-full justify-start">
         <ClientButton
           type="button"
