@@ -141,9 +141,13 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const [hostedLinkCopied, setHostedLinkCopied] = useState(false);
   const [hostedCopyFailed, setHostedCopyFailed] = useState(false);
   const [openingCheckout, setOpeningCheckout] = useState(false);
+  const [sessionBlocked, setSessionBlocked] = useState(false);
+  const [checkoutEpoch, setCheckoutEpoch] = useState(0);
   const [pickedChoice, setPickedChoice] = useState<TPaymentChoiceSelection | null>(null);
   const placeInFlight = useRef(false);
   const preparedSessionKey = useRef<string | null>(null);
+  const checkoutAttempt = useRef(0);
+  const sawCancelLock = useRef(false);
   const pickedChoiceRef = useRef(pickedChoice);
   const placeChoiceRef = useRef<(selection: TPaymentChoiceSelection) => Promise<void>>(async () => undefined);
   const sectionRef = useRef<HTMLElement>(null);
@@ -322,75 +326,104 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     placeInFlight.current = true;
     setOpeningCheckout(true);
     onPayingChange?.(true);
+    let attempt = checkoutAttempt.current;
     try {
-      if (selection.provider === "ziina" && (stripeSession || stripeHold)) {
-        const released = onLeaveCheckout ? await onLeaveCheckout() : false;
-        if (!released) {
-          checkout.onError(t("payment.leaveCheckoutFailed"));
-          return;
+      let recover = false;
+      let releasedZiinaSwitch = false;
+      for (;;) {
+        if (selection.provider === "ziina" && (stripeSession || stripeHold) && !releasedZiinaSwitch) {
+          releasedZiinaSwitch = true;
+          const released = onLeaveCheckout ? await onLeaveCheckout() : false;
+          if (!released) {
+            if (attempt === checkoutAttempt.current) checkout.onError(t("payment.leaveCheckoutFailed"));
+            return;
+          }
+          attempt = checkoutAttempt.current;
         }
-      }
-      const res = await fetch(apiHref("/checkout"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          applicationId,
-          termsAccepted: true,
-          paymentProvider: selection.provider,
-          paymentCurrency: selection.currency,
-        }),
-      });
-      if (!res.ok) {
-        let message = t("checkout.errors.failedDot");
+        const res = await fetch(apiHref("/checkout"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            applicationId,
+            termsAccepted: true,
+            paymentProvider: selection.provider,
+            paymentCurrency: selection.currency,
+          }),
+        });
+        let envelope: {
+          ok?: boolean;
+          data?: {
+            provider?: string;
+            clientSecret?: string;
+            publishableKey?: string;
+            status?: string;
+            embeddedUrl?: string;
+          };
+          error?: { code?: string; message?: string; details?: { reason?: string } };
+        } = {};
+        let parsed = true;
         try {
           const raw = await res.text();
-          const envelope = raw
-            ? (JSON.parse(raw) as { error?: { code?: string; message?: string; details?: { reason?: string } } })
-            : {};
-          message = checkoutErrorToUserMessage(envelope.error, t);
+          envelope = raw ? (JSON.parse(raw) as typeof envelope) : {};
         } catch {
-          message = t("checkout.errors.failedDot");
+          parsed = false;
         }
-        throw new Error(message);
-      }
-      const raw = await res.text();
-      const envelope = raw
-        ? (JSON.parse(raw) as {
-            ok?: boolean;
-            data?: {
-              provider?: string;
-              clientSecret?: string;
-              publishableKey?: string;
-              status?: string;
-              embeddedUrl?: string;
-            };
-            error?: { code?: string; message?: string; details?: { reason?: string } };
-          })
-        : {};
-      if (!envelope.ok || !envelope.data) {
-        throw new Error(checkoutErrorToUserMessage(envelope.error, t));
-      }
-      onCheckoutStarted?.();
-      const data = envelope.data;
-      if (data.provider === "stripe" && data.status === "complete") {
-        checkout.onSuccess();
+        const reason = envelope.error?.details?.reason;
+        const failed = !parsed || !res.ok || !envelope.ok || !envelope.data;
+        if (failed && parsed && reason === "checkout_in_progress" && !recover) {
+          recover = true;
+          preparedSessionKey.current = null;
+          if (onLeaveCheckout) await onLeaveCheckout();
+          attempt = checkoutAttempt.current;
+          continue;
+        }
+        if (attempt !== checkoutAttempt.current) {
+          preparedSessionKey.current = null;
+          setCheckoutEpoch((epoch) => epoch + 1);
+          return;
+        }
+        if (failed) {
+          if (selection.provider === "stripe") preparedSessionKey.current = null;
+          if (reason === "checkout_in_progress") setSessionBlocked(true);
+          checkout.onError(
+            parsed ? checkoutErrorToUserMessage(envelope.error, t) : t("checkout.errors.failedDot"),
+          );
+          return;
+        }
+        setSessionBlocked(false);
+        onCheckoutStarted?.();
+        const data = envelope.data;
+        if (!data) {
+          checkout.onError(t("checkout.errors.failedDot"));
+          return;
+        }
+        if (data.provider === "stripe" && data.status === "complete") {
+          checkout.onSuccess();
+          return;
+        }
+        if (data.provider === "stripe" && data.clientSecret && data.publishableKey) {
+          preparedSessionKey.current = `${applicationId}:${selection.currency}`;
+          checkout.onStripeSession?.({
+            clientSecret: data.clientSecret,
+            publishableKey: data.publishableKey,
+            currency: selection.currency,
+          });
+          return;
+        }
+        if (data.provider === "ziina" && data.embeddedUrl) {
+          onDismissCheckoutError();
+          checkout.onZiinaEmbedded(data.embeddedUrl);
+          return;
+        }
+        checkout.onError(checkoutErrorToUserMessage(envelope.error, t));
         return;
       }
-      if (data.provider === "stripe" && data.clientSecret && data.publishableKey) {
-        checkout.onStripeSession?.({
-          clientSecret: data.clientSecret,
-          publishableKey: data.publishableKey,
-          currency: selection.currency,
-        });
-        return;
-      }
-      if (data.provider === "ziina" && data.embeddedUrl) {
-        onDismissCheckoutError();
-        checkout.onZiinaEmbedded(data.embeddedUrl);
-        return;
-      }
-      throw new Error(checkoutErrorToUserMessage(envelope.error, t));
     } catch (err: unknown) {
+      if (attempt !== checkoutAttempt.current) {
+        preparedSessionKey.current = null;
+        setCheckoutEpoch((epoch) => epoch + 1);
+        return;
+      }
       if (selection.provider === "stripe") preparedSessionKey.current = null;
       checkout.onError(err instanceof Error ? err.message : t("checkout.errors.failedDot"));
     } finally {
@@ -405,12 +438,28 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   useEffect(() => {
     placeChoiceRef.current = placeChoice;
   });
+  useEffect(() => {
+    if (cancelLocked) {
+      if (!sawCancelLock.current) {
+        checkoutAttempt.current += 1;
+        preparedSessionKey.current = null;
+        setSessionBlocked(false);
+      }
+      sawCancelLock.current = true;
+      return;
+    }
+    if (sawCancelLock.current) {
+      preparedSessionKey.current = null;
+      sawCancelLock.current = false;
+    }
+  }, [cancelLocked]);
   const stripeChoice = (app.paymentChoices ?? []).find((choice) => choice.provider === "stripe") ?? null;
   useEffect(() => {
     if (!termsAccepted || payBlocked || confirming || cancelLocked) return;
     if (!stripeChoice) return;
     if (stripeSession || stripeHold || ziinaHold || embeddedUrl || fincraInline || fincraHostedUrl) return;
     if (app.paymentStatus !== "unpaid") return;
+    if (placeInFlight.current) return;
     const picked = pickedChoiceRef.current;
     const currency = picked?.provider === "stripe" ? picked.currency : stripeChoice.defaultCurrency;
     const key = `${applicationId}:${currency}`;
@@ -421,6 +470,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     app.paymentStatus,
     applicationId,
     cancelLocked,
+    checkoutEpoch,
     confirming,
     embeddedUrl,
     fincraHostedUrl,
@@ -475,6 +525,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       />
     ) : null,
     onBack: backFromChoice,
+    hideBack: Boolean(embeddedUrl),
     hidePlaceOrder: Boolean(fincraInline) || Boolean(fincraHostedUrl),
     onSelectionChange: (selection: TPaymentChoiceSelection) => {
       setPickedChoice((current) =>
@@ -503,6 +554,23 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     />
   );
 
+  const openSessionReset =
+    sessionBlocked && hasChoices ? (
+      <div className="flex w-full justify-start">
+        <ClientButton
+          type="button"
+          variant="ghost"
+          className="text-secondary hover:bg-accent hover:text-secondary h-11 min-h-11 w-fit max-w-full justify-start self-start px-0 text-base font-medium underline decoration-secondary/50 underline-offset-4"
+          disabled={confirming || cancelLocked}
+          aria-disabled={confirming || cancelLocked || undefined}
+          title={confirming ? t("payment.confirmingLeaveBlocked") : undefined}
+          onClick={requestCancel}
+        >
+          {t("payment.cancelAndReset")}
+        </ClientButton>
+      </div>
+    ) : null;
+
   return (
     <section
       ref={sectionRef}
@@ -519,6 +587,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       {showUnpaidPay && hasChoices ? (
         <div className="space-y-4">
           {checkoutError ? <CheckoutErrorAlert message={checkoutError} /> : null}
+          {openSessionReset}
           {choiceCard}
           <div data-whatsapp-inline="">
             <PaymentWhatsAppHelp />
@@ -558,6 +627,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       {showCheckoutCard && !showPaymentFrame && hasChoices ? (
         <div className="space-y-4">
           {checkoutError ? <CheckoutErrorAlert message={checkoutError} /> : null}
+          {openSessionReset}
           {choiceCard}
           <div data-whatsapp-inline="">
             <PaymentWhatsAppHelp />

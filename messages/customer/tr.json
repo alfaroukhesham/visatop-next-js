@@ -572,7 +572,7 @@
     "errors": {
       "genericStart": "Ödeme başlatılamadı. Lütfen kısa süre sonra tekrar deneyin.",
       "fincraPendingOpen": "Açık bir ödeme var. Bitirin veya havale tamamlanana kadar bekleyin.",
-      "checkoutInProgress": "Bu başvuru için zaten açık bir ödeme oturumunuz var. Devam etmek için aşağıdaki Ödemenizi tamamlayın seçeneğini kullanın veya baştan başlamak için İptal et ve sıfırla seçeneğini kullanın.",
+      "checkoutInProgress": "Bu başvuru için zaten açık bir ödeme oturumunuz var. Temizlemek ve yeniden ödemek için İptal et ve sıfırla seçeneğini kullanın.",
       "notReady": "Bu başvuru henüz ödemeye hazır değil. Sayfayı yenileyin — bilgilerinizi yeni kaydettiyseniz bir an bekleyip tekrar deneyin.",
       "originBlocked": "Bu adresten ödeme başlatılamaz (örneğin HTTPS olmadan localhost). Sitenin yayınlanmış https bağlantısını kullanın veya yerel ödeme testi için geliştiricinizden etkinleştirmesini isteyin.",
       "missingGuestEmail": "Ödemeden önce vize seçim adımında e-postanızı ekleyin.",

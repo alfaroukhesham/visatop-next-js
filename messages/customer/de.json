@@ -572,7 +572,7 @@
     "errors": {
       "genericStart": "Wir konnten den Checkout nicht starten. Bitte versuchen Sie es in Kürze erneut.",
       "fincraPendingOpen": "Eine Zahlung ist noch offen. Schließen Sie sie ab, oder warten Sie auf die Überweisung.",
-      "checkoutInProgress": "Für diesen Antrag ist bereits eine Zahlungssitzung geöffnet. Nutzen Sie unten „Zahlung abschließen“, um fortzufahren, oder wählen Sie „Abbrechen & Zurücksetzen“, um neu zu beginnen.",
+      "checkoutInProgress": "Für diesen Antrag ist bereits eine Zahlungssitzung geöffnet. Wählen Sie „Abbrechen & Zurücksetzen“, um sie zu löschen und erneut zu zahlen.",
       "notReady": "Dieser Antrag ist noch nicht zur Zahlung bereit. Aktualisieren Sie die Seite — wenn Sie gerade Ihre Angaben gespeichert haben, warten Sie einen Moment und versuchen Sie es erneut.",
       "originBlocked": "Zahlungen können von dieser Adresse nicht gestartet werden (z. B. localhost ohne HTTPS). Verwenden Sie den veröffentlichten https-Link dieser Website oder bitten Sie Ihre Entwickler, lokale Zahlungstests zu aktivieren.",
       "missingGuestEmail": "Geben Sie Ihre E-Mail im Visumauswahlschritt ein, bevor Sie bezahlen.",

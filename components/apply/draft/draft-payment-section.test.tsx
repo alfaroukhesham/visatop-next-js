@@ -22,6 +22,11 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "payment.leaveCheckoutFailed": "We couldn't cancel this payment. Stay on this page and try again.",
       "payment.confirmingLeaveBlocked": "Confirming your payment…",
       "payment.cancelAndReset": "Cancel & Reset",
+      "payment.back": "Back",
+      "checkout.errors.checkoutInProgress":
+        "You already have a payment session open for this application. Choose Cancel & Reset to clear it and pay again.",
+      "checkout.errors.failedDot": "Checkout failed.",
+      "payment.stripeFormPending": "The secure card form opens here, on this page, when you place the order.",
       "payment.securePayment": "Secure payment",
       "payment.cancelPayment": "Cancel",
       "payment.editDetails": "Edit details",
@@ -689,5 +694,267 @@ describe("DraftPaymentSection terms error", () => {
     expect(body).toMatchObject({ paymentProvider: "ziina", paymentCurrency: "USD", termsAccepted: true });
     expect(onLeaveCheckout.mock.invocationCallOrder[0]).toBeLessThan(fetchMock.mock.invocationCallOrder[0] ?? 0);
     vi.unstubAllGlobals();
+  });
+
+  const choiceApp = {
+    ...app,
+    paymentStatus: "unpaid" as const,
+    paymentChoices: [
+      {
+        provider: "stripe" as const,
+        isDefault: true,
+        defaultCurrency: "NGN",
+        currencies: [{ code: "NGN", amountMinor: "36213900" }],
+      },
+      {
+        provider: "ziina" as const,
+        isDefault: false,
+        defaultCurrency: "USD",
+        currencies: [{ code: "USD", amountMinor: "18000" }],
+      },
+    ],
+  };
+
+  it("clears a blocking session and opens the Stripe form after checkout is cancelled", async () => {
+    const onError = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => true);
+    let attempts = 0;
+    const fetchMock = vi.fn(async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: "CONFLICT",
+              message: "Checkout cannot be started for this application",
+              details: { reason: "checkout_in_progress" },
+            },
+          }),
+          { status: 409 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          data: { provider: "stripe", clientSecret: "cs_after_cancel", publishableKey: "pk_test" },
+        }),
+        { status: 200 },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const SessionHarness = () => {
+      const [stripeSession, setStripeSession] = useState<{ clientSecret: string; publishableKey: string } | null>(
+        null,
+      );
+      const [checkoutError, setCheckoutError] = useState<string | null>(null);
+      return (
+        <DraftPaymentSection
+          applicationId="app-1"
+          app={choiceApp}
+          paymentReadiness="ready"
+          requiredSlotKeys={[]}
+          uploadedTypes={[]}
+          countdown={null}
+          checkoutError={checkoutError}
+          onDismissCheckoutError={() => setCheckoutError(null)}
+          onCancelCheckout={() => undefined}
+          checkout={{
+            ...checkout,
+            onError: (message) => {
+              onError(message);
+              setCheckoutError(message);
+            },
+            onStripeSession: (session) => {
+              setCheckoutError(null);
+              setStripeSession({ clientSecret: session.clientSecret, publishableKey: session.publishableKey });
+            },
+          }}
+          embeddedUrl={null}
+          fincraInline={null}
+          confirming={false}
+          sessionLoading={false}
+          showPaddleRetry={false}
+          termsAccepted
+          onTermsAcceptedChange={() => undefined}
+          termsError={null}
+          onTermsError={() => undefined}
+          onLeaveCheckout={onLeaveCheckout}
+          stripeSession={stripeSession}
+        />
+      );
+    };
+    render(<SessionHarness />);
+    expect(await screen.findByTestId("stripe-link-element")).toBeInTheDocument();
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(onError).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Cancel & Reset" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/form below/i)).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows Cancel & Reset when a cancelled checkout still blocks payment", async () => {
+    const user = userEvent.setup();
+    const onCancelCheckout = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => false);
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: "CONFLICT",
+              message: "Checkout cannot be started for this application",
+              details: { reason: "checkout_in_progress" },
+            },
+          }),
+          { status: 409 },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const BlockedHarness = () => {
+      const [checkoutError, setCheckoutError] = useState<string | null>(null);
+      return (
+        <DraftPaymentSection
+          applicationId="app-1"
+          app={choiceApp}
+          paymentReadiness="ready"
+          requiredSlotKeys={[]}
+          uploadedTypes={[]}
+          countdown={null}
+          checkoutError={checkoutError}
+          onDismissCheckoutError={() => setCheckoutError(null)}
+          onCancelCheckout={onCancelCheckout}
+          checkout={{
+            ...checkout,
+            onError: setCheckoutError,
+          }}
+          embeddedUrl={null}
+          fincraInline={null}
+          confirming={false}
+          sessionLoading={false}
+          showPaddleRetry={false}
+          termsAccepted
+          onTermsAcceptedChange={() => undefined}
+          termsError={null}
+          onTermsError={() => undefined}
+          onLeaveCheckout={onLeaveCheckout}
+        />
+      );
+    };
+    render(<BlockedHarness />);
+    const reset = await screen.findByRole("button", { name: "Cancel & Reset" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Cancel & Reset");
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/form below/i);
+    expect(screen.getByText(/The secure card form opens here/)).toBeInTheDocument();
+    await user.click(reset);
+    expect(onCancelCheckout).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("starts a new Stripe session after Cancel & Reset clears the previous one", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: true,
+            data: { provider: "stripe", clientSecret: "cs_fresh", publishableKey: "pk_test" },
+          }),
+          { status: 200 },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const RestartHarness = () => {
+      const [cancelLocked, setCancelLocked] = useState(false);
+      const [stripeSession, setStripeSession] = useState<{ clientSecret: string; publishableKey: string } | null>(
+        null,
+      );
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setStripeSession(null);
+              setCancelLocked(true);
+            }}
+          >
+            Start cancel
+          </button>
+          <button type="button" onClick={() => setCancelLocked(false)}>
+            Finish cancel
+          </button>
+          <DraftPaymentSection
+            applicationId="app-1"
+            app={choiceApp}
+            paymentReadiness="ready"
+            requiredSlotKeys={[]}
+            uploadedTypes={[]}
+            countdown={null}
+            checkoutError={null}
+            onDismissCheckoutError={() => undefined}
+            onCancelCheckout={() => undefined}
+            checkout={{
+              ...checkout,
+              onStripeSession: (session) =>
+                setStripeSession({ clientSecret: session.clientSecret, publishableKey: session.publishableKey }),
+            }}
+            embeddedUrl={null}
+            fincraInline={null}
+            confirming={false}
+            sessionLoading={false}
+            showPaddleRetry={false}
+            termsAccepted
+            onTermsAcceptedChange={() => undefined}
+            termsError={null}
+            onTermsError={() => undefined}
+            cancelLocked={cancelLocked}
+            stripeSession={stripeSession}
+          />
+        </>
+      );
+    };
+    render(<RestartHarness />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(await screen.findByTestId("stripe-link-element")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Start cancel" }));
+    await user.click(screen.getByRole("button", { name: "Finish cancel" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps one confirmed back control while Ziina checkout is open", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={{ ...choiceApp, paymentStatus: "checkout_created" }}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={null}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl="https://pay.ziina.com/embed/abc"
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        onPrevious={onPrevious}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Go back and cancel" })).toBeInTheDocument();
   });
 });

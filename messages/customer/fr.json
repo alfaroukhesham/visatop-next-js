@@ -572,7 +572,7 @@
     "errors": {
       "genericStart": "Nous n'avons pas pu démarrer le paiement. Veuillez réessayer dans un instant.",
       "fincraPendingOpen": "Un paiement est encore ouvert. Terminez-le, ou attendez la fin du virement.",
-      "checkoutInProgress": "Vous avez déjà une session de paiement ouverte pour cette demande. Utilisez Finaliser votre paiement ci-dessous pour continuer, ou choisissez Annuler et réinitialiser pour recommencer.",
+      "checkoutInProgress": "Vous avez déjà une session de paiement ouverte pour cette demande. Choisissez Annuler et réinitialiser pour l'effacer et payer à nouveau.",
       "notReady": "Cette demande n'est pas encore prête pour le paiement. Actualisez la page — si vous venez d'enregistrer vos informations, attendez un instant et réessayez.",
       "originBlocked": "Les paiements ne peuvent pas être lancés depuis cette adresse (par exemple localhost sans HTTPS). Utilisez le lien https publié pour ce site, ou demandez à votre développeur d'activer les tests de paiement en local.",
       "missingGuestEmail": "Ajoutez votre e-mail à l'étape de sélection du visa avant de payer.",

@@ -270,12 +270,6 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     setCheckoutError(t("checkout.errors.paymentNotCompleted"));
   }, [quote, t]);
 
-  const onZiinaCanceled = useCallback(() => {
-    setConfirming(false);
-    quote?.setPaying(false);
-    setCheckoutError(t("checkout.errors.paymentNotCompleted"));
-  }, [quote, t]);
-
   const cancelOpenCheckout = useCallback(async (): Promise<boolean> => {
     if (cancelInFlight.current) return false;
     cancelInFlight.current = true;
@@ -321,6 +315,12 @@ export const ApplicationPaymentPanel: FC<IApplicationPaymentPanelProps> = ({ app
     pollCleanupRef.current?.();
     return true;
   }, [draft, embeddedUrl]);
+
+  const onZiinaCanceled = useCallback(() => {
+    setConfirming(false);
+    quote?.setPaying(false);
+    void cancelOpenCheckout();
+  }, [cancelOpenCheckout, quote]);
 
   const onEditFincraDetails = useCallback(async () => {
     const cancelled = await cancelOpenCheckout();
