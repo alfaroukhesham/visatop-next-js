@@ -205,7 +205,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     Boolean(stripeHold) ||
     Boolean(ziinaHold) ||
     sessionBlocked ||
-    alertNamesReset;
+    checkoutError === t("checkout.errors.checkoutInProgress");
   const copyHostedLink = async () => {
     if (!fincraHostedUrl) return;
     try {
