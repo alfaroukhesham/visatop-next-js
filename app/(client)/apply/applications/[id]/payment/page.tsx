@@ -6,6 +6,7 @@ import { ApplyTwoColumn } from "@/components/apply/apply-two-column";
 import { CheckoutOrderRecap } from "@/components/apply/checkout-order-recap";
 import { CheckoutQuoteProvider } from "@/components/apply/checkout-quote-provider";
 import { PaymentDisplayCurrencyProvider } from "@/components/apply/payment-display-currency";
+import { MobilePaymentStepLine } from "@/components/apply/mobile-payment-step-line";
 import { PayOrderSummary } from "@/components/apply/pay-order-summary";
 import { ApplicationPaymentPanel } from "@/components/apply/application-payment-panel";
 import { resolveApplyPageAccess } from "@/lib/applications/apply-page-access";
@@ -96,7 +97,7 @@ const ApplyApplicationPaymentPage = async ({ params }: IApplyApplicationPaymentP
               />
             </div>
           }
-          contentClassName="theme-client-rise mx-auto w-full max-w-4xl space-y-8"
+          contentClassName="theme-client-rise mx-auto w-full max-w-4xl space-y-4 md:space-y-8"
         >
           <header className="space-y-1.5">
             <h1 className="font-heading text-foreground text-xl! font-semibold leading-snug tracking-tight md:text-[1.75rem]!">
@@ -107,6 +108,7 @@ const ApplyApplicationPaymentPage = async ({ params }: IApplyApplicationPaymentP
             </p>
           </header>
           <PayOrderSummary applicationId={id} visaNames={visaNames} showLineItems={false} />
+          <MobilePaymentStepLine step={offered ? 5 : 4} total={offered ? 6 : 5} />
           <ApplicationPaymentPanel applicationId={id} />
         </ApplyTwoColumn>
       </div>

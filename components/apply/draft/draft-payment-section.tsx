@@ -496,6 +496,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   };
   const choiceProps = {
     choices: app.paymentChoices ?? [],
+    catalogCurrency: app.catalogCurrency,
     termsAccepted,
     onTermsAcceptedChange,
     termsError,
@@ -538,6 +539,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     <StripeElementsCheckout
       publishableKey={stripeSession.publishableKey}
       clientSecret={stripeSession.clientSecret}
+      walletCurrency={stripeHold?.currency ?? null}
     >
       <StripeSessionChoice
         {...choiceProps}

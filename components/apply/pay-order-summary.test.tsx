@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { useEffect, type FC, type ReactNode } from "react";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TClientQuotePreview } from "@/lib/apply/checkout-extras-ui";
 
@@ -31,6 +31,8 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "extras.recap.fastTrack": "Fast Track processing",
       "extras.recap.total": "Total",
       "extras.locked": "Locked",
+      "payment.continueToPayment": "Continue to payment ↓",
+      "payment.jumpAnnouncement": "Payment details. Choose how to pay.",
     };
     return copy[key] ?? key;
   },
@@ -96,22 +98,22 @@ describe("PayOrderSummary", () => {
       <PayOrderSummary applicationId="app-1" visaNames={["14 Days - Single Entry"]} previewOverride={preview()} />,
     );
     const section = screen.getByTestId("pay-order");
-    expect(section.className).not.toMatch(/lg:hidden/);
+    expect(section.className).not.toContain("min-[1025px]:hidden");
     const lines = screen.getByTestId("pay-order-lines");
-    expect(lines.className).toMatch(/lg:hidden/);
+    expect(lines.className).toContain("min-[1025px]:hidden");
     const card = document.querySelector("[data-testid='pay-order'] .grid");
     expect(card).toBeTruthy();
     expect(card?.className).toMatch(/grid-cols-\[auto_minmax\(0,1fr\)\]/);
-    expect(card?.className).toMatch(/lg:max-w-md/);
-    expect(card?.className).toMatch(/lg:grid-cols-\[auto_1fr\]/);
-    expect(screen.getByText("Your order").className).toMatch(/lg:hidden/);
+    expect(card?.className).toContain("min-[1025px]:max-w-md");
+    expect(card?.className).toContain("min-[1025px]:grid-cols-[auto_1fr]");
+    expect(screen.getByText("Your order").className).toContain("min-[1025px]:hidden");
     expect(screen.getByText("Trip details").className).toMatch(/hidden/);
-    expect(screen.getByText("Trip details").className).toMatch(/lg:inline/);
+    expect(screen.getByText("Trip details").className).toContain("min-[1025px]:inline");
     const total = screen.getByText("Total");
     const totalRow = screen.getByTestId("pay-order-total");
     expect(lines.contains(total)).toBe(false);
     expect(totalRow.contains(total)).toBe(true);
-    expect(totalRow.className).toMatch(/min-\[1025px\]:hidden/);
+    expect(totalRow.className).toContain("min-[1025px]:hidden");
     expect(totalRow.className).not.toMatch(/(?:^|\s)lg:hidden(?:\s|$)/);
     expect(totalRow.parentElement?.lastElementChild).toBe(totalRow);
     expect(total.className).toMatch(/font-bold/);
@@ -122,17 +124,17 @@ describe("PayOrderSummary", () => {
     const change = screen.getByRole("link", { name: "Change extras" });
     expect(change.className).toMatch(/inline-flex/);
     expect(change.className).toMatch(/min-h-11/);
-    expect(change.className).toMatch(/lg:min-h-0/);
-    expect(change.className).toMatch(/lg:py-3/);
-    expect(change.className).toMatch(/lg:-my-3/);
+    expect(change.className).toContain("min-[1025px]:min-h-0");
+    expect(change.className).toContain("min-[1025px]:py-3");
+    expect(change.className).toContain("min-[1025px]:-my-3");
     const extrasRow = change.closest("[data-testid='pay-order-extras']")?.querySelector("div");
-    expect(extrasRow?.className).toMatch(/lg:min-h-0/);
+    expect(extrasRow?.className).toContain("min-[1025px]:min-h-0");
     expect(lines.contains(change)).toBe(false);
     expect(change.parentElement?.textContent).not.toMatch(/NGN/);
     const extras = screen.getByTestId("pay-order-extras");
     expect(extras.contains(change)).toBe(true);
     expect(extras.compareDocumentPosition(totalRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(extras.className).toMatch(/lg:contents/);
+    expect(extras.className).toContain("min-[1025px]:contents");
     expect(extras.textContent).toMatch(/Added/);
     expect(extras.textContent).not.toMatch(/NGN/);
     const insurance = within(lines).getByText(/Travel insurance/);
@@ -218,7 +220,7 @@ describe("PayOrderSummary", () => {
     );
     expect(screen.queryByTestId("pay-order-lines")).toBeNull();
     const total = screen.getByTestId("pay-order-total");
-    expect(total.className).toMatch(/min-\[1025px\]:hidden/);
+    expect(total.className).toContain("min-[1025px]:hidden");
     expect(total.className).not.toMatch(/(?:^|\s)lg:hidden(?:\s|$)/);
     expect(total).toHaveTextContent("Total");
     expect(total.textContent).toMatch(/362,139\.00/);
@@ -256,6 +258,31 @@ describe("PayOrderSummary", () => {
     await waitFor(() => expect(screen.getByTestId("currency-ready")).toHaveTextContent("AED"));
     expect(await screen.findByText("AED 918.00")).toBeInTheDocument();
     expect(screen.getByTestId("pay-order-total").textContent).not.toMatch(/NGN|USD/);
+  });
+
+  it("scrolls to the payment view from a button that does not submit", () => {
+    const matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(max-width: 1024px)" || query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal("matchMedia", matchMedia);
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    document.body.innerHTML = '<div id="payment-view-start"></div><h2 id="payment-details-title" tabindex="-1"></h2>';
+    const { unmount } = render(
+      <PayOrderSummary applicationId="app-1" visaNames={["14 Days - Single Entry"]} previewOverride={preview()} />,
+    );
+    const jump = screen.getByTestId("continue-to-payment");
+    expect(jump).toHaveAttribute("type", "button");
+    expect(jump.textContent).toMatch(/payment/i);
+    fireEvent.click(jump);
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(document.getElementById("payment-details-title")).toHaveFocus();
+    expect(screen.getByTestId("payment-jump-status")).toHaveTextContent(/Payment details/);
+    unmount();
+    vi.unstubAllGlobals();
   });
 
   it("keeps the local quote total when the selected currency matches", async () => {

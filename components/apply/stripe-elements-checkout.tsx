@@ -26,17 +26,23 @@ import {
   useCheckoutElements,
   type StripeUseCheckoutElementsResult,
 } from "@stripe/react-stripe-js/checkout";
+import { revealCheckoutTerms } from "@/components/apply/checkout-terms-checkbox";
 import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
 import { stripeElementLocale } from "@/lib/payments/stripe-element-locale";
 import {
+  CheckoutWalletAvailability,
   PaymentProviderChoice,
   useExpressChargeAllowed,
+  type TCheckoutWallets,
+  type TExpressCheckoutMode,
   type TPaymentChoiceSelection,
 } from "@/components/apply/payment-provider-choice";
 
 interface IStripeElementsCheckoutProps {
   publishableKey: string;
   clientSecret: string;
+  /** Currency the open Checkout Session charges. Wallet rows stay hidden when the browser cannot pay it. */
+  walletCurrency?: string | null;
   children: ReactNode;
 }
 
@@ -47,17 +53,22 @@ const EXPRESS_BUTTON_PX = 44;
 const checkoutOptions = (clientSecret: string) => ({ clientSecret });
 
 /** Stable identity so the Payment Element mount effect does not see a fresh `{}` each render. */
-const STRIPE_PAYMENT_ELEMENT_OPTIONS: StripeCheckoutPaymentElementOptions = {};
+const STRIPE_PAYMENT_ELEMENT_OPTIONS: StripeCheckoutPaymentElementOptions = {
+  wallets: { applePay: "never", googlePay: "never" },
+};
+
+export const expressCheckoutPaymentMethods = (mode: TExpressCheckoutMode) => {
+  if (mode === "apple_pay") return { applePay: "always" as const, googlePay: "never" as const, link: "never" as const };
+  if (mode === "google_pay") return { applePay: "never" as const, googlePay: "always" as const, link: "never" as const };
+  return { applePay: "never" as const, googlePay: "never" as const, link: "auto" as const };
+};
 
 /** Partial on purpose: the checkout type lists every key, and unused keys must stay unset. */
-const STRIPE_EXPRESS_CHECKOUT_OPTIONS = {
-  buttonHeight: EXPRESS_BUTTON_PX,
-  paymentMethods: {
-    applePay: "always",
-    googlePay: "always",
-    link: "auto",
-  } satisfies NonNullable<StripeCheckoutExpressCheckoutElementOptions["paymentMethods"]>,
-} as StripeCheckoutExpressCheckoutElementOptions;
+const expressCheckoutOptions = (mode: TExpressCheckoutMode): StripeCheckoutExpressCheckoutElementOptions =>
+  ({
+    buttonHeight: EXPRESS_BUTTON_PX,
+    paymentMethods: expressCheckoutPaymentMethods(mode),
+  }) as StripeCheckoutExpressCheckoutElementOptions;
 
 const readFrameSize = (frame: HTMLIFrameElement): { width: number; height: number } => {
   const box = frame.getBoundingClientRect();
@@ -113,6 +124,7 @@ const expandCollapsedExpressFrame = (host: HTMLElement, walletsAvailable: boolea
 export const StripeElementsCheckout: FC<IStripeElementsCheckoutProps> = ({
   publishableKey,
   clientSecret,
+  walletCurrency = null,
   children,
 }) => {
   // Checkout elementsOptions only accepts appearance, loader, fonts, and syncAddressCheckbox.
@@ -123,14 +135,38 @@ export const StripeElementsCheckout: FC<IStripeElementsCheckoutProps> = ({
     [locale, publishableKey],
   );
   const options = useMemo(() => checkoutOptions(clientSecret), [clientSecret]);
+  const [wallets, setWallets] = useState<TCheckoutWallets>({ applePay: false, googlePay: false });
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const stripe = await loadStripe(publishableKey);
+      if (cancelled || !stripe || typeof stripe.paymentRequest !== "function") return;
+      try {
+        const request = stripe.paymentRequest({
+          country: "AE",
+          currency: (walletCurrency ?? "usd").trim().toLowerCase() || "usd",
+          total: { label: "Total", amount: 100 },
+        });
+        const result = await request.canMakePayment();
+        if (cancelled) return;
+        setWallets({ applePay: Boolean(result?.applePay), googlePay: Boolean(result?.googlePay) });
+      } catch {
+        if (!cancelled) setWallets({ applePay: false, googlePay: false });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [publishableKey, walletCurrency]);
   return (
     <CheckoutElementsProvider stripe={stripePromise} options={options}>
-      {children}
+      <CheckoutWalletAvailability value={wallets}>{children}</CheckoutWalletAvailability>
     </CheckoutElementsProvider>
   );
 };
 
 interface IStripeExpressCheckoutSlotProps {
+  mode?: TExpressCheckoutMode;
   onError: (message: string) => void;
   termsAccepted: boolean;
   onTermsRejected: () => void;
@@ -140,6 +176,7 @@ interface IStripeExpressCheckoutSlotProps {
 }
 
 export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
+  mode = "link",
   onError,
   termsAccepted,
   onTermsRejected,
@@ -261,8 +298,8 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
     <div ref={hostRef} className="min-h-11 w-full min-w-0" data-testid="stripe-express-checkout">
       {checkoutState.type === "success" ? (
         <ExpressCheckoutElement
-          key={mountKey}
-          options={STRIPE_EXPRESS_CHECKOUT_OPTIONS}
+          key={`${mode}-${mountKey}`}
+          options={expressCheckoutOptions(mode)}
           onReady={onExpressReady}
           onConfirm={(event) => void confirmExpress(event)}
         />
@@ -342,6 +379,7 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
   const [chargePending, setChargePending] = useState(false);
   const [stripePhase, setStripePhase] = useState<TStripePhase>("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [expressMode, setExpressMode] = useState<TExpressCheckoutMode>("link");
 
   useLayoutEffect(() => {
     onErrorRef.current = onError;
@@ -419,11 +457,16 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
         paying={stripePhase === "loading"}
         confirming={Boolean(rest.confirming) || chargePending}
         stripeCheckout={stripePhase === "success" ? "ready" : "loading"}
+        onExpressModeChange={setExpressMode}
         expressCheckout={
           <StripeExpressCheckoutSlot
+            mode={expressMode}
             onError={onError}
             termsAccepted={rest.termsAccepted}
-            onTermsRejected={() => rest.onTermsError(t("checkout.errors.termsRequired"))}
+            onTermsRejected={() => {
+              rest.onTermsError(t("checkout.errors.termsRequired"));
+              revealCheckoutTerms();
+            }}
             onChargeStart={startCharge}
             onChargeEnd={endCharge}
           />

@@ -10,6 +10,7 @@ import {
   type TClientQuotePreview,
 } from "@/lib/apply/checkout-extras-ui";
 import { ProcessingSpeedLine } from "@/components/apply/processing-speed-line";
+import { cn } from "@/lib/utils";
 
 export type TExtrasVisaName = {
   name: string;
@@ -49,6 +50,8 @@ interface IExtrasBreakdownProps {
   live?: boolean;
   /** Pay places the total after the extras row so it stays the last order row. */
   omitTotal?: boolean;
+  /** Payment preview matches the live recap: the aside total is desktop-only. */
+  hideTotalOnMobile?: boolean;
 }
 
 const uniqueNames = (names: readonly TExtrasVisaNameInput[]): TExtrasVisaNameInput[] => {
@@ -74,6 +77,7 @@ export const ExtrasBreakdown: FC<IExtrasBreakdownProps> = ({
   announcement = null,
   live = true,
   omitTotal = false,
+  hideTotalOnMobile = false,
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
@@ -179,7 +183,7 @@ export const ExtrasBreakdown: FC<IExtrasBreakdownProps> = ({
         </div>
       ) : null}
       {omitTotal ? null : (
-        <>
+        <div className={cn(hideTotalOnMobile && "max-[1025px]:hidden")}>
           <div className="border-border flex min-h-6 items-baseline justify-between gap-3 border-t pt-3 text-sm">
             <p className="text-foreground font-bold">{t("extras.recap.total")}</p>
             <p className="text-foreground shrink-0 text-end text-base font-bold tabular-nums">
@@ -196,7 +200,7 @@ export const ExtrasBreakdown: FC<IExtrasBreakdownProps> = ({
               ) : null}
             </p>
           ) : null}
-        </>
+        </div>
       )}
       {showSpeed ? (
         <ProcessingSpeedLine

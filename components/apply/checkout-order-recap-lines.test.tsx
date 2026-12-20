@@ -212,6 +212,7 @@ describe("payment page total breakpoint", () => {
   it("hides the side total through 1024px and shows it from 1025px", () => {
     const source = readFileSync(join(process.cwd(), "components/apply/checkout-order-recap.tsx"), "utf8");
     expect(source).toMatch(/hideTotalOnMobile && "max-\[1025px\]:hidden"/);
+    expect(source).not.toMatch(/hideTotalOnMobile && "max-\[1024px\]:hidden"/);
     expect(source).not.toMatch(/hideTotalOnMobile && "max-lg:hidden"/);
   });
 });

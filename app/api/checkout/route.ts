@@ -27,6 +27,7 @@ import { isTrustedZiinaEmbeddedUrl } from "@/lib/payments/ziina-embedded";
 import { peekResolvedFxRateFromTx } from "@/lib/pricing/fx-usd-aed";
 import { membersHaveStoredPricesInCurrency } from "@/lib/payments/resolve-checkout-provider";
 import {
+  currencyForJourneyCheckout,
   listApplicantPaymentChoices,
   selectApplicantPaymentChoice,
 } from "@/lib/payments/applicant-payment-choices";
@@ -286,9 +287,10 @@ export async function POST(req: Request) {
         hasStoredLocalPrice,
         preferredCurrency: primary.catalogCurrency,
       });
+      const journeyCurrency = currencyForJourneyCheckout(paymentChoices, requestedProvider);
       const selectedChoice = selectApplicantPaymentChoice(paymentChoices, {
         provider: requestedProvider,
-        currency: requestedCurrency,
+        currency: journeyCurrency ?? requestedCurrency,
       });
       if (!selectedChoice.ok) {
         await tx.update(schema.application).set({ checkoutState: "none" }).where(inArray(schema.application.id, memberIds));

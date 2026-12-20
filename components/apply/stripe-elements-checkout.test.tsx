@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { useLayoutEffect, useRef, type FC, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type FC, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -223,13 +223,13 @@ describe("StripeSessionChoice", () => {
     expect(harness.providerOptions).toEqual({ clientSecret: "cs_test" });
   });
 
-  it("shows Apple Pay and Google Pay whenever Stripe allows them, and keeps Link on auto", () => {
+  it("shows Express Checkout as Link only", () => {
     renderSession();
     expect(harness.expressOptions).toEqual({
       buttonHeight: 44,
       paymentMethods: {
-        applePay: "always",
-        googlePay: "always",
+        applePay: "never",
+        googlePay: "never",
         link: "auto",
       },
     });
@@ -243,11 +243,11 @@ describe("StripeSessionChoice", () => {
     expect(screen.getByTestId("stripe-express-checkout")).toContainElement(link);
     expect(harness.expressOptions).toEqual({
       buttonHeight: 44,
-      paymentMethods: { applePay: "always", googlePay: "always", link: "auto" },
+      paymentMethods: { applePay: "never", googlePay: "never", link: "auto" },
     });
     expect(screen.getByTestId("stripe-link-element")).toHaveAttribute("data-mount", "2");
     expect(screen.getByTestId("stripe-express-frame")).toHaveStyle({ minHeight: "44px" });
-    expect(screen.getByRole("heading", { name: "Express checkout" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Express Checkout" })).toBeInTheDocument();
     expect(
       screen.getByTestId("stripe-express-checkout").compareDocumentPosition(screen.getByText("OR")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -255,11 +255,12 @@ describe("StripeSessionChoice", () => {
     expect(screen.getByTestId("stripe-payment-element")).toContainElement(screen.getByTestId("stripe-card-element"));
     await user.click(screen.getByRole("radio", { name: /Ziina/ }));
     expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ })).toHaveAttribute(
+    expect(screen.getByRole("radio", { name: /Credit\/Debit Cards/ })).toHaveAttribute(
       "aria-checked",
       "false",
     );
     expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "true");
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByRole("button", { name: "Place order" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
@@ -273,9 +274,12 @@ describe("StripeSessionChoice", () => {
     expect(harness.mounts).toBe(2);
 
     await user.click(screen.getByRole("radio", { name: /Ziina/ }));
-    await user.click(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ }));
-    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    await user.click(screen.getByRole("radio", { name: /Credit\/Debit Cards/ }));
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByTestId("stripe-link-element")).toHaveAttribute("data-mount", "2");
+    expect(harness.mounts).toBe(2);
+    await user.click(screen.getByRole("button", { name: "Express Checkout" }));
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
     expect(harness.mounts).toBe(2);
 
     await clickLink();
@@ -297,7 +301,7 @@ describe("StripeSessionChoice", () => {
     expect(screen.getByTestId("stripe-express-frame")).not.toHaveStyle({ minHeight: "44px" });
   });
 
-  it("charges Link only when the total on screen is the Stripe session amount", async () => {
+  it("does not let Link confirm the Stripe session while Ziina is selected", async () => {
     const user = userEvent.setup();
     harness.confirm.mockResolvedValue({ type: "error", error: { message: "Card was declined" } });
     renderSession();
@@ -316,35 +320,77 @@ describe("StripeSessionChoice", () => {
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByTestId("shown-total").textContent).toMatch(/USD\s*180\.00/);
     expect(screen.getByTestId("shown-total").textContent).not.toMatch(/2,500\.00/);
+    expect(screen.queryByRole("radio", { name: /Pay in/ })).toBeNull();
     await clickLink();
     expect(harness.confirm).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole("radio", { name: /661\.20/ }));
-    expect(screen.getByTestId("shown-total").textContent).toMatch(/AED\s*661\.20/);
-    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
-    await clickLink();
-    expect(harness.confirm).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ }));
+    await user.click(screen.getByRole("button", { name: "Express Checkout" }));
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "false");
     expect(screen.getByTestId("shown-total").textContent).toMatch(/NGN\s*2,500\.00/);
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
     await clickLink();
     expect(harness.confirm).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves Link inactive when Ziina is already selected and the Stripe session is in naira", async () => {
+  it("scrolls to Terms and focuses the checkbox when Link is used before they are accepted", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === "(prefers-reduced-motion: reduce)",
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const bundle = getCustomerI18nBundle("en");
+    const Harness: FC = () => {
+      const [accepted, setAccepted] = useState(false);
+      const [error, setError] = useState<string | null>(null);
+      return (
+        <CustomerI18nProvider locale="en" messages={bundle.messages} fallback={bundle.fallback}>
+          <PaymentDisplayCurrencyProvider>
+            <StripeSessionChoice
+              choices={nigeria}
+              termsAccepted={accepted}
+              onTermsAcceptedChange={setAccepted}
+              termsError={error}
+              onTermsError={setError}
+              onBack={() => undefined}
+              onError={() => undefined}
+              onOtherProvider={() => undefined}
+              sessionCurrency="NGN"
+            />
+          </PaymentDisplayCurrencyProvider>
+        </CustomerI18nProvider>
+      );
+    };
+    render(<Harness />);
+    await clickLink();
+    expect(harness.confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Terms of Use/);
+    expect(document.getElementById("checkout-terms-accepted")).toHaveFocus();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps Link closed when Ziina is already selected until Express Checkout is picked", async () => {
+    harness.confirm.mockResolvedValue({ type: "error", error: { message: "Card was declined" } });
     renderSession({ initialSelection: { provider: "ziina", currency: "USD" } });
     expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "true");
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByTestId("shown-total").textContent).toMatch(/USD\s*180\.00/);
     await clickLink();
     expect(harness.confirm).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Express Checkout" }));
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    await clickLink();
+    expect(harness.confirm).toHaveBeenCalledTimes(1);
   });
 
   it("does not confirm Link while Stripe checkout is being cancelled", async () => {
     renderSession({ cancelLocked: true });
-    expect(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /Credit\/Debit Cards/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("shown-total").textContent).toMatch(/NGN\s*2,500\.00/);
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
@@ -392,7 +438,7 @@ describe("StripeSessionChoice", () => {
     });
     await user.click(screen.getByRole("radio", { name: /Ziina/ }));
     expect(screen.queryByTestId("stripe-card-element")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ }));
+    await user.click(screen.getByRole("radio", { name: /Credit\/Debit Cards/ }));
     expect(screen.getByTestId("stripe-card-element")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Place order" }));
     expect(harness.validateElements).toHaveBeenCalledTimes(1);

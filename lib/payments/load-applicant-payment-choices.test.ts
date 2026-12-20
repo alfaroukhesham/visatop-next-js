@@ -74,11 +74,9 @@ describe("loadPublicPaymentChoices", () => {
 
     const stripe = choices.find((choice) => choice.provider === "stripe");
     const ziina = choices.find((choice) => choice.provider === "ziina");
-    expect(stripe?.currencies).toEqual([{ code: "NGN", amountMinor: "505000" }]);
-    expect(ziina?.currencies).toEqual([
-      { code: "USD", amountMinor: "41000" },
-      { code: "AED", amountMinor: "137000" },
-    ]);
+    expect(stripe?.currencies).toEqual([{ code: "USD", amountMinor: "41000" }]);
+    expect(stripe?.defaultCurrency).toBe("USD");
+    expect(ziina?.currencies).toEqual([{ code: "USD", amountMinor: "41000" }]);
     expect(applyPartyExtrasToCheckout).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({

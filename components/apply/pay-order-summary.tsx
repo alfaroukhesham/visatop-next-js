@@ -16,6 +16,8 @@ import {
   type TClientQuotePreview,
 } from "@/lib/apply/checkout-extras-ui";
 import { insuranceStepOffered } from "@/lib/checkout-extras/party-insurance";
+import { MOBILE_CHECKOUT_MEDIA_QUERY, scrollToTarget } from "@/lib/apply/mobile-checkout-submit";
+import { useNarrowViewport } from "@/lib/client/use-narrow-viewport";
 
 interface IPayOrderSummaryProps {
   applicationId: string;
@@ -34,6 +36,7 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
+  const mobile = useNarrowViewport(MOBILE_CHECKOUT_MEDIA_QUERY);
   const quote = useCheckoutQuoteOptional();
   const displayCurrency = usePaymentDisplayCurrency();
   const preview = previewOverride ?? quote?.preview ?? null;
@@ -66,9 +69,13 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
 
   return (
     <section aria-labelledby="pay-order-title" className="space-y-4" data-testid="pay-order">
-      <h2 id="pay-order-title" className="font-heading text-foreground text-base font-semibold md:text-lg">
-        <span className="lg:hidden">{t("payment.orderTitle")}</span>
-        <span className="hidden lg:inline">{t("payment.tripDetailsTitle")}</span>
+      <h2
+        id="pay-order-title"
+        tabIndex={-1}
+        className="font-heading text-foreground text-base font-semibold outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 md:text-lg"
+      >
+        <span className="min-[1025px]:hidden">{t("payment.orderTitle")}</span>
+        <span className="hidden min-[1025px]:inline">{t("payment.tripDetailsTitle")}</span>
       </h2>
       {preview.insuranceRemoved ? (
         <p className="border-secondary/30 bg-accent text-foreground rounded-[12px] border p-3 text-sm" role="status">
@@ -76,9 +83,9 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
         </p>
       ) : null}
       <div className="border-border bg-card rounded-[12px] border p-4 shadow-[0_4px_20px_rgba(0,0,0,0.06)] sm:p-5">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm lg:max-w-md lg:grid-cols-[auto_1fr] lg:gap-x-3">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm min-[1025px]:max-w-md min-[1025px]:grid-cols-[auto_1fr] min-[1025px]:gap-x-3">
           {showLineItems ? (
-          <div className="col-span-2 lg:hidden" data-testid="pay-order-lines">
+          <div className="col-span-2 min-[1025px]:hidden" data-testid="pay-order-lines">
             <ExtrasBreakdown
               preview={preview}
               visaNames={visaNames}
@@ -92,17 +99,17 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
           </div>
           ) : null}
           {offered ? (
-            <div className="col-span-2 lg:contents" data-testid="pay-order-extras">
-              <span className="text-muted-foreground hidden lg:block">{t("extras.recap.insurance")}</span>
-              <div className="flex min-h-11 flex-nowrap items-center justify-between gap-3 lg:block lg:min-h-0">
-                <span className="text-foreground hidden lg:inline">
+            <div className="col-span-2 min-[1025px]:contents" data-testid="pay-order-extras">
+              <span className="text-muted-foreground hidden min-[1025px]:block">{t("extras.recap.insurance")}</span>
+              <div className="flex min-h-11 flex-nowrap items-center justify-between gap-3 min-[1025px]:block min-[1025px]:min-h-0">
+                <span className="text-foreground hidden min-[1025px]:inline">
                   {hasInsurance ? t("extras.recap.added") : t("extras.recap.notAdded")}
                   {" · "}
                 </span>
                 {!hasInsurance ? (
-                  <p className="text-muted-foreground whitespace-nowrap lg:hidden">{t("extras.noExtras")}</p>
+                  <p className="text-muted-foreground whitespace-nowrap min-[1025px]:hidden">{t("extras.noExtras")}</p>
                 ) : null}
-                {changeExtras ? <div className="flex shrink-0 justify-end lg:inline">{changeExtras}</div> : null}
+                {changeExtras ? <div className="flex shrink-0 justify-end min-[1025px]:inline">{changeExtras}</div> : null}
               </div>
             </div>
           ) : null}
@@ -112,7 +119,7 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
             layout="pair"
           />
           <span className="text-muted-foreground whitespace-nowrap">{arrivalLabel}</span>
-          <span className="text-foreground text-end lg:text-start">
+          <span className="text-foreground text-end min-[1025px]:text-start">
             <bdi>{dateLabel}</bdi>
           </span>
           <div className="col-span-2 space-y-2 min-[1025px]:hidden" data-testid="pay-order-total">
@@ -130,6 +137,26 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
             ) : null}
           </div>
         </div>
+        {mobile ? (
+          <button
+            type="button"
+            data-testid="continue-to-payment"
+            className="bg-primary text-primary-foreground mt-3 flex h-[52px] w-full items-center justify-center rounded-[5px] px-4 text-base font-semibold uppercase tracking-wide"
+            onClick={() => {
+              const target = document.getElementById("payment-view-start");
+              if (!(target instanceof HTMLElement)) return;
+              scrollToTarget(target, () => {
+                const heading = document.getElementById("payment-details-title");
+                if (heading instanceof HTMLElement) heading.focus({ preventScroll: true });
+                const live = document.getElementById("payment-jump-status");
+                if (live) live.textContent = t("payment.jumpAnnouncement");
+              });
+            }}
+          >
+            {t("payment.continueToPayment")}
+          </button>
+        ) : null}
+        <p id="payment-jump-status" data-testid="payment-jump-status" role="status" aria-live="polite" className="sr-only" />
         {locked ? <p className="text-muted-foreground mt-2 text-sm">{t("extras.locked")}</p> : null}
       </div>
     </section>
@@ -140,13 +167,13 @@ const ChangeExtras: FC<{ href: string; locked: boolean }> = ({ href, locked }) =
   const t = useCustomerT();
   if (locked) {
     return (
-      <span className="text-muted-foreground inline-flex min-h-11 items-center text-sm lg:min-h-0 lg:py-3 lg:-my-3" aria-disabled="true">
+      <span className="text-muted-foreground inline-flex min-h-11 items-center text-sm min-[1025px]:min-h-0 min-[1025px]:py-3 min-[1025px]:-my-3" aria-disabled="true">
         {t("extras.changeExtras")}
       </span>
     );
   }
   return (
-    <Link href={href} className="text-secondary inline-flex min-h-11 items-center whitespace-nowrap text-sm underline lg:min-h-0 lg:py-3 lg:-my-3">
+    <Link href={href} className="text-secondary inline-flex min-h-11 items-center whitespace-nowrap text-sm underline min-[1025px]:min-h-0 min-[1025px]:py-3 min-[1025px]:-my-3">
       {t("extras.changeExtras")}
     </Link>
   );

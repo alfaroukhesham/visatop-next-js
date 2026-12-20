@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { listApplicantPaymentChoices, selectApplicantPaymentChoice } from "./applicant-payment-choices";
+import {
+  currencyForJourneyCheckout,
+  listApplicantPaymentChoices,
+  selectApplicantPaymentChoice,
+} from "./applicant-payment-choices";
 
 const ngVisible = [
   { code: "USD", kind: "global" as const },
@@ -19,7 +23,21 @@ const globalOnly = [
 ];
 
 describe("listApplicantPaymentChoices", () => {
-  it("offers Stripe in naira as the default and Ziina in USD/AED for Nigeria", () => {
+  it("charges Stripe in the journey currency and Ziina in USD when Nigeria started in naira", () => {
+    expect(
+      listApplicantPaymentChoices({
+        nationalityCode: "NG",
+        visibleCurrencies: ngVisible,
+        hasStoredLocalPrice: true,
+        preferredCurrency: "NGN",
+      }),
+    ).toEqual([
+      { provider: "stripe", currencies: ["NGN"], defaultCurrency: "NGN", isDefault: true },
+      { provider: "ziina", currencies: ["USD"], defaultCurrency: "USD", isDefault: false },
+    ]);
+  });
+
+  it("does not force naira or rand when the journey started in US dollars", () => {
     expect(
       listApplicantPaymentChoices({
         nationalityCode: "NG",
@@ -28,16 +46,30 @@ describe("listApplicantPaymentChoices", () => {
         preferredCurrency: "USD",
       }),
     ).toEqual([
-      { provider: "stripe", currencies: ["NGN"], defaultCurrency: "NGN", isDefault: true },
-      { provider: "ziina", currencies: ["USD", "AED"], defaultCurrency: "USD", isDefault: false },
+      { provider: "stripe", currencies: ["USD"], defaultCurrency: "USD", isDefault: true },
+      { provider: "ziina", currencies: ["USD"], defaultCurrency: "USD", isDefault: false },
     ]);
+    const southAfrica = listApplicantPaymentChoices({
+      nationalityCode: "za",
+      visibleCurrencies: zaVisible,
+      hasStoredLocalPrice: true,
+      preferredCurrency: "USD",
+    });
+    expect(southAfrica[0]).toEqual({
+      provider: "stripe",
+      currencies: ["USD"],
+      defaultCurrency: "USD",
+      isDefault: true,
+    });
+    expect(southAfrica[1]?.currencies).toEqual(["USD"]);
   });
 
-  it("offers Stripe in rand as the default and Ziina in USD/AED for South Africa", () => {
+  it("charges rand on Stripe and USD on Ziina when South Africa started in rand", () => {
     const choices = listApplicantPaymentChoices({
       nationalityCode: "za",
       visibleCurrencies: zaVisible,
       hasStoredLocalPrice: true,
+      preferredCurrency: "ZAR",
     });
     expect(choices[0]).toEqual({
       provider: "stripe",
@@ -45,24 +77,42 @@ describe("listApplicantPaymentChoices", () => {
       defaultCurrency: "ZAR",
       isDefault: true,
     });
-    expect(choices[1]?.provider).toBe("ziina");
-    expect(choices[1]?.currencies).toEqual(["USD", "AED"]);
+    expect(choices[1]).toEqual({
+      provider: "ziina",
+      currencies: ["USD"],
+      defaultCurrency: "USD",
+      isDefault: false,
+    });
   });
 
-  it("does not offer a local Stripe currency when the stored price is missing", () => {
+  it("charges both providers in AED when the journey started in AED", () => {
+    expect(
+      listApplicantPaymentChoices({
+        nationalityCode: "NG",
+        visibleCurrencies: ngVisible,
+        hasStoredLocalPrice: true,
+        preferredCurrency: "AED",
+      }),
+    ).toEqual([
+      { provider: "stripe", currencies: ["AED"], defaultCurrency: "AED", isDefault: true },
+      { provider: "ziina", currencies: ["AED"], defaultCurrency: "AED", isDefault: false },
+    ]);
+  });
+
+  it("falls Stripe back to USD when the stored local price is missing", () => {
     const choices = listApplicantPaymentChoices({
       nationalityCode: "NG",
       visibleCurrencies: ngVisible,
       hasStoredLocalPrice: false,
-      preferredCurrency: "AED",
+      preferredCurrency: "NGN",
     });
     expect(choices.map((c) => c.provider)).toEqual(["stripe", "ziina"]);
-    expect(choices[0]?.currencies).toEqual(["USD", "AED"]);
-    expect(choices[0]?.defaultCurrency).toBe("AED");
+    expect(choices[0]?.currencies).toEqual(["USD"]);
+    expect(choices[1]?.currencies).toEqual(["USD"]);
     expect(choices.some((c) => c.currencies.includes("NGN"))).toBe(false);
   });
 
-  it("offers Stripe as the default and Ziina as secondary for other countries", () => {
+  it("offers one currency on Stripe and Ziina for other countries", () => {
     const choices = listApplicantPaymentChoices({
       nationalityCode: "IN",
       visibleCurrencies: globalOnly,
@@ -70,8 +120,8 @@ describe("listApplicantPaymentChoices", () => {
       preferredCurrency: "AED",
     });
     expect(choices).toEqual([
-      { provider: "stripe", currencies: ["USD", "AED"], defaultCurrency: "AED", isDefault: true },
-      { provider: "ziina", currencies: ["USD", "AED"], defaultCurrency: "AED", isDefault: false },
+      { provider: "stripe", currencies: ["AED"], defaultCurrency: "AED", isDefault: true },
+      { provider: "ziina", currencies: ["AED"], defaultCurrency: "AED", isDefault: false },
     ]);
   });
 
@@ -80,6 +130,7 @@ describe("listApplicantPaymentChoices", () => {
       nationalityCode: "NG",
       visibleCurrencies: ngVisible,
       hasStoredLocalPrice: true,
+      preferredCurrency: "NGN",
     });
     expect(choices.every((c) => c.provider === "stripe" || c.provider === "ziina")).toBe(true);
   });
@@ -90,9 +141,10 @@ describe("selectApplicantPaymentChoice", () => {
     nationalityCode: "NG",
     visibleCurrencies: ngVisible,
     hasStoredLocalPrice: true,
+    preferredCurrency: "NGN",
   });
 
-  it("defaults Nigeria to Stripe in NGN when the client omits a choice", () => {
+  it("defaults a naira journey to Stripe in NGN when the client omits a choice", () => {
     expect(selectApplicantPaymentChoice(choices, {})).toEqual({
       ok: true,
       provider: "stripe",
@@ -101,20 +153,24 @@ describe("selectApplicantPaymentChoice", () => {
     });
   });
 
-  it("accepts Ziina in USD or AED and rejects naira on Ziina", () => {
-    expect(selectApplicantPaymentChoice(choices, { provider: "ziina", currency: "AED" })).toEqual({
+  it("accepts Ziina in the journey currency and rejects naira on Ziina", () => {
+    expect(selectApplicantPaymentChoice(choices, { provider: "ziina", currency: "USD" })).toEqual({
       ok: true,
       provider: "ziina",
-      currency: "AED",
+      currency: "USD",
       isDefault: false,
     });
     expect(selectApplicantPaymentChoice(choices, { provider: "ziina", currency: "NGN" })).toEqual({
       ok: false,
       reason: "currency_not_allowed",
     });
+    expect(selectApplicantPaymentChoice(choices, { provider: "ziina", currency: "AED" })).toEqual({
+      ok: false,
+      reason: "currency_not_allowed",
+    });
   });
 
-  it("rejects Fincra and a Stripe charge in USD for a Nigerian local checkout", () => {
+  it("rejects Fincra and a Stripe charge in USD for a naira journey", () => {
     expect(selectApplicantPaymentChoice(choices, { provider: "fincra", currency: "NGN" })).toEqual({
       ok: false,
       reason: "provider_not_allowed",
@@ -125,11 +181,41 @@ describe("selectApplicantPaymentChoice", () => {
     });
   });
 
-  it("uses the chosen provider's default currency when currency is omitted", () => {
+  it("uses the chosen provider's journey currency when currency is omitted", () => {
     expect(selectApplicantPaymentChoice(choices, { provider: "Ziina" })).toMatchObject({
       ok: true,
       provider: "ziina",
       currency: "USD",
     });
+  });
+});
+
+describe("currencyForJourneyCheckout", () => {
+  const choices = listApplicantPaymentChoices({
+    nationalityCode: "NG",
+    visibleCurrencies: ngVisible,
+    hasStoredLocalPrice: true,
+    preferredCurrency: "USD",
+  });
+
+  it("charges the journey currency and ignores a client-sent currency", () => {
+    expect(currencyForJourneyCheckout(choices, "stripe")).toBe("USD");
+    expect(currencyForJourneyCheckout(choices, "ziina")).toBe("USD");
+    expect(currencyForJourneyCheckout(choices, null)).toBe("USD");
+  });
+
+  it("does not choose a currency for Fincra", () => {
+    expect(currencyForJourneyCheckout(choices, "fincra")).toBeNull();
+  });
+
+  it("charges Ziina in AED only when the journey started in AED", () => {
+    const aed = listApplicantPaymentChoices({
+      nationalityCode: "IN",
+      visibleCurrencies: globalOnly,
+      hasStoredLocalPrice: false,
+      preferredCurrency: "AED",
+    });
+    expect(currencyForJourneyCheckout(aed, "ziina")).toBe("AED");
+    expect(currencyForJourneyCheckout(aed, "stripe")).toBe("AED");
   });
 });

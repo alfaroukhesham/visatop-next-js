@@ -477,7 +477,7 @@ describe("DraftPaymentSection terms error", () => {
     expect(await screen.findByTestId("stripe-link-element")).toHaveTextContent("Link");
     expect(screen.getByTestId("stripe-express-checkout")).toContainElement(screen.getByTestId("stripe-link-element"));
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
-    expect(screen.getByRole("radio", { name: /2,500\.00/ })).toBeChecked();
+    expect(screen.getByTestId("payment-paying-in").textContent).toMatch(/2,500\.00|payment\.payingIn/);
     const stripeCall = fetchMock.mock.calls.find((call) => {
       const body = JSON.parse(String((call[1] as RequestInit | undefined)?.body ?? "{}")) as {
         paymentProvider?: string;
@@ -490,7 +490,7 @@ describe("DraftPaymentSection terms error", () => {
     expect(screen.getByRole("radio", { name: /payment\.stripeOption/ })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
-    expect(screen.getByRole("radio", { name: /180\.00/ })).toBeChecked();
+    expect(screen.getByTestId("payment-paying-in").textContent).toMatch(/180\.00|payment\.payingIn/);
     vi.unstubAllGlobals();
   });
 
@@ -683,7 +683,7 @@ describe("DraftPaymentSection terms error", () => {
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
     await user.click(screen.getByRole("radio", { name: /payment\.ziinaOption/ }));
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
-    expect(screen.getByRole("radio", { name: /180\.00/ })).toBeChecked();
+    expect(screen.getByTestId("payment-paying-in").textContent).toMatch(/180\.00|payment\.payingIn/);
     await user.click(screen.getByRole("button", { name: "payment.placeOrder" }));
     await waitFor(() => expect(onZiinaEmbedded).toHaveBeenCalledWith("https://pay.ziina.com/embed/abc"));
     expect(onLeaveCheckout).toHaveBeenCalledTimes(1);

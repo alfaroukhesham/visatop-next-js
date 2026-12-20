@@ -74,6 +74,7 @@ const KEYS = [
   "payment.stripeOption",
   "payment.stripeMethods",
   "payment.linkExpress",
+  "payment.useLink",
   "payment.ziinaOption",
   "payment.ziinaMethods",
   "payment.currenciesLabel",
@@ -87,6 +88,15 @@ const KEYS = [
   "payment.ziinaFormPending",
   "payment.resumeHint",
   "payment.continuePayment",
+  "payment.applePayOption",
+  "payment.googlePayOption",
+  "payment.payingIn",
+  "payment.chargesInUsd",
+  "payment.continueToPayment",
+  "payment.reviewOrder",
+  "payment.jumpAnnouncement",
+  "payment.stickyTotalCard",
+  "payment.stickyTotalZiina",
 ] as const;
 
 const renderChoice = (
@@ -117,37 +127,39 @@ const renderChoice = (
 describe("PaymentProviderChoice", () => {
   afterEach(() => cleanup());
 
-  it("selects Stripe in NGN first and expands Ziina in USD and AED", async () => {
+  it("opens Credit/Debit Cards and charges Ziina in its journey currency", async () => {
     const user = userEvent.setup();
     const onPlaceOrder = vi.fn();
     renderChoice(nigeria, "en", onPlaceOrder);
-    const stripe = screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ });
+    const stripe = screen.getByRole("radio", { name: /Credit\/Debit Cards/ });
     expect(stripe).toHaveAttribute("aria-checked", "true");
-    expect(screen.getAllByText(/naira/i).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/naira/i);
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/NGN/);
+    expect(screen.queryByRole("radio", { name: /Pay in/ })).toBeNull();
     expect(screen.getByText(/The secure card form opens here/)).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
-    expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText(/dollar/i)).toBeInTheDocument();
-    expect(screen.getByText(/dirham/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: /^Ziina/ }));
+    expect(screen.getByRole("radio", { name: /^Ziina/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/US Dollar/);
+    expect(screen.queryByText(/dirham/i)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Place order" }));
     expect(onPlaceOrder).toHaveBeenCalledWith({ provider: "ziina", currency: "USD" });
   });
 
-  it("shows South Africa on Stripe in rand", () => {
+  it("shows South Africa on Stripe in rand without a currency choice", () => {
     renderChoice(southAfrica);
-    expect(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    expect(screen.getAllByText(/rand/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole("radio", { name: /Credit\/Debit Cards/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/rand/i);
+    expect(screen.queryByRole("radio", { name: /Pay in/ })).toBeNull();
   });
 
-  it("lists USD and AED on both providers for other countries", async () => {
+  it("uses the journey currency for other countries and does not offer a second currency", async () => {
     const user = userEvent.setup();
-    renderChoice(otherCountry);
-    expect(screen.getAllByText(/dollar/i).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
-    expect(screen.getAllByText(/dirham/i).length).toBeGreaterThan(0);
+    renderChoice(otherCountry, "en", vi.fn(), { catalogCurrency: "AED" });
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/UAE Dirham/);
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/AED/);
+    await user.click(screen.getByRole("radio", { name: /^Ziina/ }));
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/UAE Dirham/);
+    expect(screen.queryByRole("radio", { name: /Pay in/ })).toBeNull();
   });
 
   it("renders the Arabic title right to left", () => {
@@ -156,36 +168,33 @@ describe("PaymentProviderChoice", () => {
     expect(screen.getByRole("heading", { name: "تفاصيل الدفع" })).toBeInTheDocument();
   });
 
-  it("lists Nigeria and South Africa currencies on collapsed rows", async () => {
+  it("does not print currency codes on the payment rows", async () => {
     const user = userEvent.setup();
     renderChoice(nigeria);
     const stripe = screen.getByTestId("payment-choice-stripe");
     const ziina = screen.getByTestId("payment-choice-ziina");
-    expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "false");
-    expect(stripe).toHaveTextContent("NGN");
-    expect(ziina).toHaveTextContent("USD / AED");
-    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
-    expect(screen.getByTestId("payment-choice-stripe")).toHaveTextContent("NGN");
-    expect(screen.getByTestId("payment-choice-ziina")).toHaveTextContent("USD / AED");
-    cleanup();
-    renderChoice(southAfrica);
-    expect(screen.getByTestId("payment-choice-stripe")).toHaveTextContent("ZAR");
-    const zaZiina = screen.getByTestId("payment-choice-ziina");
-    expect(zaZiina).toHaveTextContent("USD / AED");
-    expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("radio", { name: /^Ziina/ })).toHaveAttribute("aria-checked", "false");
+    expect(stripe).not.toHaveTextContent("USD / AED");
+    expect(ziina).not.toHaveTextContent("USD / AED");
+    expect(screen.getByRole("img", { name: "Visa" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Mastercard" })).toBeInTheDocument();
+    expect(screen.getByTestId("payment-choice-stripe").querySelector("text")).toBeNull();
+    expect(screen.queryByText(/^Visa$/)).toBeNull();
+    await user.click(screen.getByRole("radio", { name: /^Ziina/ }));
+    expect(screen.getByTestId("payment-choice-stripe")).not.toHaveTextContent("NGN");
+    expect(screen.getByRole("img", { name: "Ziina" })).toBeInTheDocument();
   });
 
-  it("lists each provider's currencies in every customer language, including Arabic", () => {
+  it("keeps the card label in every customer language and does not offer currency radios", () => {
     for (const locale of FALLBACK_CUSTOMER_LOCALE_SLUGS) {
       const view = renderChoice(nigeria, locale);
       const root = view.container.querySelector("[dir]") ?? view.container;
       if (locale === "ar") expect(root).toHaveAttribute("dir", "rtl");
-      const ziina = screen.getByTestId("payment-choice-ziina");
-      const stripe = screen.getByTestId("payment-choice-stripe");
       expect(screen.queryByTestId("payment-express-checkout")).toBeNull();
-      expect(ziina).toHaveTextContent("USD / AED");
-      expect(stripe).toHaveTextContent("NGN");
-      expect(screen.getByRole("radio", { name: /USD/ })).toHaveAttribute("aria-checked", "false");
+      const label = lookupCustomerMessage(getCustomerI18nBundle(locale).messages, "payment.stripeOption") ?? "Credit";
+      const pattern = new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      expect(screen.getByRole("radio", { name: pattern })).toHaveAttribute("aria-checked", "true");
+      expect(screen.queryByRole("radio", { name: /USD/ })).toBeNull();
       cleanup();
     }
   });
@@ -195,7 +204,7 @@ describe("PaymentProviderChoice", () => {
     expect(screen.queryByTestId("payment-express-checkout")).toBeNull();
     expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
     expect(screen.queryByText("OR")).toBeNull();
-    expect(screen.getByText(/Card, Apple Pay, Google Pay, and Link/)).toBeInTheDocument();
+    expect(screen.queryByText(/Card, Apple Pay, Google Pay, and Link/)).toBeNull();
   });
 
   it("keeps Ziina selectable while the express checkout slot is showing", async () => {
@@ -206,21 +215,26 @@ describe("PaymentProviderChoice", () => {
     });
     expect(screen.getByRole("button", { name: "Link" })).toBeInTheDocument();
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
-    expect(screen.getByRole("radio", { name: /2,500\.00/ })).toBeChecked();
-    expect(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    await user.click(screen.getByRole("radio", { name: /Ziina/ }));
-    expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("radio", { name: /Card, Apple Pay, and Google Pay/ })).toHaveAttribute(
-      "aria-checked",
-      "false",
-    );
-    expect(screen.getByRole("button", { name: "Link", hidden: true })).toBeInTheDocument();
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/2,500\.00/);
+    expect(screen.getByRole("radio", { name: /Credit\/Debit Cards/ })).toHaveAttribute("aria-checked", "true");
+    await user.click(screen.getByRole("radio", { name: /^Ziina/ }));
+    expect(screen.getByRole("radio", { name: /^Ziina/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /Credit\/Debit Cards/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "true");
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
-    expect(screen.getByRole("radio", { name: /180\.00/ })).toBeChecked();
+    expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/180\.00/);
     expect(screen.getByText("OR").compareDocumentPosition(screen.getByTestId("payment-choice-ziina")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: /Credit\/Debit Cards/ }));
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "true");
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    await user.click(screen.getByRole("button", { name: "Express Checkout" }));
+    expect(screen.getByRole("button", { name: "Express Checkout" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: /^Ziina/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "false");
+    expect(screen.getByRole("button", { name: "Link" })).toBeEnabled();
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/2,500\.00/);
   });
 
   it("ignores Place order and Back while a payment confirm is in flight", () => {
@@ -239,15 +253,15 @@ describe("PaymentProviderChoice", () => {
     renderChoice(nigeria, "en", vi.fn(), {
       expressCheckout: <button type="button">Link</button>,
     });
-    const row = screen.getByTestId("payment-express-checkout");
+    const row = screen.getByTestId("payment-express-box");
     expect(row.tagName).toBe("DIV");
-    expect(row.className).not.toMatch(/\bborder\b/);
-    expect(row.className).not.toMatch(/bg-white/);
-    const heading = screen.getByRole("heading", { name: "Express checkout" });
+    expect(row.className).toMatch(/\bborder\b/);
+    expect(row).toContainElement(screen.getByTestId("payment-express-checkout"));
+    const heading = screen.getByRole("heading", { name: "Express Checkout" });
     expect(heading.tagName).toBe("H3");
     expect(heading.className).toMatch(/text-sm!/);
     const link = screen.getByRole("button", { name: "Link" });
-    expect(row).toContainElement(link);
+    expect(screen.getByTestId("payment-express-checkout")).toContainElement(link);
     expect(screen.getByText("OR")).toBeInTheDocument();
     expect(row.compareDocumentPosition(screen.getByText("OR")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("OR").compareDocumentPosition(screen.getByTestId("payment-choice-stripe")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -267,7 +281,7 @@ describe("PaymentProviderChoice", () => {
       ziinaForm: <iframe title="payment.iframeTitle" />,
     });
     expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("radio", { name: /Card, Apple Pay/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("radio", { name: /Credit\/Debit Cards/ })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByTitle("payment.iframeTitle")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
@@ -360,6 +374,98 @@ describe("PaymentProviderChoice", () => {
     expect(onPlaceOrder).not.toHaveBeenCalled();
     await user.click(screen.getByRole("checkbox"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("orders Link, card, Ziina, Apple Pay and Google Pay, with Link as the only express method", () => {
+    renderChoice(otherCountry, "en", vi.fn(), {
+      catalogCurrency: "USD",
+      expressCheckout: <button type="button">Link</button>,
+      stripeForm: <div data-testid="card-form" />,
+      wallets: { applePay: true, googlePay: true },
+    });
+    const express = screen.getByTestId("payment-express-checkout");
+    const or = screen.getByTestId("payment-express-or");
+    const card = screen.getByTestId("payment-choice-stripe");
+    const ziina = screen.getByTestId("payment-choice-ziina");
+    const apple = screen.getByTestId("payment-choice-apple-pay");
+    const google = screen.getByTestId("payment-choice-google-pay");
+    expect(express).toContainElement(screen.getByRole("button", { name: "Link" }));
+    expect(express.compareDocumentPosition(or) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(or.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(ziina) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ziina.compareDocumentPosition(apple) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(apple.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card).toContainElement(screen.getByTestId("card-form"));
+    expect(screen.queryByText("Fincra")).toBeNull();
+    expect(screen.queryByRole("radio", { name: /Pay in/ })).toBeNull();
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent("Paying in US Dollar");
+  });
+
+  it("hides a wallet row the browser cannot use and keeps Link in the express box", async () => {
+    const user = userEvent.setup();
+    const onExpressModeChange = vi.fn();
+    renderChoice(nigeria, "en", vi.fn(), {
+      expressCheckout: <button type="button">Link</button>,
+      wallets: { applePay: true, googlePay: false },
+      onExpressModeChange,
+    });
+    expect(screen.queryByTestId("payment-choice-google-pay")).toBeNull();
+    expect(screen.getByTestId("payment-express-checkout")).toContainElement(screen.getByRole("button", { name: "Link" }));
+    await user.click(screen.getByRole("radio", { name: /Apple Pay/ }));
+    expect(onExpressModeChange).toHaveBeenCalledWith("apple_pay");
+    const walletElement = screen.getByRole("button", { name: "Link", exact: true });
+    expect(screen.getByTestId("payment-choice-apple-pay")).toContainElement(walletElement);
+    expect(screen.getByTestId("payment-express-box")).toContainElement(screen.getByTestId("payment-express-link"));
+    expect(screen.getByTestId("payment-express-link")).toHaveTextContent("Switch to Link");
+    expect(screen.getByTestId("payment-express-link")).not.toHaveTextContent(/pay securely/i);
+    expect(screen.getByTestId("payment-choice-apple-pay")).not.toContainElement(screen.getByTestId("payment-express-link"));
+    expect(screen.queryByTestId("payment-express-reserve")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Express Checkout" })).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-or")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Place order" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Switch to Link" }));
+    expect(onExpressModeChange).toHaveBeenCalledWith("link");
+    expect(screen.queryByTestId("payment-express-link")).toBeNull();
+    expect(screen.getByTestId("payment-express-checkout")).toContainElement(screen.getByRole("button", { name: "Link" }));
+    expect(screen.getByTestId("payment-choice-apple-pay")).not.toContainElement(screen.getByRole("button", { name: "Link" }));
+  });
+
+  it("keeps Link collapsed when a wallet is opened after Ziina", async () => {
+    const user = userEvent.setup();
+    renderChoice(nigeria, "en", vi.fn(), {
+      expressCheckout: <button type="button">Wallet</button>,
+      wallets: { applePay: true, googlePay: true },
+    });
+    await user.click(screen.getByRole("radio", { name: /^Ziina/ }));
+    await user.click(screen.getByRole("radio", { name: /Apple Pay/ }));
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "true");
+    expect(screen.queryByRole("button", { name: "Switch to Link" })).toBeNull();
+    expect(screen.getByTestId("payment-choice-apple-pay")).toContainElement(screen.getByRole("button", { name: "Wallet" }));
+    await user.click(screen.getByRole("radio", { name: /Google Pay/ }));
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "true");
+    expect(screen.queryByRole("button", { name: "Switch to Link" })).toBeNull();
+    expect(screen.getByTestId("payment-choice-google-pay")).toContainElement(screen.getByRole("button", { name: "Wallet" }));
+  });
+
+  it("translates the Link switch on the Arabic page", async () => {
+    const user = userEvent.setup();
+    renderChoice(nigeria, "ar", vi.fn(), {
+      expressCheckout: <button type="button">Link</button>,
+      wallets: { applePay: true, googlePay: false },
+    });
+    await user.click(screen.getByRole("radio", { name: /Apple Pay/ }));
+    const link = screen.getByTestId("payment-express-link");
+    expect(link).toHaveTextContent("التبديل إلى Link");
+    expect(link).not.toHaveTextContent("Pay securely");
+    expect(link).not.toHaveTextContent("Switch to Link");
+  });
+
+  it("tells the customer when Ziina falls back to US dollars", () => {
+    renderChoice(nigeria, "en", vi.fn(), { catalogCurrency: "NGN" });
+    expect(screen.queryByTestId("payment-currency-fallback")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /^Ziina/ }));
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/US Dollar/);
+    expect(screen.getByTestId("payment-currency-fallback")).toHaveTextContent(/US Dollar/);
   });
 });
 
