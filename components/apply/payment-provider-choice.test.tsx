@@ -205,6 +205,8 @@ describe("PaymentProviderChoice", () => {
     expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
     expect(screen.queryByText("OR")).toBeNull();
     expect(screen.queryByText(/Card, Apple Pay, Google Pay, and Link/)).toBeNull();
+    expect(screen.getByTestId("payment-choice-apple-pay")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-choice-google-pay")).toBeInTheDocument();
   });
 
   it("keeps Ziina selectable while the express checkout slot is showing", async () => {
@@ -369,7 +371,6 @@ describe("PaymentProviderChoice", () => {
       catalogCurrency: "USD",
       expressCheckout: <button type="button">Link</button>,
       stripeForm: <div data-testid="card-form" />,
-      wallets: { applePay: true, googlePay: true },
     });
     const express = screen.getByTestId("payment-express-checkout");
     const or = screen.getByTestId("payment-express-or");
@@ -389,20 +390,26 @@ describe("PaymentProviderChoice", () => {
     expect(screen.getByTestId("payment-paying-in")).toHaveTextContent("Paying in US Dollar");
   });
 
-  it("hides a wallet row the browser cannot use and keeps Link in the express box", async () => {
+  it("shows Apple Pay and Google Pay when the browser cannot use them", async () => {
     const user = userEvent.setup();
     const onExpressModeChange = vi.fn();
     renderChoice(nigeria, "en", vi.fn(), {
       expressCheckout: <button type="button">Link</button>,
-      wallets: { applePay: true, googlePay: false },
       onExpressModeChange,
     });
-    expect(screen.queryByTestId("payment-choice-google-pay")).toBeNull();
-    expect(screen.getByTestId("payment-express-checkout")).toContainElement(screen.getByRole("button", { name: "Link" }));
-    await user.click(screen.getByRole("radio", { name: /Apple Pay/ }));
+    expect(screen.getByTestId("payment-choice-apple-pay")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-choice-google-pay")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-checkout")).toContainElement(
+      screen.getByRole("button", { name: /^Link$/ }),
+    );
+    expect(screen.getByTestId("payment-choice-apple-pay")).not.toContainElement(
+      screen.getByRole("button", { name: /^Link$/ }),
+    );
+    await user.click(screen.getByRole("radio", { name: "Apple Pay" }));
     expect(onExpressModeChange).toHaveBeenCalledWith("apple_pay");
-    const walletElement = screen.getByRole("button", { name: "Link", exact: true });
+    const walletElement = screen.getByRole("button", { name: /^Link$/ });
     expect(screen.getByTestId("payment-choice-apple-pay")).toContainElement(walletElement);
+    expect(screen.getByTestId("payment-choice-google-pay")).not.toContainElement(walletElement);
     expect(screen.getByTestId("payment-express-box")).toContainElement(screen.getByTestId("payment-express-link"));
     expect(screen.getByTestId("payment-express-link")).toHaveTextContent("Switch to Link");
     expect(screen.getByTestId("payment-express-link")).not.toHaveTextContent(/pay securely/i);
@@ -411,18 +418,50 @@ describe("PaymentProviderChoice", () => {
     expect(screen.getByRole("heading", { name: "Express Checkout" })).toBeInTheDocument();
     expect(screen.getByTestId("payment-express-or")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Place order" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Google Pay" }));
+    expect(onExpressModeChange).toHaveBeenCalledWith("google_pay");
+    expect(screen.getByTestId("payment-choice-google-pay")).toContainElement(
+      screen.getByRole("button", { name: /^Link$/ }),
+    );
+    expect(screen.getByTestId("payment-choice-apple-pay")).not.toContainElement(
+      screen.getByRole("button", { name: /^Link$/ }),
+    );
     await user.click(screen.getByRole("button", { name: "Switch to Link" }));
     expect(onExpressModeChange).toHaveBeenCalledWith("link");
     expect(screen.queryByTestId("payment-express-link")).toBeNull();
-    expect(screen.getByTestId("payment-express-checkout")).toContainElement(screen.getByRole("button", { name: "Link" }));
-    expect(screen.getByTestId("payment-choice-apple-pay")).not.toContainElement(screen.getByRole("button", { name: "Link" }));
+    expect(screen.getByTestId("payment-express-checkout")).toContainElement(
+      screen.getByRole("button", { name: /^Link$/ }),
+    );
+    expect(screen.getByTestId("payment-choice-apple-pay")).not.toContainElement(
+      screen.getByRole("button", { name: /^Link$/ }),
+    );
+    expect(screen.getByTestId("payment-choice-google-pay")).not.toContainElement(
+      screen.getByRole("button", { name: /^Link$/ }),
+    );
+  });
+
+  it("keeps Place order when a wallet is chosen before the Stripe element exists", async () => {
+    const user = userEvent.setup();
+    renderChoice(nigeria, "en", vi.fn());
+    expect(screen.getByText("The secure card form opens here, on this page, when you place the order.")).toBeInTheDocument();
+    const ziina = screen.getByTestId("payment-choice-ziina");
+    const apple = screen.getByTestId("payment-choice-apple-pay");
+    const google = screen.getByTestId("payment-choice-google-pay");
+    expect(ziina.compareDocumentPosition(apple) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(apple.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("payment-express-checkout")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Apple Pay" }));
+    expect(screen.getByRole("radio", { name: "Apple Pay" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "Place order" })).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Google Pay" }));
+    expect(screen.getByRole("radio", { name: "Google Pay" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "Place order" })).toBeInTheDocument();
   });
 
   it("keeps Link collapsed when a wallet is opened after Ziina", async () => {
     const user = userEvent.setup();
     renderChoice(nigeria, "en", vi.fn(), {
       expressCheckout: <button type="button">Wallet</button>,
-      wallets: { applePay: true, googlePay: true },
     });
     await user.click(screen.getByRole("radio", { name: /^Ziina/ }));
     await user.click(screen.getByRole("radio", { name: /Apple Pay/ }));
@@ -439,9 +478,10 @@ describe("PaymentProviderChoice", () => {
     const user = userEvent.setup();
     renderChoice(nigeria, "ar", vi.fn(), {
       expressCheckout: <button type="button">Link</button>,
-      wallets: { applePay: true, googlePay: false },
     });
-    await user.click(screen.getByRole("radio", { name: /Apple Pay/ }));
+    expect(screen.getByRole("radio", { name: "Apple Pay" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Google Pay" })).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Apple Pay" }));
     const link = screen.getByTestId("payment-express-link");
     expect(link).toHaveTextContent("التبديل إلى Link");
     expect(link).not.toHaveTextContent("Pay securely");

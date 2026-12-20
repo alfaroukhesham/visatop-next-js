@@ -30,10 +30,8 @@ import { revealCheckoutTerms } from "@/components/apply/checkout-terms-checkbox"
 import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
 import { stripeElementLocale } from "@/lib/payments/stripe-element-locale";
 import {
-  CheckoutWalletAvailability,
   PaymentProviderChoice,
   useExpressChargeAllowed,
-  type TCheckoutWallets,
   type TExpressCheckoutMode,
   type TPaymentChoiceSelection,
 } from "@/components/apply/payment-provider-choice";
@@ -41,8 +39,6 @@ import {
 interface IStripeElementsCheckoutProps {
   publishableKey: string;
   clientSecret: string;
-  /** Currency the open Checkout Session charges. Wallet rows stay hidden when the browser cannot pay it. */
-  walletCurrency?: string | null;
   children: ReactNode;
 }
 
@@ -124,7 +120,6 @@ const expandCollapsedExpressFrame = (host: HTMLElement, walletsAvailable: boolea
 export const StripeElementsCheckout: FC<IStripeElementsCheckoutProps> = ({
   publishableKey,
   clientSecret,
-  walletCurrency = null,
   children,
 }) => {
   // Checkout elementsOptions only accepts appearance, loader, fonts, and syncAddressCheckbox.
@@ -135,32 +130,9 @@ export const StripeElementsCheckout: FC<IStripeElementsCheckoutProps> = ({
     [locale, publishableKey],
   );
   const options = useMemo(() => checkoutOptions(clientSecret), [clientSecret]);
-  const [wallets, setWallets] = useState<TCheckoutWallets>({ applePay: false, googlePay: false });
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const stripe = await loadStripe(publishableKey);
-      if (cancelled || !stripe || typeof stripe.paymentRequest !== "function") return;
-      try {
-        const request = stripe.paymentRequest({
-          country: "AE",
-          currency: (walletCurrency ?? "usd").trim().toLowerCase() || "usd",
-          total: { label: "Total", amount: 100 },
-        });
-        const result = await request.canMakePayment();
-        if (cancelled) return;
-        setWallets({ applePay: Boolean(result?.applePay), googlePay: Boolean(result?.googlePay) });
-      } catch {
-        if (!cancelled) setWallets({ applePay: false, googlePay: false });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [publishableKey, walletCurrency]);
   return (
     <CheckoutElementsProvider stripe={stripePromise} options={options}>
-      <CheckoutWalletAvailability value={wallets}>{children}</CheckoutWalletAvailability>
+      {children}
     </CheckoutElementsProvider>
   );
 };
@@ -379,7 +351,9 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
   const [chargePending, setChargePending] = useState(false);
   const [stripePhase, setStripePhase] = useState<TStripePhase>("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [expressMode, setExpressMode] = useState<TExpressCheckoutMode>("link");
+  const [expressMode, setExpressMode] = useState<TExpressCheckoutMode>(
+    rest.initialMethod === "apple_pay" || rest.initialMethod === "google_pay" ? rest.initialMethod : "link",
+  );
 
   useLayoutEffect(() => {
     onErrorRef.current = onError;
