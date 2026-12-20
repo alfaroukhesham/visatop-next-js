@@ -192,7 +192,6 @@ export const ExtrasStepPreviewClient: FC<IExtrasStepPreviewClientProps> = ({ vie
             onTermsAcceptedChange={() => undefined}
             termsError={null}
             onTermsError={() => undefined}
-            wallets={{ applePay: true, googlePay: true }}
             expressCheckout={expressCheckout}
             onExpressModeChange={setExpressMode}
             stripeForm={<PreviewCardForm />}

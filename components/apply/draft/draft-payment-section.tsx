@@ -28,6 +28,7 @@ import { FincraPaymentPanel } from "../fincra-payment-panel";
 import { ZiinaEmbeddedCheckout } from "../ziina-embedded-checkout";
 import { PaymentWhatsAppHelp } from "../payment-whatsapp-help";
 import { PaymentProviderChoice, type TPaymentChoiceSelection } from "../payment-provider-choice";
+import type { TCheckoutPayMethod } from "@/lib/apply/mobile-checkout-submit";
 import { StripeElementsCheckout, StripeSessionChoice } from "../stripe-elements-checkout";
 import { apiHref } from "@/lib/app-href";
 import { checkoutErrorToUserMessage } from "@/lib/payments/checkout-client-messages";
@@ -147,6 +148,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const [sessionBlocked, setSessionBlocked] = useState(false);
   const [checkoutEpoch, setCheckoutEpoch] = useState(0);
   const [pickedChoice, setPickedChoice] = useState<TPaymentChoiceSelection | null>(null);
+  const [payMethod, setPayMethod] = useState<TCheckoutPayMethod>("card");
   const placeInFlight = useRef(false);
   const preparedSessionKey = useRef<string | null>(null);
   const checkoutAttempt = useRef(0);
@@ -535,6 +537,10 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     onBack: backFromChoice,
     hideBack: Boolean(embeddedUrl),
     hidePlaceOrder: Boolean(fincraInline) || Boolean(fincraHostedUrl),
+    initialMethod: payMethod,
+    onMethodChange: (method: TCheckoutPayMethod) => {
+      setPayMethod((current) => (current === method ? current : method));
+    },
     onSelectionChange: (selection: TPaymentChoiceSelection) => {
       setPickedChoice((current) =>
         current?.provider === selection.provider && current.currency === selection.currency ? current : selection,
@@ -546,7 +552,6 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     <StripeElementsCheckout
       publishableKey={stripeSession.publishableKey}
       clientSecret={stripeSession.clientSecret}
-      walletCurrency={stripeHold?.currency ?? null}
     >
       <StripeSessionChoice
         {...choiceProps}

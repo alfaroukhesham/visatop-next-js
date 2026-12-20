@@ -223,6 +223,43 @@ describe("StripeSessionChoice", () => {
     expect(harness.providerOptions).toEqual({ clientSecret: "cs_test" });
   });
 
+  it("shows both wallet rows when Stripe reports neither wallet, and mounts the selected wallet with always", async () => {
+    const user = userEvent.setup();
+    harness.wallets = {
+      amazonPay: false,
+      applePay: false,
+      googlePay: false,
+      link: true,
+      paypal: false,
+      klarna: false,
+    };
+    renderSession();
+    expect(screen.getByTestId("payment-choice-apple-pay")).toBeInTheDocument();
+    expect(screen.getByTestId("payment-choice-google-pay")).toBeInTheDocument();
+    expect(harness.expressOptions).toEqual({
+      buttonHeight: 44,
+      paymentMethods: { applePay: "never", googlePay: "never", link: "auto" },
+    });
+    expect(screen.getByTestId("payment-express-checkout")).toContainElement(screen.getByTestId("stripe-link-element"));
+
+    await user.click(screen.getByRole("radio", { name: "Apple Pay" }));
+    expect(harness.expressOptions).toEqual({
+      buttonHeight: 44,
+      paymentMethods: { applePay: "always", googlePay: "never", link: "never" },
+    });
+    expect(screen.getByTestId("payment-choice-apple-pay")).toContainElement(screen.getByTestId("stripe-link-element"));
+    expect(screen.getByTestId("payment-express-box")).not.toContainElement(screen.getByTestId("stripe-link-element"));
+    expect(screen.getByTestId("payment-express-box")).toContainElement(screen.getByTestId("payment-express-link"));
+
+    await user.click(screen.getByRole("radio", { name: "Google Pay" }));
+    expect(harness.expressOptions).toEqual({
+      buttonHeight: 44,
+      paymentMethods: { applePay: "never", googlePay: "always", link: "never" },
+    });
+    expect(screen.getByTestId("payment-choice-google-pay")).toContainElement(screen.getByTestId("stripe-link-element"));
+    expect(screen.getByTestId("payment-choice-apple-pay")).not.toContainElement(screen.getByTestId("stripe-link-element"));
+  });
+
   it("shows Express Checkout as Link only", () => {
     renderSession();
     expect(harness.expressOptions).toEqual({
