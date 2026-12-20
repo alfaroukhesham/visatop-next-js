@@ -1,4 +1,4 @@
-export type TCheckoutPayMethod = "card" | "ziina" | "apple_pay" | "google_pay";
+export type TCheckoutPayMethod = "card" | "link" | "ziina" | "apple_pay" | "google_pay";
 
 export const MOBILE_CHECKOUT_MEDIA_QUERY = "(max-width: 1024px)";
 

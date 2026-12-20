@@ -220,10 +220,9 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const mobile = useNarrowViewport(MOBILE_CHECKOUT_MEDIA_QUERY);
   const contextWallets = useContext(WalletAvailabilityContext);
   const wallets = walletsProp ?? contextWallets;
-  const initial = choices.find((choice) => choice.isDefault) ?? choices[0];
-  const [method, setMethod] = useState<TCheckoutPayMethod>(
-    (lockedSelection?.provider ?? initialSelection?.provider ?? initial?.provider) === "ziina" ? "ziina" : "card",
-  );
+  const startsOnZiina = (lockedSelection?.provider ?? initialSelection?.provider) === "ziina";
+  const [method, setMethod] = useState<TCheckoutPayMethod>(startsOnZiina ? "ziina" : "card");
+  const [linkSuppressed, setLinkSuppressed] = useState(startsOnZiina);
   const methodForRender: TCheckoutPayMethod =
     lockedSelection?.provider === "ziina"
       ? "ziina"
@@ -306,10 +305,12 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   }, [mobile]);
 
   const busy = paying || confirming || cancelLocked;
-  const linkCanCharge = !busy;
   const walletMethod = methodForRender === "apple_pay" || methodForRender === "google_pay";
+  const linkHeld = linkSuppressed || methodForRender === "ziina";
+  const expressCollapsed = linkHeld && !walletMethod;
+  const linkCanCharge = !busy && (!linkHeld || walletMethod);
   const placeOrderHidden =
-    hidePlaceOrder || walletMethod || (methodForRender === "ziina" && Boolean(ziinaForm));
+    hidePlaceOrder || walletMethod || methodForRender === "link" || (methodForRender === "ziina" && Boolean(ziinaForm));
   const placeOrderDisabled =
     busy ||
     (activeProvider === "stripe" &&
@@ -326,10 +327,19 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
     if (confirming || cancelLocked) return;
     if (lockedSelection && (next === "ziina" ? "ziina" : "stripe") !== lockedSelection.provider) return;
     if (next === "ziina" && !ziinaChoice) return;
-    if (next === "card" && !stripeChoice) return;
+    if ((next === "card" || next === "link") && !stripeChoice) return;
     if (next === "apple_pay" && !wallets.applePay) return;
     if (next === "google_pay" && !wallets.googlePay) return;
+    if (next === "ziina") setLinkSuppressed(true);
     setMethod(next);
+  };
+
+  const selectExpress = () => {
+    if (confirming || cancelLocked) return;
+    if (lockedSelection && lockedSelection.provider !== "stripe") return;
+    if (!stripeChoice) return;
+    setLinkSuppressed(false);
+    setMethod("link");
   };
 
   const place = (event: MouseEvent<HTMLButtonElement>) => {
@@ -360,12 +370,11 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
     amount: amountText,
   });
   const expressChrome = Boolean(stripeChoice && expressCheckout);
-  const linkInExpressBox = expressChrome && expressMode === "link";
 
   return (
     <section
       ref={cardRef}
-      className="border-border bg-card w-full min-w-0 space-y-3 rounded-[12px] border p-4 shadow-[0_8px_32px_rgba(1,32,49,0.06)] max-[360px]:p-2.5 sm:space-y-4 sm:p-6"
+      className="border-border bg-card w-full min-w-0 space-y-3 rounded-[12px] border p-4 shadow-[0_8px_32px_rgba(1,32,49,0.06)] max-[380px]:px-2.5 max-[360px]:p-2.5 sm:space-y-4 sm:p-6"
       aria-labelledby="payment-details-title"
       data-testid="payment-provider-choice"
     >
@@ -390,16 +399,59 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
       <ExpressChargeGate canCharge={linkCanCharge}>
         {expressChrome ? (
           <div
-            className="border-border min-w-0 space-y-2 rounded-[12px] border p-3"
-            data-testid={linkInExpressBox ? "payment-express-checkout" : "payment-express-reserve"}
-            data-link-can-charge={linkCanCharge ? "true" : "false"}
+            className={cn(
+              "min-w-0 rounded-[12px] border p-3",
+              methodForRender === "link" ? "border-primary border-2" : "border-border",
+            )}
+            data-testid="payment-express-box"
+            data-collapsed={expressCollapsed ? "true" : "false"}
           >
-            <h3 className="text-muted-foreground text-center text-sm! font-medium">{t("payment.expressCheckout")}</h3>
+            <h3 className="text-muted-foreground text-center text-sm! font-medium">
+              <button
+                type="button"
+                className="inline-flex items-center justify-center gap-1.5"
+                aria-expanded={!expressCollapsed}
+                aria-pressed={methodForRender === "link"}
+                onClick={selectExpress}
+              >
+                {t("payment.expressCheckout")}
+                <svg
+                  viewBox="0 0 16 16"
+                  className={cn(
+                    "size-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none",
+                    expressCollapsed ? "-rotate-90" : "rotate-0",
+                  )}
+                  aria-hidden
+                >
+                  <path d="M4 6.2 8 10.2 12 6.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+              </button>
+            </h3>
             <div
-              className={cn("min-h-11", !linkCanCharge && "pointer-events-none opacity-60")}
-              inert={!linkCanCharge || !linkInExpressBox}
+              className={cn(
+                "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+                expressCollapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]",
+              )}
             >
-              {linkInExpressBox ? expressCheckout : null}
+              <div className="min-h-0 overflow-hidden">
+                <div
+                  className={cn("pt-2", expressCollapsed && "invisible")}
+                  inert={expressCollapsed || undefined}
+                  aria-hidden={expressCollapsed || undefined}
+                >
+                  {walletMethod ? (
+                    <LinkPayButton onClick={selectExpress} />
+                  ) : (
+                    <div
+                      data-testid="payment-express-checkout"
+                      data-link-can-charge={linkCanCharge ? "true" : "false"}
+                      className={cn("min-h-11", !linkCanCharge && "pointer-events-none")}
+                    >
+                      {expressCheckout}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         ) : null}
@@ -562,6 +614,22 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   );
 };
 
+interface ILinkPayButtonProps {
+  onClick: () => void;
+}
+
+/** Shown in the Express Checkout box while the one Stripe element is on a wallet row. */
+const LinkPayButton: FC<ILinkPayButtonProps> = ({ onClick }) => (
+  <button
+    type="button"
+    data-testid="payment-express-link"
+    className="flex h-11 w-full items-center justify-center rounded-[6px] bg-[#00D66F] text-[15px] font-semibold text-[#011E0F]"
+    onClick={onClick}
+  >
+    Pay securely with Link
+  </button>
+);
+
 const prefersReducedScroll = (): ScrollBehavior =>
   typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ? "auto"
@@ -588,7 +656,7 @@ const MethodRow: FC<IMethodRowProps> = ({ id, testId, label, accessibleName, sel
       role="radio"
       aria-checked={selected}
       aria-label={accessibleName}
-      className="flex min-h-[54px] w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-start"
+      className="flex min-h-[54px] w-full min-w-0 flex-wrap items-center gap-x-1 gap-y-1 px-1 py-2 text-start min-[361px]:gap-x-1.5 min-[361px]:px-1.5 min-[401px]:gap-x-3 min-[401px]:px-3"
       onClick={onSelect}
     >
       <span
@@ -600,10 +668,10 @@ const MethodRow: FC<IMethodRowProps> = ({ id, testId, label, accessibleName, sel
       >
         {selected ? <span className="size-2 rounded-full bg-[#224d64]" /> : null}
       </span>
-      <span id={`payment-method-${id}`} className="min-w-0 flex-1 text-sm font-semibold">
+      <span id={`payment-method-${id}`} className="whitespace-nowrap text-sm font-semibold">
         {label}
       </span>
-      <span className="ms-auto flex min-w-0 max-w-full shrink-0 justify-end max-[360px]:basis-full">
+      <span className="ms-auto flex min-w-0 max-w-full shrink-0 justify-end">
         {marks}
       </span>
     </button>

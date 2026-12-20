@@ -260,7 +260,8 @@ describe("StripeSessionChoice", () => {
       "false",
     );
     expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
-    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "true");
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByRole("button", { name: "Place order" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
   });
@@ -274,8 +275,11 @@ describe("StripeSessionChoice", () => {
 
     await user.click(screen.getByRole("radio", { name: /Ziina/ }));
     await user.click(screen.getByRole("radio", { name: /Credit\/Debit Cards/ }));
-    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByTestId("stripe-link-element")).toHaveAttribute("data-mount", "2");
+    expect(harness.mounts).toBe(2);
+    await user.click(screen.getByRole("button", { name: "Express Checkout" }));
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
     expect(harness.mounts).toBe(2);
 
     await clickLink();
@@ -297,7 +301,7 @@ describe("StripeSessionChoice", () => {
     expect(screen.getByTestId("stripe-express-frame")).not.toHaveStyle({ minHeight: "44px" });
   });
 
-  it("keeps Link chargeable when Ziina is selected and the on-screen total changes", async () => {
+  it("does not let Link confirm the Stripe session while Ziina is selected", async () => {
     const user = userEvent.setup();
     harness.confirm.mockResolvedValue({ type: "error", error: { message: "Card was declined" } });
     renderSession();
@@ -313,18 +317,19 @@ describe("StripeSessionChoice", () => {
     await user.click(screen.getByRole("radio", { name: /Ziina/ }));
     expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
-    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByTestId("shown-total").textContent).toMatch(/USD\s*180\.00/);
     expect(screen.getByTestId("shown-total").textContent).not.toMatch(/2,500\.00/);
     expect(screen.queryByRole("radio", { name: /Pay in/ })).toBeNull();
     await clickLink();
-    expect(harness.confirm).toHaveBeenCalledTimes(2);
+    expect(harness.confirm).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole("radio", { name: /Credit\/Debit Cards/ }));
+    await user.click(screen.getByRole("button", { name: "Express Checkout" }));
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "false");
     expect(screen.getByTestId("shown-total").textContent).toMatch(/NGN\s*2,500\.00/);
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
     await clickLink();
-    expect(harness.confirm).toHaveBeenCalledTimes(3);
+    expect(harness.confirm).toHaveBeenCalledTimes(2);
   });
 
   it("scrolls to Terms and focuses the checkbox when Link is used before they are accepted", async () => {
@@ -367,13 +372,18 @@ describe("StripeSessionChoice", () => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps Link usable when Ziina is already selected", async () => {
+  it("keeps Link closed when Ziina is already selected until Express Checkout is picked", async () => {
     harness.confirm.mockResolvedValue({ type: "error", error: { message: "Card was declined" } });
     renderSession({ initialSelection: { provider: "ziina", currency: "USD" } });
     expect(screen.getByRole("radio", { name: /Ziina/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
-    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
+    expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "true");
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByTestId("shown-total").textContent).toMatch(/USD\s*180\.00/);
+    await clickLink();
+    expect(harness.confirm).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Express Checkout" }));
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
     await clickLink();
     expect(harness.confirm).toHaveBeenCalledTimes(1);
   });

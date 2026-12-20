@@ -1,13 +1,13 @@
 "use client";
 
-import type { FC } from "react";
+import { useState, type FC } from "react";
 import { ApplyTwoColumn } from "@/components/apply/apply-two-column";
 import { ExtrasBreakdown } from "@/components/apply/extras-breakdown";
 import { ExtrasStepPanel } from "@/components/apply/extras-step-panel";
 import { MobilePaymentStepLine } from "@/components/apply/mobile-payment-step-line";
 import { PayOrderSummary } from "@/components/apply/pay-order-summary";
 import { PaymentDisplayCurrencyProvider } from "@/components/apply/payment-display-currency";
-import { PaymentProviderChoice } from "@/components/apply/payment-provider-choice";
+import { PaymentProviderChoice, type TExpressCheckoutMode } from "@/components/apply/payment-provider-choice";
 import type { TPublicPaymentChoice } from "@/lib/applications/public-application";
 import type { TClientQuotePreview } from "@/lib/apply/checkout-extras-ui";
 
@@ -109,6 +109,17 @@ const PreviewLinkButton: FC = () => (
   </button>
 );
 
+interface IPreviewWalletButtonProps {
+  label: string;
+  className: string;
+}
+
+const PreviewWalletButton: FC<IPreviewWalletButtonProps> = ({ label, className }) => (
+  <button type="button" className={className} aria-label={label}>
+    {label}
+  </button>
+);
+
 const PreviewCardForm: FC = () => (
   <div className="space-y-3" data-testid="preview-card-form">
     <label className="block space-y-1 text-sm">
@@ -136,12 +147,22 @@ const PreviewCardForm: FC = () => (
 
 export const ExtrasStepPreviewClient: FC<IExtrasStepPreviewClientProps> = ({ view, selected }) => {
   const preview = previewFor(selected);
+  const [expressMode, setExpressMode] = useState<TExpressCheckoutMode>("link");
+  const expressCheckout =
+    expressMode === "apple_pay" ? (
+      <PreviewWalletButton label="Apple Pay" className="flex h-11 w-full items-center justify-center rounded-[6px] bg-black text-[15px] font-semibold text-white" />
+    ) : expressMode === "google_pay" ? (
+      <PreviewWalletButton label="Google Pay" className="border-border flex h-11 w-full items-center justify-center rounded-[6px] border bg-white text-[15px] font-semibold text-[#3c4043]" />
+    ) : (
+      <PreviewLinkButton />
+    );
   return (
     <ApplyTwoColumn
       currentStep={view === "pay" ? 5 : 4}
       phase={view === "pay" ? undefined : "extras"}
       includeExtras
       summaryFrom={view === "pay" ? "always" : "desktop"}
+      contentFirstOnMobile={view === "pay"}
       applicationId="extras-fixture"
       tripHref="/apply/start?nationality=IN&application=extras-fixture&extras=1"
       hasSelectedVisa
@@ -152,6 +173,7 @@ export const ExtrasStepPreviewClient: FC<IExtrasStepPreviewClientProps> = ({ vie
             visaNames={visaNames}
             updating={false}
             showSpeed={view !== "pay"}
+            hideTotalOnMobile={view === "pay"}
             announcement={null}
           />
         </div>
@@ -160,7 +182,7 @@ export const ExtrasStepPreviewClient: FC<IExtrasStepPreviewClientProps> = ({ vie
     >
       {view === "pay" ? (
         <PaymentDisplayCurrencyProvider>
-          <PayOrderSummary applicationId="extras-fixture" visaNames={visaNames} previewOverride={preview} />
+          <PayOrderSummary applicationId="extras-fixture" visaNames={visaNames} previewOverride={preview} showLineItems={false} />
           <MobilePaymentStepLine step={5} total={6} />
           <div id="draft-payment-section">
           <PaymentProviderChoice
@@ -171,7 +193,8 @@ export const ExtrasStepPreviewClient: FC<IExtrasStepPreviewClientProps> = ({ vie
             termsError={null}
             onTermsError={() => undefined}
             wallets={{ applePay: true, googlePay: true }}
-            expressCheckout={<PreviewLinkButton />}
+            expressCheckout={expressCheckout}
+            onExpressModeChange={setExpressMode}
             stripeForm={<PreviewCardForm />}
             stripeCheckout="ready"
             onPlaceOrder={() => undefined}
