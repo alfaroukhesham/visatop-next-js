@@ -352,6 +352,7 @@
     "stripeOption": "क्रेडिट/डेबिट कार्ड",
     "stripeMethods": "कार्ड, Apple Pay, Google Pay और Link",
     "linkExpress": "Link",
+    "useLink": "Link पर जाएँ",
     "ziinaOption": "Ziina",
     "ziinaMethods": "Ziina सुरक्षित भुगतान",
     "currenciesLabel": "मुद्राएँ",

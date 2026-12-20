@@ -30,10 +30,14 @@ describe("showMobileStickyPlaceOrder", () => {
 });
 
 describe("placeOrderFullyInView", () => {
-  it("treats Place order as visible only when it sits fully above the sticky bar", () => {
+  it("keeps the sticky bar hidden while any part of Place order is on screen", () => {
     expect(placeOrderFullyInView({ top: 400, bottom: 452, height: 52 }, 0, 800)).toBe(true);
-    expect(placeOrderFullyInView({ top: 720, bottom: 772, height: 52 }, 0, 800)).toBe(false);
-    expect(placeOrderFullyInView({ top: 10, bottom: 62, height: 52 }, 40, 400)).toBe(false);
+    expect(placeOrderFullyInView({ top: 670, bottom: 722, height: 52 }, 0, 740)).toBe(true);
+    expect(placeOrderFullyInView({ top: 742, bottom: 794, height: 52 }, 0, 812)).toBe(true);
+    expect(placeOrderFullyInView({ top: 10, bottom: 62, height: 52 }, 40, 400)).toBe(true);
+    expect(placeOrderFullyInView({ top: 801, bottom: 853, height: 52 }, 0, 800)).toBe(false);
+    expect(placeOrderFullyInView({ top: -80, bottom: -28, height: 52 }, 0, 800)).toBe(false);
+    expect(placeOrderFullyInView({ top: 0, bottom: 0, height: 0 }, 0, 800)).toBe(false);
   });
 });
 

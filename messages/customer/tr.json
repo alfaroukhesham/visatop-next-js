@@ -352,6 +352,7 @@
     "stripeOption": "Kredi/Banka kartları",
     "stripeMethods": "Kart, Apple Pay, Google Pay ve Link",
     "linkExpress": "Link",
+    "useLink": "Link'e geç",
     "ziinaOption": "Ziina",
     "ziinaMethods": "Ziina güvenli ödeme",
     "currenciesLabel": "Para birimleri",

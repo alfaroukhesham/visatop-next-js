@@ -23,12 +23,12 @@ export const showMobileStickyPlaceOrder = (input: {
   !input.confirming &&
   (input.method === "card" || input.method === "ziina");
 
+/** True while any part of Place order is inside the viewport. The sticky bar stays hidden then, so only one button shows. */
 export const placeOrderFullyInView = (
   rect: { top: number; bottom: number; height: number },
   viewTop: number,
   viewBottom: number,
-): boolean =>
-  rect.height > 0 && rect.top >= viewTop - 1 && rect.bottom <= viewBottom - STICKY_PLACE_ORDER_PX + 1;
+): boolean => rect.height > 0 && rect.bottom > viewTop + 1 && rect.top < viewBottom - 1;
 
 export const keyboardOffsetPx = (
   viewport: { height: number; offsetTop: number } | null,

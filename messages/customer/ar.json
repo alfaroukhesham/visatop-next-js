@@ -352,6 +352,7 @@
     "stripeOption": "بطاقات الائتمان / الخصم",
     "stripeMethods": "بطاقة وApple Pay وGoogle Pay وLink",
     "linkExpress": "Link",
+    "useLink": "التبديل إلى Link",
     "ziinaOption": "Ziina",
     "ziinaMethods": "الدفع الآمن عبر Ziina",
     "currenciesLabel": "العملات",

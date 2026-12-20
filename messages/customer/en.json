@@ -352,6 +352,7 @@
     "stripeOption": "Credit/Debit Cards",
     "stripeMethods": "Card, Apple Pay, Google Pay, and Link",
     "linkExpress": "Link",
+    "useLink": "Switch to Link",
     "ziinaOption": "Ziina",
     "ziinaMethods": "Ziina secure checkout",
     "currenciesLabel": "Currencies",

@@ -307,7 +307,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const busy = paying || confirming || cancelLocked;
   const walletMethod = methodForRender === "apple_pay" || methodForRender === "google_pay";
   const linkHeld = linkSuppressed || methodForRender === "ziina";
-  const expressCollapsed = linkHeld && !walletMethod;
+  const expressCollapsed = linkHeld;
   const linkCanCharge = !busy && (!linkHeld || walletMethod);
   const placeOrderHidden =
     hidePlaceOrder || walletMethod || methodForRender === "link" || (methodForRender === "ziina" && Boolean(ziinaForm));
@@ -618,17 +618,20 @@ interface ILinkPayButtonProps {
   onClick: () => void;
 }
 
-/** Shown in the Express Checkout box while the one Stripe element is on a wallet row. */
-const LinkPayButton: FC<ILinkPayButtonProps> = ({ onClick }) => (
-  <button
-    type="button"
-    data-testid="payment-express-link"
-    className="flex h-11 w-full items-center justify-center rounded-[6px] bg-[#00D66F] text-[15px] font-semibold text-[#011E0F]"
-    onClick={onClick}
-  >
-    Pay securely with Link
-  </button>
-);
+/** Switches back to Express Checkout while the one Stripe element is on a wallet row. It does not charge. */
+const LinkPayButton: FC<ILinkPayButtonProps> = ({ onClick }) => {
+  const t = useCustomerT();
+  return (
+    <button
+      type="button"
+      data-testid="payment-express-link"
+      className="flex h-11 w-full items-center justify-center rounded-[6px] bg-[#00D66F] text-[15px] font-semibold text-[#011E0F]"
+      onClick={onClick}
+    >
+      {t("payment.useLink")}
+    </button>
+  );
+};
 
 const prefersReducedScroll = (): ScrollBehavior =>
   typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches

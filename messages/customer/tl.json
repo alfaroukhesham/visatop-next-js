@@ -352,6 +352,7 @@
     "stripeOption": "Mga credit/debit card",
     "stripeMethods": "Card, Apple Pay, Google Pay, at Link",
     "linkExpress": "Link",
+    "useLink": "Lumipat sa Link",
     "ziinaOption": "Ziina",
     "ziinaMethods": "Ligtas na checkout ng Ziina",
     "currenciesLabel": "Mga pera",
