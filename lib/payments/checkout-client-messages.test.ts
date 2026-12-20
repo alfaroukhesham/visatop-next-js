@@ -1,14 +1,28 @@
 import { describe, expect, it } from "vitest";
+import { createCustomerT } from "@/lib/i18n/load-customer-catalog";
 import { checkoutErrorToUserMessage } from "./checkout-client-messages";
 
 describe("checkoutErrorToUserMessage", () => {
-  it("maps checkout_in_progress", () => {
+  it("maps checkout_in_progress to the visible Cancel & Reset control", () => {
     const msg = checkoutErrorToUserMessage({
       code: "CONFLICT",
       details: { reason: "checkout_in_progress" },
     });
     expect(msg).toMatch(/already have a payment session/i);
-    expect(msg).toMatch(/Cancel & Reset/i);
+    expect(msg).toMatch(/Cancel & Reset/);
+    expect(msg).not.toMatch(/form below/i);
+  });
+
+  it("maps checkout_in_progress in Arabic to the visible reset control", () => {
+    const msg = checkoutErrorToUserMessage(
+      {
+        code: "CONFLICT",
+        details: { reason: "checkout_in_progress" },
+      },
+      createCustomerT("ar"),
+    );
+    expect(msg).toContain("إلغاء وإعادة التعيين");
+    expect(msg).not.toContain("أكمل الدفع");
   });
 
   it("maps not_ready_for_payment", () => {

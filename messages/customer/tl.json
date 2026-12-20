@@ -582,7 +582,7 @@
     "errors": {
       "genericStart": "Hindi namin masimulan ang checkout. Subukan ulit sa ilang sandali.",
       "fincraPendingOpen": "May bukas pang bayad. Tapusin ito, o hintayin ang transfer.",
-      "checkoutInProgress": "May bukas ka nang payment session para sa application na ito. Gamitin ang Kumpletuhin ang payment mo sa ibaba para magpatuloy, o piliin ang Kanselahin at i-reset para magsimula ulit.",
+      "checkoutInProgress": "May bukas ka nang payment session para sa application na ito. Piliin ang Kanselahin at i-reset para i-clear ito at magbayad muli.",
       "notReady": "Hindi pa handa ang application na ito para sa payment. I-refresh ang page—kung kakasave mo lang ng detalye, maghintay sandali at subukan ulit.",
       "originBlocked": "Hindi maaaring simulan ang payment mula sa address na ito (hal. localhost nang walang HTTPS). Gamitin ang published https link ng site na ito, o hilingin sa developer mo na i-enable ang local payment testing.",
       "missingGuestEmail": "Idagdag ang email mo sa visa selection step bago magbayad.",

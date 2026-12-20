@@ -582,7 +582,7 @@
     "errors": {
       "genericStart": "Non siamo riusciti ad avviare il checkout. Riprovi tra un momento.",
       "fincraPendingOpen": "Un pagamento è ancora aperto. Completatelo, oppure attendete il bonifico.",
-      "checkoutInProgress": "Ha già una sessione di pagamento aperta per questa domanda. Utilizzi Completi il pagamento di seguito per continuare, oppure scelga Annulla e reimposta per ricominciare.",
+      "checkoutInProgress": "Ha già una sessione di pagamento aperta per questa domanda. Scelga Annulla e reimposta per cancellarla e pagare di nuovo.",
       "notReady": "Questa domanda non è ancora pronta per il pagamento. Aggiorni la pagina — se ha appena salvato i dati, attenda un momento e riprovi.",
       "originBlocked": "I pagamenti non possono essere avviati da questo indirizzo (ad esempio localhost senza HTTPS). Utilizzi il link https pubblicato per questo sito o chieda allo sviluppatore di abilitare i test di pagamento locali.",
       "missingGuestEmail": "Aggiunga l'e-mail nel passaggio di selezione del visto prima di pagare.",

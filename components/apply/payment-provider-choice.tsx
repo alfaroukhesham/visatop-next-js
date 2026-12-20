@@ -81,6 +81,8 @@ interface IPaymentProviderChoiceProps {
   stripeCheckout?: "loading" | "ready";
   /** A provider frame (Ziina, Fincra) is already collecting payment. */
   hidePlaceOrder?: boolean;
+  /** Ziina already shows the confirmed Previous control. A second Back would leave the same way. */
+  hideBack?: boolean;
   /** Restores the open row after the Stripe session remounts this card. */
   initialMethod?: TCheckoutPayMethod | null;
   onMethodChange?: (method: TCheckoutPayMethod) => void;
@@ -195,6 +197,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   ziinaForm = null,
   stripeCheckout,
   hidePlaceOrder = false,
+  hideBack = false,
   initialMethod = null,
   onMethodChange,
   onExpressModeChange,
@@ -303,6 +306,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const linkCanCharge = !busy && (!linkHeld || walletMethod);
   const placeOrderHidden =
     hidePlaceOrder || walletPaysHere || linkPaysHere || (methodForRender === "ziina" && Boolean(ziinaForm));
+  const showBack = !hideBack;
   const placeOrderDisabled =
     busy ||
     (activeProvider === "stripe" &&
@@ -539,31 +543,35 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
         error={termsError}
       />
 
-      <form className="flex flex-col gap-3" onSubmit={blockNativeSubmit}>
-        <ClientButton
-          type="button"
-          brand="white"
-          variant="outline"
-          className="h-12 w-full min-w-0"
-          disabled={busy}
-          onClick={back}
-        >
-          {t("payment.back")}
-        </ClientButton>
-        {placeOrderHidden ? null : (
-          <div ref={placeRef} data-testid="payment-place-order">
+      {showBack || !placeOrderHidden ? (
+        <form className="flex flex-col gap-3" onSubmit={blockNativeSubmit}>
+          {showBack ? (
             <ClientButton
               type="button"
-              brand="cta"
-              className="h-[52px] w-full min-w-0"
-              disabled={placeOrderDisabled}
-              onClick={place}
+              brand="white"
+              variant="outline"
+              className="h-12 w-full min-w-0"
+              disabled={busy}
+              onClick={back}
             >
-              {resumeStripe ? t("payment.continuePayment") : t("payment.placeOrder")}
+              {t("payment.back")}
             </ClientButton>
-          </div>
-        )}
-      </form>
+          ) : null}
+          {placeOrderHidden ? null : (
+            <div ref={placeRef} data-testid="payment-place-order">
+              <ClientButton
+                type="button"
+                brand="cta"
+                className="h-[52px] w-full min-w-0"
+                disabled={placeOrderDisabled}
+                onClick={place}
+              >
+                {resumeStripe ? t("payment.continuePayment") : t("payment.placeOrder")}
+              </ClientButton>
+            </div>
+          )}
+        </form>
+      ) : null}
       <p className="text-muted-foreground text-center text-xs">
         {activeProvider === "ziina" ? t("payment.secureZiinaLine") : t("payment.secureCardLine")}
       </p>

@@ -582,7 +582,7 @@
     "errors": {
       "genericStart": "Ba mu iya fara biya ba. Da fatan za a sake gwadawa cikin ɗan lokaci.",
       "fincraPendingOpen": "Akwai biya da ke buɗe. Kammala shi, ko jira har sai canja ya kare.",
-      "checkoutInProgress": "Kun riga kun buɗe zaman biya don wannan nema. Yi amfani da Kammala biyan kuɗi a ƙasa don ci gaba, ko zaɓi Soke & Sake saiti don fara daga farko.",
+      "checkoutInProgress": "Kun riga kun buɗe zaman biya don wannan nema. Zaɓi Soke & Sake saiti don share shi sannan ku sake biya.",
       "notReady": "Wannan nema bai shirya don biya ba tukuna. Wartsake shafin — idan kuka adana cikakkun bayanai kwanan nan, jira ɗan lokaci kuma sake gwadawa.",
       "originBlocked": "Ba za a iya fara biya daga wannan adireshin ba (misali localhost ba tare da HTTPS ba). Yi amfani da hanyar https da aka buga don wannan shafin, ko nemi mai haɓakawa ya kunna gwajin biya na gida.",
       "missingGuestEmail": "Ƙara imel ɗinku a matakin zaɓin visa kafin biya.",

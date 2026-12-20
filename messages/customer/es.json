@@ -582,7 +582,7 @@
     "errors": {
       "genericStart": "No pudimos iniciar el pago. Inténtelo de nuevo en un momento.",
       "fincraPendingOpen": "Hay un pago abierto. Termínelo o espere a que se complete la transferencia.",
-      "checkoutInProgress": "Ya tiene una sesión de pago abierta para esta solicitud. Use Complete su pago abajo para continuar, o elija Cancelar y restablecer para empezar de nuevo.",
+      "checkoutInProgress": "Ya tiene una sesión de pago abierta para esta solicitud. Elija Cancelar y restablecer para borrarla y pagar de nuevo.",
       "notReady": "Esta solicitud aún no está lista para el pago. Actualice la página — si acaba de guardar sus datos, espere un momento e inténtelo de nuevo.",
       "originBlocked": "No se pueden iniciar pagos desde esta dirección (por ejemplo localhost sin HTTPS). Use el enlace https publicado de este sitio o pida a su desarrollador que habilite pruebas de pago locales.",
       "missingGuestEmail": "Añada su correo en el paso de selección del visado antes de pagar.",

@@ -585,7 +585,7 @@
     "errors": {
       "genericStart": "We couldn't start checkout. Please try again in a moment.",
       "fincraPendingOpen": "A payment is still open. Finish it, or wait for the transfer to complete.",
-      "checkoutInProgress": "You already have a payment session open for this application. Complete payment in the form below, or choose Cancel & Reset to start over.",
+      "checkoutInProgress": "You already have a payment session open for this application. Choose Cancel & Reset to clear it and pay again.",
       "notReady": "This application isn't ready for payment yet. Refresh the page—if you just saved your details, wait a moment and try again.",
       "originBlocked": "Payments can't be started from this address (for example localhost without HTTPS). Use the published https link for this site, or ask your developer to enable local payment testing.",
       "missingGuestEmail": "Add your email on the visa selection step before paying.",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ClarityApplicationTracker } from "@/components/analytics/clarity-application-tracker";
+import { CheckoutCancelRelease } from "@/components/apply/checkout-cancel-release";
 import { cookies } from "next/headers";
 import { privateApplicationRobots } from "@/lib/applications/private-application-robots";
 import { CUSTOMER_LOCALE_COOKIE, parseCustomerLocale } from "@/lib/i18n/customer-locale";
@@ -23,6 +24,7 @@ const CheckoutCancelPage = async ({ params }: { params: Promise<{ id: string }> 
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4 px-4 py-16">
+      <CheckoutCancelRelease applicationId={id} />
       <ClarityApplicationTracker applicationId={id} />
       <h1 className="font-heading text-center text-lg font-semibold">{t("checkout.cancelTitle")}</h1>
       <p className="text-center text-sm leading-relaxed text-muted-foreground">{t("checkout.cancelBody")}</p>

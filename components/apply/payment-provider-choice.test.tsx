@@ -286,7 +286,19 @@ describe("PaymentProviderChoice", () => {
     expect(screen.getByRole("radio", { name: /Credit\/Debit Cards/ })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByTitle("payment.iframeTitle")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
     expect(screen.getByText("Pay securely with Ziina. All transactions are encrypted.")).toBeInTheDocument();
+  });
+
+  it("hides Back when Ziina checkout already has the confirmed leave control", () => {
+    renderChoice(nigeria, "en", vi.fn(), {
+      hideBack: true,
+      lockedSelection: { provider: "ziina", currency: "USD" },
+      ziinaForm: <iframe title="payment.iframeTitle" />,
+    });
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
+    expect(screen.getByTitle("payment.iframeTitle")).toBeInTheDocument();
   });
 
   it("keeps Place order enabled when the Stripe card form is not mounted yet", () => {
