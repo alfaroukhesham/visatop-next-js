@@ -2,13 +2,22 @@
 
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicApplication } from "@/lib/applications/public-application";
+import arMessages from "@/messages/customer/ar.json";
+import hiMessages from "@/messages/customer/hi.json";
+import tlMessages from "@/messages/customer/tl.json";
+
+const i18nHarness = vi.hoisted(() => ({
+  overrides: {} as Record<string, string>,
+}));
 
 vi.mock("@/components/client/customer-i18n-provider", () => ({
   useCustomerT: () => (key: string) => {
+    const overridden = i18nHarness.overrides[key];
+    if (overridden) return overridden;
     const map: Record<string, string> = {
       "payment.previous": "Previous",
       "payment.leaveCheckoutTitle": "Cancel this payment?",
@@ -161,6 +170,7 @@ describe("DraftPaymentSection terms error", () => {
   afterEach(() => {
     cleanup();
     stripeHarness.expressOptions = null;
+    i18nHarness.overrides = {};
   });
 
   it("focuses the checkbox, describes the pay button, and re-announces a repeat click", async () => {
@@ -1043,6 +1053,341 @@ describe("DraftPaymentSection terms error", () => {
     vi.unstubAllGlobals();
   });
 
+  it("cancels a blocked open session before Previous leaves", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    let released = false;
+    const onLeaveCheckout = vi.fn(async () => released);
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: "CONFLICT",
+              message: "Checkout cannot be started for this application",
+              details: { reason: "checkout_in_progress" },
+            },
+          }),
+          { status: 409 },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={choiceApp}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={null}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        onPrevious={onPrevious}
+        onLeaveCheckout={onLeaveCheckout}
+      />,
+    );
+    expect(await screen.findByRole("button", { name: "Cancel & Reset" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    const leavesBefore = onLeaveCheckout.mock.calls.length;
+    expect(leavesBefore).toBeGreaterThan(0);
+    released = true;
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Cancel this payment?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(leavesBefore + 1);
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("stays on the payment page when cancelling a blocked session fails", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => false);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={choiceApp}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError="You already have a payment session open for this application. Choose Cancel & Reset to clear it and pay again."
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        payBlocked
+        onPrevious={onPrevious}
+        onLeaveCheckout={onLeaveCheckout}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Cancel & Reset");
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(await screen.findByText(/couldn't cancel this payment/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous", hidden: true })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  const renderClosedUnpaidCheckout = (checkoutError: string, leaveOk = true) => {
+    const onPrevious = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => leaveOk);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={choiceApp}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={checkoutError}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        payBlocked
+        onPrevious={onPrevious}
+        onLeaveCheckout={onLeaveCheckout}
+      />,
+    );
+    return { onPrevious, onLeaveCheckout };
+  };
+
+  const useCheckoutCopy = (messages: {
+    payment: { cancelAndReset: string };
+    checkout: { errors: { checkoutInProgress: string } };
+  }) => {
+    i18nHarness.overrides = {
+      "payment.cancelAndReset": messages.payment.cancelAndReset,
+      "checkout.errors.checkoutInProgress": messages.checkout.errors.checkoutInProgress,
+    };
+  };
+
+  it("cancels an Arabic blocked checkout alert before Previous leaves", async () => {
+    useCheckoutCopy(arMessages);
+    const user = userEvent.setup();
+    const { onPrevious, onLeaveCheckout } = renderClosedUnpaidCheckout(
+      arMessages.checkout.errors.checkoutInProgress,
+    );
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Cancel this payment?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays on the payment page when cancelling an Arabic blocked checkout alert fails", async () => {
+    useCheckoutCopy(arMessages);
+    const user = userEvent.setup();
+    const { onPrevious, onLeaveCheckout } = renderClosedUnpaidCheckout(
+      arMessages.checkout.errors.checkoutInProgress,
+      false,
+    );
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(await screen.findByText(/couldn't cancel this payment/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous", hidden: true })).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      label: "Arabic paymentNotCompleted",
+      messages: arMessages,
+      checkoutError: arMessages.checkout.errors.paymentNotCompleted,
+    },
+    {
+      label: "Hindi sessionUnavailable",
+      messages: hiMessages,
+      checkoutError: hiMessages.checkout.errors.sessionUnavailable,
+    },
+    {
+      label: "Tagalog sessionUnavailable",
+      messages: tlMessages,
+      checkoutError: tlMessages.checkout.errors.sessionUnavailable,
+    },
+  ])(
+    "leaves directly from an unpaid $label error that only contains the reset label",
+    async ({ messages, checkoutError }) => {
+      expect(checkoutError.includes(messages.payment.cancelAndReset)).toBe(true);
+      expect(checkoutError).not.toBe(messages.checkout.errors.checkoutInProgress);
+      useCheckoutCopy(messages);
+      const user = userEvent.setup();
+      const { onPrevious, onLeaveCheckout } = renderClosedUnpaidCheckout(checkoutError);
+      expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Previous" }));
+      expect(screen.queryByRole("heading", { name: "Cancel this payment?" })).not.toBeInTheDocument();
+      expect(onLeaveCheckout).not.toHaveBeenCalled();
+      expect(onPrevious).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  const renderResetThenPrevious = ({
+    checkoutError,
+    checkoutState,
+    onCancelCheckout,
+    onLeaveCheckout,
+    onPrevious,
+  }: {
+    checkoutError: string;
+    checkoutState: string;
+    onCancelCheckout: () => Promise<boolean>;
+    onLeaveCheckout: () => Promise<boolean>;
+    onPrevious: () => void;
+  }) => {
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={{ ...choiceApp, checkoutState }}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={checkoutError}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={onCancelCheckout}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        payBlocked
+        onPrevious={onPrevious}
+        onLeaveCheckout={onLeaveCheckout}
+      />,
+    );
+  };
+
+  it.each([
+    {
+      label: "Arabic paymentNotCompleted",
+      messages: arMessages,
+      checkoutError: arMessages.checkout.errors.paymentNotCompleted,
+    },
+    {
+      label: "Hindi sessionUnavailable",
+      messages: hiMessages,
+      checkoutError: hiMessages.checkout.errors.sessionUnavailable,
+    },
+    {
+      label: "Tagalog sessionUnavailable",
+      messages: tlMessages,
+      checkoutError: tlMessages.checkout.errors.sessionUnavailable,
+    },
+  ])(
+    "lets Previous leave after Cancel & Reset finds nothing pending for an unpaid $label error",
+    async ({ messages, checkoutError }) => {
+      expect(checkoutError.includes(messages.payment.cancelAndReset)).toBe(true);
+      expect(checkoutError).not.toBe(messages.checkout.errors.checkoutInProgress);
+      useCheckoutCopy(messages);
+      const user = userEvent.setup();
+      const onPrevious = vi.fn();
+      const onLeaveCheckout = vi.fn(async () => false);
+      let finishCancel: (released: boolean) => void = () => undefined;
+      const cancelPending = new Promise<boolean>((resolve) => {
+        finishCancel = resolve;
+      });
+      const onCancelCheckout = vi.fn(() => cancelPending);
+      renderResetThenPrevious({
+        checkoutError,
+        checkoutState: "none",
+        onCancelCheckout,
+        onLeaveCheckout,
+        onPrevious,
+      });
+      expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: messages.payment.cancelAndReset }));
+      expect(onCancelCheckout).toHaveBeenCalledTimes(1);
+      finishCancel(false);
+      await act(async () => {
+        await cancelPending;
+      });
+      await user.click(screen.getByRole("button", { name: "Previous" }));
+      expect(screen.queryByRole("heading", { name: "Cancel this payment?" })).not.toBeInTheDocument();
+      expect(onLeaveCheckout).not.toHaveBeenCalled();
+      expect(onPrevious).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("stays on the payment page when Cancel & Reset fails while a checkout is still pending", async () => {
+    useCheckoutCopy(arMessages);
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => false);
+    let finishCancel: (released: boolean) => void = () => undefined;
+    const cancelPending = new Promise<boolean>((resolve) => {
+      finishCancel = resolve;
+    });
+    renderResetThenPrevious({
+      checkoutError: arMessages.checkout.errors.paymentNotCompleted,
+      checkoutState: "pending",
+      onCancelCheckout: () => cancelPending,
+      onLeaveCheckout,
+      onPrevious,
+    });
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: arMessages.payment.cancelAndReset }));
+    finishCancel(false);
+    await act(async () => {
+      await cancelPending;
+    });
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Cancel this payment?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(await screen.findByText(/couldn't cancel this payment/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous", hidden: true })).toBeInTheDocument();
+  });
+
   it("keeps Cancel & Reset visible when cancelling the open session fails", async () => {
     const user = userEvent.setup();
     let finishCancel: (released: boolean) => void = () => undefined;
@@ -1225,5 +1570,149 @@ describe("DraftPaymentSection terms error", () => {
     await user.click(screen.getByRole("button", { name: "Previous" }));
     expect(onPrevious).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Go back and cancel" })).toBeInTheDocument();
+  });
+
+  it("keeps Previous on a resumed checkout, then clears the session and leaves", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: true,
+            data: { provider: "stripe", clientSecret: "cs_should_not_start", publishableKey: "pk_test" },
+          }),
+          { status: 200 },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const checkoutPosts = () =>
+      fetchMock.mock.calls.filter((call) => {
+        const [input, init] = call;
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+        return method === "POST" && url.includes("/checkout");
+      });
+    const resumedApp = {
+      ...choiceApp,
+      paymentStatus: "checkout_created" as const,
+      catalogCurrency: "ZAR",
+      paymentChoices: [
+        {
+          provider: "stripe" as const,
+          isDefault: true,
+          defaultCurrency: "ZAR",
+          currencies: [{ code: "ZAR", amountMinor: "1500" }],
+        },
+        {
+          provider: "ziina" as const,
+          isDefault: false,
+          defaultCurrency: "USD",
+          currencies: [{ code: "USD", amountMinor: "18000" }],
+        },
+      ],
+    };
+    const rerender: { current: ReturnType<typeof render>["rerender"] } = { current: () => undefined };
+    const onLeaveCheckout = vi.fn(async () => {
+      rerender.current(
+        <DraftPaymentSection {...props} app={{ ...resumedApp, paymentStatus: "unpaid" }} stripeHold={null} />,
+      );
+      return true;
+    });
+    const props = {
+      applicationId: "app-1",
+      app: resumedApp,
+      paymentReadiness: "ready" as const,
+      requiredSlotKeys: [],
+      uploadedTypes: [],
+      countdown: null,
+      checkoutError: null,
+      onDismissCheckoutError: () => undefined,
+      onCancelCheckout: () => undefined,
+      checkout,
+      embeddedUrl: null,
+      fincraInline: null,
+      confirming: false,
+      sessionLoading: false,
+      showPaddleRetry: false,
+      termsAccepted: true,
+      onTermsAcceptedChange: () => undefined,
+      termsError: null,
+      onTermsError: () => undefined,
+      onPrevious,
+      onLeaveCheckout,
+      stripeHold: { currency: "ZAR" } as { currency: string } | null,
+    };
+    const view = render(<DraftPaymentSection {...props} />);
+    rerender.current = view.rerender;
+
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    expect(screen.getByText("payment.resumeHint")).toBeInTheDocument();
+    expect(screen.getByText("payment.stripeFormPending")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "payment.continuePayment" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "payment.applePayOption" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "payment.googlePayOption" })).toBeInTheDocument();
+    expect(checkoutPosts()).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+    expect(checkoutPosts()).toHaveLength(0);
+
+    onPrevious.mockClear();
+    view.rerender(
+      <DraftPaymentSection {...props} app={{ ...resumedApp, paymentStatus: "unpaid" }} stripeHold={null} />,
+    );
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Go back and cancel" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+    expect(checkoutPosts()).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+
+  it("cancels an open Stripe session before leaving while the application is still unpaid", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => true);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={choiceApp}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={null}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        onPrevious={onPrevious}
+        onLeaveCheckout={onLeaveCheckout}
+        stripeSession={{ clientSecret: "cs_test", publishableKey: "pk_test" }}
+        stripeHold={{ currency: "NGN" }}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).toHaveBeenCalledTimes(1);
   });
 });

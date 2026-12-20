@@ -150,6 +150,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const [pickedChoice, setPickedChoice] = useState<TPaymentChoiceSelection | null>(null);
   const [payMethod, setPayMethod] = useState<TCheckoutPayMethod>("card");
   const placeInFlight = useRef(false);
+  const leavingCheckout = useRef(false);
   const preparedSessionKey = useRef<string | null>(null);
   const checkoutAttempt = useRef(0);
   const sawCancelLock = useRef(false);
@@ -194,11 +195,30 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const localCurrencyName = fincraLocalCheckout
     ? formatLocalCheckoutCurrencyName(app.checkoutOffer?.currency ?? "", locale)
     : "";
+  const alertNamesReset = Boolean(checkoutError?.includes(t("payment.cancelAndReset")));
   const checkoutOpen =
     app.paymentStatus === "checkout_created" ||
     Boolean(embeddedUrl) ||
     Boolean(fincraInline) ||
-    Boolean(fincraHostedUrl);
+    Boolean(fincraHostedUrl) ||
+    Boolean(stripeSession) ||
+    Boolean(stripeHold) ||
+    Boolean(ziinaHold) ||
+    sessionBlocked ||
+    checkoutError === t("checkout.errors.checkoutInProgress");
+  // checkout-cancel uses one 409 for a missing application, nothing pending, and a paid
+  // payment. Only a failure while this application still has an open checkout should
+  // block Previous. A closed unpaid session must stay able to go back.
+  const checkoutStillOpen =
+    app.paymentStatus === "checkout_created" ||
+    app.paymentStatus === "paid" ||
+    app.checkoutState === "pending" ||
+    Boolean(embeddedUrl) ||
+    Boolean(fincraInline) ||
+    Boolean(fincraHostedUrl) ||
+    Boolean(stripeSession) ||
+    Boolean(stripeHold) ||
+    Boolean(ziinaHold);
   const copyHostedLink = async () => {
     if (!fincraHostedUrl) return;
     try {
@@ -224,22 +244,27 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     void (async () => {
       const released = await onCancelCheckout();
       if (released === true) setSessionBlocked(false);
-      if (released === false) setSessionBlocked(true);
+      if (released === false && checkoutStillOpen) setSessionBlocked(true);
     })();
   };
   const confirmLeave = async () => {
-    if (!onPrevious || confirming) return;
+    if (!onPrevious || confirming || leavingCheckout.current) return;
     setLeavePending(true);
     setLeaveError(null);
+    // Cancel clears the hold while this section is still mounted. Mark the leave
+    // first so the unpaid prepare effect cannot open a replacement checkout.
+    leavingCheckout.current = true;
     try {
       const ok = onLeaveCheckout ? await onLeaveCheckout() : false;
       if (!ok) {
+        leavingCheckout.current = false;
         setLeaveError(t("payment.leaveCheckoutFailed"));
         return;
       }
       setLeaveOpen(false);
       onPrevious();
     } catch {
+      leavingCheckout.current = false;
       setLeaveError(t("payment.leaveCheckoutFailed"));
     } finally {
       setLeavePending(false);
@@ -331,7 +356,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
 
   const hasChoices = (app.paymentChoices?.length ?? 0) > 0;
   const placeChoice = async (selection: TPaymentChoiceSelection) => {
-    if (placeInFlight.current) return;
+    if (leavingCheckout.current || placeInFlight.current) return;
     placeInFlight.current = true;
     setOpeningCheckout(true);
     onPayingChange?.(true);
@@ -349,6 +374,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
           }
           attempt = checkoutAttempt.current;
         }
+        if (leavingCheckout.current) return;
         const res = await fetch(apiHref("/checkout"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -464,6 +490,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   }, [cancelLocked]);
   const stripeChoice = (app.paymentChoices ?? []).find((choice) => choice.provider === "stripe") ?? null;
   useEffect(() => {
+    if (leavingCheckout.current) return;
     if (!termsAccepted || payBlocked || confirming || cancelLocked) return;
     if (!stripeChoice) return;
     if (stripeSession || stripeHold || ziinaHold || embeddedUrl || fincraInline || fincraHostedUrl) return;
@@ -491,18 +518,6 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     termsAccepted,
     ziinaHold,
   ]);
-  const backFromChoice = () => {
-    if (openingCheckout || confirming || cancelLocked) return;
-    const sessionOpen = Boolean(stripeSession) || Boolean(embeddedUrl) || app.paymentStatus === "checkout_created";
-    if (!sessionOpen) {
-      onPrevious?.();
-      return;
-    }
-    void (async () => {
-      const ok = onLeaveCheckout ? await onLeaveCheckout() : false;
-      if (!ok) checkout.onError(t("payment.leaveCheckoutFailed"));
-    })();
-  };
   const choiceProps = {
     choices: app.paymentChoices ?? [],
     catalogCurrency: app.catalogCurrency,
@@ -534,8 +549,6 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         onCanceled={checkout.onZiinaCanceled}
       />
     ) : null,
-    onBack: backFromChoice,
-    hideBack: Boolean(embeddedUrl),
     hidePlaceOrder: Boolean(fincraInline) || Boolean(fincraHostedUrl),
     initialMethod: payMethod,
     onMethodChange: (method: TCheckoutPayMethod) => {
@@ -568,7 +581,6 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     />
   );
 
-  const alertNamesReset = Boolean(checkoutError?.includes(t("payment.cancelAndReset")));
   const openSessionReset =
     hasChoices && (sessionBlocked || alertNamesReset) ? (
       <div className="flex w-full justify-start">
@@ -765,7 +777,11 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         </div>
       )}
 
-      {onPrevious && !showUnpaidPay && !showPaddleRetry && !showPaymentFrame && !(compact && fincraHostedUrl) ? (
+      {onPrevious &&
+      !showPaddleRetry &&
+      !showPaymentFrame &&
+      !(compact && fincraHostedUrl) &&
+      (!showUnpaidPay || hasChoices) ? (
         <div className={cn(APPLY_PRIMARY_CTA_ROW_CLASS, "sm:justify-start")}>{previousButton}</div>
       ) : null}
 

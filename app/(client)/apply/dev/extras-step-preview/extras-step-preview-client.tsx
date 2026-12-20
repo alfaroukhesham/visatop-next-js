@@ -197,7 +197,6 @@ export const ExtrasStepPreviewClient: FC<IExtrasStepPreviewClientProps> = ({ vie
             stripeForm={<PreviewCardForm />}
             stripeCheckout="ready"
             onPlaceOrder={() => undefined}
-            onBack={() => undefined}
           />
           </div>
         </PaymentDisplayCurrencyProvider>

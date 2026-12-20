@@ -80,7 +80,6 @@ const KEYS = [
   "payment.currenciesLabel",
   "payment.payInCurrency",
   "payment.placeOrder",
-  "payment.back",
   "payment.secureCardLine",
   "payment.secureZiinaLine",
   "payment.cardDetailsRequired",
@@ -116,7 +115,6 @@ const renderChoice = (
           termsError={null}
           onTermsError={() => undefined}
           onPlaceOrder={onPlaceOrder}
-          onBack={extra.onBack ?? (() => undefined)}
           {...extra}
         />
       </CustomerI18nProvider>
@@ -239,16 +237,13 @@ describe("PaymentProviderChoice", () => {
     expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/2,500\.00/);
   });
 
-  it("ignores Place order and Back while a payment confirm is in flight", () => {
+  it("ignores Place order while a payment confirm is in flight and shows no in-card Back", () => {
     const onPlaceOrder = vi.fn();
-    const onBack = vi.fn();
-    renderChoice(nigeria, "en", onPlaceOrder, { paying: true, onBack });
+    renderChoice(nigeria, "en", onPlaceOrder, { paying: true });
     fireEvent.click(screen.getByRole("button", { name: "Place order" }));
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(onPlaceOrder).not.toHaveBeenCalled();
-    expect(onBack).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
   });
 
   it("places the Link button under Express checkout and above the card option", () => {
@@ -269,11 +264,10 @@ describe("PaymentProviderChoice", () => {
     expect(screen.getByText("OR").compareDocumentPosition(screen.getByTestId("payment-choice-stripe")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("disables Back and Place order while cancel is in flight", () => {
-    const onBack = vi.fn();
+  it("disables Place order while cancel is in flight and shows no in-card Back", () => {
     const onPlaceOrder = vi.fn();
-    renderChoice(nigeria, "en", onPlaceOrder, { cancelLocked: true, onBack });
-    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    renderChoice(nigeria, "en", onPlaceOrder, { cancelLocked: true });
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
   });
 
@@ -286,19 +280,31 @@ describe("PaymentProviderChoice", () => {
     expect(screen.getByRole("radio", { name: /Credit\/Debit Cards/ })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByTitle("payment.iframeTitle")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     expect(screen.getByText("Pay securely with Ziina. All transactions are encrypted.")).toBeInTheDocument();
   });
 
-  it("hides Back when Ziina checkout already has the confirmed leave control", () => {
-    renderChoice(nigeria, "en", vi.fn(), {
-      hideBack: true,
-      lockedSelection: { provider: "ziina", currency: "USD" },
-      ziinaForm: <iframe title="payment.iframeTitle" />,
+  it("shows Continue payment for a resumed card checkout and no in-card Back", () => {
+    renderChoice(southAfrica, "en", vi.fn(), {
+      catalogCurrency: "ZAR",
+      resume: true,
+      choices: [
+        {
+          provider: "stripe",
+          isDefault: true,
+          defaultCurrency: "ZAR",
+          currencies: [{ code: "ZAR", amountMinor: "1500" }],
+        },
+        ...southAfrica.filter((choice) => choice.provider === "ziina"),
+      ],
     });
+    expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/ZAR\s*15\.00/);
+    expect(screen.getByText("The secure card form opens here, on this page, when you place the order.")).toBeInTheDocument();
+    expect(screen.getByText("Your application is saved. Payment opens on this page only when you continue.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue payment" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
-    expect(screen.getByTitle("payment.iframeTitle")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Apple Pay/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Google Pay/ })).toBeInTheDocument();
   });
 
   it("keeps Place order enabled when the Stripe card form is not mounted yet", () => {
@@ -362,7 +368,6 @@ describe("PaymentProviderChoice", () => {
             stripeCheckout="ready"
             stripeForm={<div />}
             onPlaceOrder={onPlaceOrder}
-            onBack={() => undefined}
           />
         </CustomerI18nProvider>
       );

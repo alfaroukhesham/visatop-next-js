@@ -57,7 +57,7 @@ interface IPaymentProviderChoiceProps {
   onTermsError: (message: string | null) => void;
   paying?: boolean;
   confirming?: boolean;
-  /** True while checkout cancel is in flight. Disables Back and Place order. */
+  /** True while checkout cancel is in flight. Disables Place order. */
   cancelLocked?: boolean;
   /** A saved checkout exists. The secure form stays closed until the applicant continues. */
   resume?: boolean;
@@ -81,14 +81,11 @@ interface IPaymentProviderChoiceProps {
   stripeCheckout?: "loading" | "ready";
   /** A provider frame (Ziina, Fincra) is already collecting payment. */
   hidePlaceOrder?: boolean;
-  /** Ziina already shows the confirmed Previous control. A second Back would leave the same way. */
-  hideBack?: boolean;
   /** Restores the open row after the Stripe session remounts this card. */
   initialMethod?: TCheckoutPayMethod | null;
   onMethodChange?: (method: TCheckoutPayMethod) => void;
   onExpressModeChange?: (mode: TExpressCheckoutMode) => void;
   onPlaceOrder: (selection: TPaymentChoiceSelection) => void;
-  onBack: () => void;
   onSelectionChange?: (selection: TPaymentChoiceSelection) => void;
 }
 
@@ -197,12 +194,10 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   ziinaForm = null,
   stripeCheckout,
   hidePlaceOrder = false,
-  hideBack = false,
   initialMethod = null,
   onMethodChange,
   onExpressModeChange,
   onPlaceOrder,
-  onBack,
   onSelectionChange,
 }) => {
   const t = useCustomerT();
@@ -306,7 +301,6 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const linkCanCharge = !busy && (!linkHeld || walletMethod);
   const placeOrderHidden =
     hidePlaceOrder || walletPaysHere || linkPaysHere || (methodForRender === "ziina" && Boolean(ziinaForm));
-  const showBack = !hideBack;
   const placeOrderDisabled =
     busy ||
     (activeProvider === "stripe" &&
@@ -348,11 +342,6 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
 
   const blockNativeSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-  };
-
-  const back = () => {
-    if (busy) return;
-    onBack();
   };
 
   const amountMinor = selected?.currencies.find((item) => item.code === activeCurrency)?.amountMinor ?? null;
@@ -543,35 +532,21 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
         error={termsError}
       />
 
-      {showBack || !placeOrderHidden ? (
+      {placeOrderHidden ? null : (
         <form className="flex flex-col gap-3" onSubmit={blockNativeSubmit}>
-          {showBack ? (
+          <div ref={placeRef} data-testid="payment-place-order">
             <ClientButton
               type="button"
-              brand="white"
-              variant="outline"
-              className="h-12 w-full min-w-0"
-              disabled={busy}
-              onClick={back}
+              brand="cta"
+              className="h-[52px] w-full min-w-0"
+              disabled={placeOrderDisabled}
+              onClick={place}
             >
-              {t("payment.back")}
+              {resumeStripe ? t("payment.continuePayment") : t("payment.placeOrder")}
             </ClientButton>
-          ) : null}
-          {placeOrderHidden ? null : (
-            <div ref={placeRef} data-testid="payment-place-order">
-              <ClientButton
-                type="button"
-                brand="cta"
-                className="h-[52px] w-full min-w-0"
-                disabled={placeOrderDisabled}
-                onClick={place}
-              >
-                {resumeStripe ? t("payment.continuePayment") : t("payment.placeOrder")}
-              </ClientButton>
-            </div>
-          )}
+          </div>
         </form>
-      ) : null}
+      )}
       <p className="text-muted-foreground text-center text-xs">
         {activeProvider === "ziina" ? t("payment.secureZiinaLine") : t("payment.secureCardLine")}
       </p>
