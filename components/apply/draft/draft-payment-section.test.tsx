@@ -1230,11 +1230,24 @@ describe("DraftPaymentSection terms error", () => {
   it("keeps Previous on a resumed checkout, then clears the session and leaves", async () => {
     const user = userEvent.setup();
     const onPrevious = vi.fn();
-    const onLeaveCheckout = vi.fn(async () => true);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ ok: false, error: { message: "unavailable" } }), { status: 500 })),
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: true,
+            data: { provider: "stripe", clientSecret: "cs_should_not_start", publishableKey: "pk_test" },
+          }),
+          { status: 200 },
+        ),
     );
+    vi.stubGlobal("fetch", fetchMock);
+    const checkoutPosts = () =>
+      fetchMock.mock.calls.filter((call) => {
+        const [input, init] = call;
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+        return method === "POST" && url.includes("/checkout");
+      });
     const resumedApp = {
       ...choiceApp,
       paymentStatus: "checkout_created" as const,
@@ -1254,6 +1267,13 @@ describe("DraftPaymentSection terms error", () => {
         },
       ],
     };
+    const rerender: { current: ReturnType<typeof render>["rerender"] } = { current: () => undefined };
+    const onLeaveCheckout = vi.fn(async () => {
+      rerender.current(
+        <DraftPaymentSection {...props} app={{ ...resumedApp, paymentStatus: "unpaid" }} stripeHold={null} />,
+      );
+      return true;
+    });
     const props = {
       applicationId: "app-1",
       app: resumedApp,
@@ -1279,6 +1299,7 @@ describe("DraftPaymentSection terms error", () => {
       stripeHold: { currency: "ZAR" } as { currency: string } | null,
     };
     const view = render(<DraftPaymentSection {...props} />);
+    rerender.current = view.rerender;
 
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
@@ -1287,12 +1308,14 @@ describe("DraftPaymentSection terms error", () => {
     expect(screen.getByRole("button", { name: "payment.continuePayment" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "payment.applePayOption" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "payment.googlePayOption" })).toBeInTheDocument();
+    expect(checkoutPosts()).toHaveLength(0);
 
     await user.click(screen.getByRole("button", { name: "Previous" }));
     expect(onPrevious).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
     expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
     expect(onPrevious).toHaveBeenCalledTimes(1);
+    expect(checkoutPosts()).toHaveLength(0);
 
     onPrevious.mockClear();
     view.rerender(
@@ -1304,6 +1327,7 @@ describe("DraftPaymentSection terms error", () => {
     await user.click(screen.getByRole("button", { name: "Previous" }));
     expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
     expect(onPrevious).toHaveBeenCalledTimes(1);
+    expect(checkoutPosts()).toHaveLength(0);
     vi.unstubAllGlobals();
   });
 

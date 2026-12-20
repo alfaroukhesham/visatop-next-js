@@ -150,6 +150,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const [pickedChoice, setPickedChoice] = useState<TPaymentChoiceSelection | null>(null);
   const [payMethod, setPayMethod] = useState<TCheckoutPayMethod>("card");
   const placeInFlight = useRef(false);
+  const leavingCheckout = useRef(false);
   const preparedSessionKey = useRef<string | null>(null);
   const checkoutAttempt = useRef(0);
   const sawCancelLock = useRef(false);
@@ -231,18 +232,23 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     })();
   };
   const confirmLeave = async () => {
-    if (!onPrevious || confirming) return;
+    if (!onPrevious || confirming || leavingCheckout.current) return;
     setLeavePending(true);
     setLeaveError(null);
+    // Cancel clears the hold while this section is still mounted. Mark the leave
+    // first so the unpaid prepare effect cannot open a replacement checkout.
+    leavingCheckout.current = true;
     try {
       const ok = onLeaveCheckout ? await onLeaveCheckout() : false;
       if (!ok) {
+        leavingCheckout.current = false;
         setLeaveError(t("payment.leaveCheckoutFailed"));
         return;
       }
       setLeaveOpen(false);
       onPrevious();
     } catch {
+      leavingCheckout.current = false;
       setLeaveError(t("payment.leaveCheckoutFailed"));
     } finally {
       setLeavePending(false);
@@ -334,7 +340,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
 
   const hasChoices = (app.paymentChoices?.length ?? 0) > 0;
   const placeChoice = async (selection: TPaymentChoiceSelection) => {
-    if (placeInFlight.current) return;
+    if (leavingCheckout.current || placeInFlight.current) return;
     placeInFlight.current = true;
     setOpeningCheckout(true);
     onPayingChange?.(true);
@@ -352,6 +358,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
           }
           attempt = checkoutAttempt.current;
         }
+        if (leavingCheckout.current) return;
         const res = await fetch(apiHref("/checkout"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -467,6 +474,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   }, [cancelLocked]);
   const stripeChoice = (app.paymentChoices ?? []).find((choice) => choice.provider === "stripe") ?? null;
   useEffect(() => {
+    if (leavingCheckout.current) return;
     if (!termsAccepted || payBlocked || confirming || cancelLocked) return;
     if (!stripeChoice) return;
     if (stripeSession || stripeHold || ziinaHold || embeddedUrl || fincraInline || fincraHostedUrl) return;
