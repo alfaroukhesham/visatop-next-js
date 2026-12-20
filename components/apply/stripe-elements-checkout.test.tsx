@@ -141,7 +141,6 @@ const ShownTotal: FC = () => {
 
 const renderSession = (
   extra: {
-    onBack?: () => void;
     onOtherProvider?: (selection: { provider: "stripe" | "ziina"; currency: string }) => void;
     onError?: (message: string) => void;
     cancelLocked?: boolean;
@@ -159,7 +158,6 @@ const renderSession = (
           onTermsAcceptedChange={() => undefined}
           termsError={null}
           onTermsError={() => undefined}
-          onBack={extra.onBack ?? (() => undefined)}
           onError={extra.onError ?? (() => undefined)}
           onOtherProvider={extra.onOtherProvider ?? (() => undefined)}
           sessionCurrency="NGN"
@@ -300,7 +298,7 @@ describe("StripeSessionChoice", () => {
     expect(screen.getByTestId("payment-express-box")).toHaveAttribute("data-collapsed", "true");
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByRole("button", { name: "Place order" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
   });
 
   it("remounts Link once after the inert mount opens and keeps that element afterwards", async () => {
@@ -392,7 +390,6 @@ describe("StripeSessionChoice", () => {
               onTermsAcceptedChange={setAccepted}
               termsError={error}
               onTermsError={setError}
-              onBack={() => undefined}
               onError={() => undefined}
               onOtherProvider={() => undefined}
               sessionCurrency="NGN"
@@ -431,7 +428,7 @@ describe("StripeSessionChoice", () => {
     expect(screen.getByTestId("shown-total").textContent).toMatch(/NGN\s*2,500\.00/);
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
     expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     await clickLink();
     expect(harness.confirm).not.toHaveBeenCalled();
     const paymentFailed = vi.fn();
@@ -483,9 +480,8 @@ describe("StripeSessionChoice", () => {
     expect(onError).toHaveBeenCalledWith("Enter your card details to place the order.");
   });
 
-  it("disables Place order and Back for the whole confirm and ignores a second click", async () => {
+  it("disables Place order for the whole confirm and ignores a second click", async () => {
     const user = userEvent.setup();
-    const onBack = vi.fn();
     let resolveConfirm: (value: { type: "error"; error: { message: string } }) => void = () => undefined;
     harness.confirm.mockImplementation(
       () =>
@@ -494,24 +490,21 @@ describe("StripeSessionChoice", () => {
         }),
     );
     harness.validateElements.mockResolvedValue({ type: "success" });
-    renderSession({ onBack });
+    renderSession();
     act(() => {
       harness.onCardChange?.({ complete: true });
     });
     const place = screen.getByRole("button", { name: "Place order" });
-    const back = screen.getByRole("button", { name: "Back" });
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     await user.click(place);
     expect(harness.validateElements).toHaveBeenCalledTimes(1);
     expect(harness.confirm).toHaveBeenCalledTimes(1);
     expect(harness.confirm).toHaveBeenCalledWith({ redirect: "always" });
     expect(place).toBeDisabled();
-    expect(back).toBeDisabled();
     fireEvent.click(place);
-    fireEvent.click(back);
     expect(harness.confirm).toHaveBeenCalledTimes(1);
-    expect(onBack).not.toHaveBeenCalled();
     resolveConfirm({ type: "error", error: { message: "Card was declined" } });
     expect(await screen.findByRole("button", { name: "Place order" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
   });
 });

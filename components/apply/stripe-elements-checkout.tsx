@@ -345,7 +345,6 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
   const t = useCustomerT();
   const checkoutRef = useRef<StripeUseCheckoutElementsResult>({ type: "loading" });
   const onErrorRef = useRef(onError);
-  const onBackRef = useRef(rest.onBack);
   const cardCompleteRef = useRef(false);
   const chargeRef = useRef(false);
   const [chargePending, setChargePending] = useState(false);
@@ -357,8 +356,7 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
 
   useLayoutEffect(() => {
     onErrorRef.current = onError;
-    onBackRef.current = rest.onBack;
-  }, [onError, rest.onBack]);
+  }, [onError]);
 
   const onPhase = useCallback((phase: TStripePhase, message: string | null) => {
     setStripePhase((current) => (current === phase ? current : phase));
@@ -453,10 +451,6 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
           )
         }
         onPlaceOrder={place}
-        onBack={() => {
-          if (chargeRef.current) return;
-          onBackRef.current();
-        }}
       />
     </>
   );

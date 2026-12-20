@@ -1226,4 +1226,124 @@ describe("DraftPaymentSection terms error", () => {
     expect(onPrevious).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Go back and cancel" })).toBeInTheDocument();
   });
+
+  it("keeps Previous on a resumed checkout, then clears the session and leaves", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ ok: false, error: { message: "unavailable" } }), { status: 500 })),
+    );
+    const resumedApp = {
+      ...choiceApp,
+      paymentStatus: "checkout_created" as const,
+      catalogCurrency: "ZAR",
+      paymentChoices: [
+        {
+          provider: "stripe" as const,
+          isDefault: true,
+          defaultCurrency: "ZAR",
+          currencies: [{ code: "ZAR", amountMinor: "1500" }],
+        },
+        {
+          provider: "ziina" as const,
+          isDefault: false,
+          defaultCurrency: "USD",
+          currencies: [{ code: "USD", amountMinor: "18000" }],
+        },
+      ],
+    };
+    const props = {
+      applicationId: "app-1",
+      app: resumedApp,
+      paymentReadiness: "ready" as const,
+      requiredSlotKeys: [],
+      uploadedTypes: [],
+      countdown: null,
+      checkoutError: null,
+      onDismissCheckoutError: () => undefined,
+      onCancelCheckout: () => undefined,
+      checkout,
+      embeddedUrl: null,
+      fincraInline: null,
+      confirming: false,
+      sessionLoading: false,
+      showPaddleRetry: false,
+      termsAccepted: true,
+      onTermsAcceptedChange: () => undefined,
+      termsError: null,
+      onTermsError: () => undefined,
+      onPrevious,
+      onLeaveCheckout,
+      stripeHold: { currency: "ZAR" } as { currency: string } | null,
+    };
+    const view = render(<DraftPaymentSection {...props} />);
+
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    expect(screen.getByText("payment.resumeHint")).toBeInTheDocument();
+    expect(screen.getByText("payment.stripeFormPending")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "payment.continuePayment" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "payment.applePayOption" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "payment.googlePayOption" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+
+    onPrevious.mockClear();
+    view.rerender(
+      <DraftPaymentSection {...props} app={{ ...resumedApp, paymentStatus: "unpaid" }} stripeHold={null} />,
+    );
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Go back and cancel" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("cancels an open Stripe session before leaving while the application is still unpaid", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => true);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={choiceApp}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={null}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        onPrevious={onPrevious}
+        onLeaveCheckout={onLeaveCheckout}
+        stripeSession={{ clientSecret: "cs_test", publishableKey: "pk_test" }}
+        stripeHold={{ currency: "NGN" }}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+  });
 });

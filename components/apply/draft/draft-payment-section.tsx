@@ -198,7 +198,10 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     app.paymentStatus === "checkout_created" ||
     Boolean(embeddedUrl) ||
     Boolean(fincraInline) ||
-    Boolean(fincraHostedUrl);
+    Boolean(fincraHostedUrl) ||
+    Boolean(stripeSession) ||
+    Boolean(stripeHold) ||
+    Boolean(ziinaHold);
   const copyHostedLink = async () => {
     if (!fincraHostedUrl) return;
     try {
@@ -491,18 +494,6 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     termsAccepted,
     ziinaHold,
   ]);
-  const backFromChoice = () => {
-    if (openingCheckout || confirming || cancelLocked) return;
-    const sessionOpen = Boolean(stripeSession) || Boolean(embeddedUrl) || app.paymentStatus === "checkout_created";
-    if (!sessionOpen) {
-      onPrevious?.();
-      return;
-    }
-    void (async () => {
-      const ok = onLeaveCheckout ? await onLeaveCheckout() : false;
-      if (!ok) checkout.onError(t("payment.leaveCheckoutFailed"));
-    })();
-  };
   const choiceProps = {
     choices: app.paymentChoices ?? [],
     catalogCurrency: app.catalogCurrency,
@@ -534,8 +525,6 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         onCanceled={checkout.onZiinaCanceled}
       />
     ) : null,
-    onBack: backFromChoice,
-    hideBack: Boolean(embeddedUrl),
     hidePlaceOrder: Boolean(fincraInline) || Boolean(fincraHostedUrl),
     initialMethod: payMethod,
     onMethodChange: (method: TCheckoutPayMethod) => {
@@ -765,7 +754,11 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         </div>
       )}
 
-      {onPrevious && !showUnpaidPay && !showPaddleRetry && !showPaymentFrame && !(compact && fincraHostedUrl) ? (
+      {onPrevious &&
+      !showPaddleRetry &&
+      !showPaymentFrame &&
+      !(compact && fincraHostedUrl) &&
+      (!showUnpaidPay || hasChoices) ? (
         <div className={cn(APPLY_PRIMARY_CTA_ROW_CLASS, "sm:justify-start")}>{previousButton}</div>
       ) : null}
 

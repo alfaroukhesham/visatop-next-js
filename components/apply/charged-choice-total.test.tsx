@@ -246,7 +246,6 @@ const renderTotals = () =>
         termsError={null}
         onTermsError={() => undefined}
         catalogCurrency="NGN"
-        onBack={() => undefined}
         onPlaceOrder={() => undefined}
       />
     </PaymentDisplayCurrencyProvider>,
