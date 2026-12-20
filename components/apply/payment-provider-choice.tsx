@@ -603,7 +603,7 @@ const MethodRow: FC<IMethodRowProps> = ({ id, testId, label, accessibleName, sel
       <span id={`payment-method-${id}`} className="min-w-0 flex-1 text-sm font-semibold">
         {label}
       </span>
-      <span className="ms-auto shrink-0 max-[360px]:ms-7 max-[360px]:flex max-[360px]:w-full max-[360px]:justify-end">
+      <span className="ms-auto flex min-w-0 max-w-full shrink-0 justify-end max-[360px]:basis-full">
         {marks}
       </span>
     </button>

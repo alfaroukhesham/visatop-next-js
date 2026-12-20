@@ -87,7 +87,7 @@ const CARD_NETWORKS = [
 ] as const;
 
 export const CardNetworkMarks: FC = () => (
-  <span className="flex max-w-full flex-wrap items-center justify-end gap-1">
+  <span className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1">
     {CARD_NETWORKS.map(({ Mark, label }) => (
       <Mark key={label} label={label} />
     ))}
