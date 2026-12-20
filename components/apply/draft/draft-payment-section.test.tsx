@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicApplication } from "@/lib/applications/public-application";
@@ -1261,6 +1261,132 @@ describe("DraftPaymentSection terms error", () => {
       expect(onPrevious).toHaveBeenCalledTimes(1);
     },
   );
+
+  const renderResetThenPrevious = ({
+    checkoutError,
+    checkoutState,
+    onCancelCheckout,
+    onLeaveCheckout,
+    onPrevious,
+  }: {
+    checkoutError: string;
+    checkoutState: string;
+    onCancelCheckout: () => Promise<boolean>;
+    onLeaveCheckout: () => Promise<boolean>;
+    onPrevious: () => void;
+  }) => {
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={{ ...choiceApp, checkoutState }}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={checkoutError}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={onCancelCheckout}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        payBlocked
+        onPrevious={onPrevious}
+        onLeaveCheckout={onLeaveCheckout}
+      />,
+    );
+  };
+
+  it.each([
+    {
+      label: "Arabic paymentNotCompleted",
+      messages: arMessages,
+      checkoutError: arMessages.checkout.errors.paymentNotCompleted,
+    },
+    {
+      label: "Hindi sessionUnavailable",
+      messages: hiMessages,
+      checkoutError: hiMessages.checkout.errors.sessionUnavailable,
+    },
+    {
+      label: "Tagalog sessionUnavailable",
+      messages: tlMessages,
+      checkoutError: tlMessages.checkout.errors.sessionUnavailable,
+    },
+  ])(
+    "lets Previous leave after Cancel & Reset finds nothing pending for an unpaid $label error",
+    async ({ messages, checkoutError }) => {
+      expect(checkoutError.includes(messages.payment.cancelAndReset)).toBe(true);
+      expect(checkoutError).not.toBe(messages.checkout.errors.checkoutInProgress);
+      useCheckoutCopy(messages);
+      const user = userEvent.setup();
+      const onPrevious = vi.fn();
+      const onLeaveCheckout = vi.fn(async () => false);
+      let finishCancel: (released: boolean) => void = () => undefined;
+      const cancelPending = new Promise<boolean>((resolve) => {
+        finishCancel = resolve;
+      });
+      const onCancelCheckout = vi.fn(() => cancelPending);
+      renderResetThenPrevious({
+        checkoutError,
+        checkoutState: "none",
+        onCancelCheckout,
+        onLeaveCheckout,
+        onPrevious,
+      });
+      expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: messages.payment.cancelAndReset }));
+      expect(onCancelCheckout).toHaveBeenCalledTimes(1);
+      finishCancel(false);
+      await act(async () => {
+        await cancelPending;
+      });
+      await user.click(screen.getByRole("button", { name: "Previous" }));
+      expect(screen.queryByRole("heading", { name: "Cancel this payment?" })).not.toBeInTheDocument();
+      expect(onLeaveCheckout).not.toHaveBeenCalled();
+      expect(onPrevious).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("stays on the payment page when Cancel & Reset fails while a checkout is still pending", async () => {
+    useCheckoutCopy(arMessages);
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => false);
+    let finishCancel: (released: boolean) => void = () => undefined;
+    const cancelPending = new Promise<boolean>((resolve) => {
+      finishCancel = resolve;
+    });
+    renderResetThenPrevious({
+      checkoutError: arMessages.checkout.errors.paymentNotCompleted,
+      checkoutState: "pending",
+      onCancelCheckout: () => cancelPending,
+      onLeaveCheckout,
+      onPrevious,
+    });
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: arMessages.payment.cancelAndReset }));
+    finishCancel(false);
+    await act(async () => {
+      await cancelPending;
+    });
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Cancel this payment?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(await screen.findByText(/couldn't cancel this payment/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous", hidden: true })).toBeInTheDocument();
+  });
 
   it("keeps Cancel & Reset visible when cancelling the open session fails", async () => {
     const user = userEvent.setup();

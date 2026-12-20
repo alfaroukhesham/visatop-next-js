@@ -206,6 +206,19 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     Boolean(ziinaHold) ||
     sessionBlocked ||
     checkoutError === t("checkout.errors.checkoutInProgress");
+  // checkout-cancel uses one 409 for a missing application, nothing pending, and a paid
+  // payment. Only a failure while this application still has an open checkout should
+  // block Previous. A closed unpaid session must stay able to go back.
+  const checkoutStillOpen =
+    app.paymentStatus === "checkout_created" ||
+    app.paymentStatus === "paid" ||
+    app.checkoutState === "pending" ||
+    Boolean(embeddedUrl) ||
+    Boolean(fincraInline) ||
+    Boolean(fincraHostedUrl) ||
+    Boolean(stripeSession) ||
+    Boolean(stripeHold) ||
+    Boolean(ziinaHold);
   const copyHostedLink = async () => {
     if (!fincraHostedUrl) return;
     try {
@@ -231,7 +244,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     void (async () => {
       const released = await onCancelCheckout();
       if (released === true) setSessionBlocked(false);
-      if (released === false) setSessionBlocked(true);
+      if (released === false && checkoutStillOpen) setSessionBlocked(true);
     })();
   };
   const confirmLeave = async () => {
