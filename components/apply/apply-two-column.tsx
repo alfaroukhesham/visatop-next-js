@@ -56,9 +56,9 @@ export const ApplyTwoColumn: FC<IApplyTwoColumnProps> = ({
           className={cn(
             "grid items-start gap-6",
             visaSummary &&
-              (summaryFrom === "desktop"
-                ? "min-[1025px]:grid-cols-[minmax(0,1fr)_280px]"
-                : "lg:grid-cols-[minmax(0,1fr)_280px]"),
+              (summaryFrom === "lg"
+                ? "lg:grid-cols-[minmax(0,1fr)_280px]"
+                : "min-[1025px]:grid-cols-[minmax(0,1fr)_280px]"),
           )}
         >
           <div
@@ -74,7 +74,9 @@ export const ApplyTwoColumn: FC<IApplyTwoColumnProps> = ({
             <aside
               className={cn(
                 contentFirstOnMobile ? "order-2" : "order-1 lg:order-2",
-                "min-w-0 self-start lg:sticky lg:top-[var(--wp-shell-header-height,1rem)]",
+                summaryFrom === "lg"
+                  ? "min-w-0 self-start lg:sticky lg:top-[var(--wp-shell-header-height,1rem)]"
+                  : "min-w-0 self-start min-[1025px]:sticky min-[1025px]:top-[var(--wp-shell-header-height,1rem)]",
                 summaryFrom === "desktop" &&
                   "hidden min-[1025px]:sticky min-[1025px]:top-[var(--wp-shell-header-height,1rem)] min-[1025px]:block",
                 summaryFrom === "lg" && "max-lg:hidden",

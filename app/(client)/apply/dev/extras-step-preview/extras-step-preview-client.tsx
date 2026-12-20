@@ -99,9 +99,13 @@ const paymentChoices = (totalMinor: string): TPublicPaymentChoice[] => [
   },
 ];
 
+/** Stand-in for Stripe's own Express Checkout Link button. The live button is drawn by Stripe and is not styled here. */
 const PreviewLinkButton: FC = () => (
-  <button type="button" className="bg-foreground text-background h-11 w-full rounded-[8px] text-sm font-semibold">
-    Link
+  <button
+    type="button"
+    className="flex h-11 w-full items-center justify-center rounded-[6px] bg-[#00D66F] text-[15px] font-semibold text-[#011E0F]"
+  >
+    Pay securely with Link
   </button>
 );
 
@@ -137,7 +141,7 @@ export const ExtrasStepPreviewClient: FC<IExtrasStepPreviewClientProps> = ({ vie
       currentStep={view === "pay" ? 5 : 4}
       phase={view === "pay" ? undefined : "extras"}
       includeExtras
-      summaryFrom={view === "pay" ? "lg" : "desktop"}
+      summaryFrom={view === "pay" ? "always" : "desktop"}
       applicationId="extras-fixture"
       tripHref="/apply/start?nationality=IN&application=extras-fixture&extras=1"
       hasSelectedVisa

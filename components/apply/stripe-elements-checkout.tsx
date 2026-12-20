@@ -26,6 +26,7 @@ import {
   useCheckoutElements,
   type StripeUseCheckoutElementsResult,
 } from "@stripe/react-stripe-js/checkout";
+import { revealCheckoutTerms } from "@/components/apply/checkout-terms-checkbox";
 import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
 import { stripeElementLocale } from "@/lib/payments/stripe-element-locale";
 import {
@@ -462,7 +463,10 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
             mode={expressMode}
             onError={onError}
             termsAccepted={rest.termsAccepted}
-            onTermsRejected={() => rest.onTermsError(t("checkout.errors.termsRequired"))}
+            onTermsRejected={() => {
+              rest.onTermsError(t("checkout.errors.termsRequired"));
+              revealCheckoutTerms();
+            }}
             onChargeStart={startCharge}
             onChargeEnd={endCharge}
           />

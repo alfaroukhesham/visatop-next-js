@@ -16,7 +16,7 @@ import {
 } from "react";
 import { ClientButton } from "@/components/client/client-button";
 import { useCustomerLocale, useCustomerT } from "@/components/client/customer-i18n-provider";
-import { CheckoutTermsCheckbox, CHECKOUT_TERMS_CHECKBOX_ID } from "@/components/apply/checkout-terms-checkbox";
+import { CheckoutTermsCheckbox, revealCheckoutTerms } from "@/components/apply/checkout-terms-checkbox";
 import { usePaymentDisplayCurrency } from "@/components/apply/payment-display-currency";
 import {
   ApplePayMark,
@@ -31,7 +31,6 @@ import {
   MOBILE_CHECKOUT_MEDIA_QUERY,
   PAYMENT_VIEW_REACHED_TOP_PX,
   placeOrderFullyInView,
-  scrollToTarget,
   showMobileStickyPlaceOrder,
   STICKY_PLACE_ORDER_PX,
   type TCheckoutPayMethod,
@@ -307,8 +306,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   }, [mobile]);
 
   const busy = paying || confirming || cancelLocked;
-  const linkCanCharge =
-    activeProvider === "stripe" && (!sessionCurrency || activeCurrency === sessionCurrency) && !busy;
+  const linkCanCharge = !busy;
   const walletMethod = methodForRender === "apple_pay" || methodForRender === "google_pay";
   const placeOrderHidden =
     hidePlaceOrder || walletMethod || (methodForRender === "ziina" && Boolean(ziinaForm));
@@ -321,8 +319,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
 
   const rejectTerms = () => {
     onTermsError(t("checkout.errors.termsRequired"));
-    const box = document.getElementById(CHECKOUT_TERMS_CHECKBOX_ID);
-    if (box instanceof HTMLElement) scrollToTarget(box, () => box.focus());
+    revealCheckoutTerms();
   };
 
   const selectMethod = (next: TCheckoutPayMethod) => {
@@ -362,7 +359,8 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
     currency: payingCurrencyName(activeCurrency, locale),
     amount: amountText,
   });
-  const expressInLinkSlot = Boolean(stripeChoice && expressCheckout && expressMode === "link");
+  const expressChrome = Boolean(stripeChoice && expressCheckout);
+  const linkInExpressBox = expressChrome && expressMode === "link";
 
   return (
     <section
@@ -390,20 +388,23 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
       </div>
 
       <ExpressChargeGate canCharge={linkCanCharge}>
-        {stripeChoice && expressCheckout && expressMode === "link" ? (
+        {expressChrome ? (
           <div
             className="border-border min-w-0 space-y-2 rounded-[12px] border p-3"
-            data-testid="payment-express-checkout"
+            data-testid={linkInExpressBox ? "payment-express-checkout" : "payment-express-reserve"}
             data-link-can-charge={linkCanCharge ? "true" : "false"}
           >
             <h3 className="text-muted-foreground text-center text-sm! font-medium">{t("payment.expressCheckout")}</h3>
-            <div className={cn(!linkCanCharge && "pointer-events-none opacity-60")} inert={!linkCanCharge}>
-              {expressCheckout}
+            <div
+              className={cn("min-h-11", !linkCanCharge && "pointer-events-none opacity-60")}
+              inert={!linkCanCharge || !linkInExpressBox}
+            >
+              {linkInExpressBox ? expressCheckout : null}
             </div>
           </div>
         ) : null}
 
-        {expressInLinkSlot ? (
+        {expressChrome ? (
           <div className="flex items-center gap-3" data-testid="payment-express-or" aria-hidden="true">
             <span className="bg-border h-px flex-1" />
             <span className="text-muted-foreground text-xs font-semibold tracking-wide">{t("payment.expressOr")}</span>
@@ -587,22 +588,24 @@ const MethodRow: FC<IMethodRowProps> = ({ id, testId, label, accessibleName, sel
       role="radio"
       aria-checked={selected}
       aria-label={accessibleName}
-      className="flex min-h-[54px] w-full min-w-0 items-center gap-3 px-3 py-2 text-start"
+      className="flex min-h-[54px] w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-start"
       onClick={onSelect}
     >
       <span
         className={cn(
           "flex size-4 shrink-0 items-center justify-center rounded-full border",
-          selected ? "border-primary" : "border-border",
+          selected ? "border-[#224d64]" : "border-border",
         )}
         aria-hidden
       >
-        {selected ? <span className="bg-primary size-2 rounded-full" /> : null}
+        {selected ? <span className="size-2 rounded-full bg-[#224d64]" /> : null}
       </span>
       <span id={`payment-method-${id}`} className="min-w-0 flex-1 text-sm font-semibold">
         {label}
       </span>
-      <span className="shrink-0">{marks}</span>
+      <span className="ms-auto shrink-0 max-[360px]:ms-7 max-[360px]:flex max-[360px]:w-full max-[360px]:justify-end">
+        {marks}
+      </span>
     </button>
     {selected && children ? <div className="border-border space-y-3 border-t px-3 py-3">{children}</div> : null}
   </div>

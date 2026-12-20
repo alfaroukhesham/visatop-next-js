@@ -3,10 +3,18 @@
 import type { FC } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useCustomerT } from "@/components/client/customer-i18n-provider";
+import { scrollToTarget } from "@/lib/apply/mobile-checkout-submit";
 import { TERMS_OF_USE_URL } from "@/lib/legal/terms";
 
 export const CHECKOUT_TERMS_CHECKBOX_ID = "checkout-terms-accepted";
 export const CHECKOUT_TERMS_ERROR_ID = "checkout-terms-error";
+
+/** Scrolls the Terms checkbox into view and focuses it. Link and Place order share this. */
+export const revealCheckoutTerms = (): void => {
+  const box = document.getElementById(CHECKOUT_TERMS_CHECKBOX_ID);
+  if (!(box instanceof HTMLElement)) return;
+  scrollToTarget(box, () => box.focus());
+};
 
 interface ICheckoutTermsCheckboxProps {
   checked: boolean;

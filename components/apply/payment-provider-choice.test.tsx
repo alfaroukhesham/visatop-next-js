@@ -177,6 +177,7 @@ describe("PaymentProviderChoice", () => {
     expect(ziina).not.toHaveTextContent("USD / AED");
     expect(screen.getByRole("img", { name: "Visa" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Mastercard" })).toBeInTheDocument();
+    expect(screen.getByTestId("payment-choice-stripe").querySelector("text")).toBeNull();
     expect(screen.queryByText(/^Visa$/)).toBeNull();
     await user.click(screen.getByRole("radio", { name: /^Ziina/ }));
     expect(screen.getByTestId("payment-choice-stripe")).not.toHaveTextContent("NGN");
@@ -218,8 +219,8 @@ describe("PaymentProviderChoice", () => {
     await user.click(screen.getByRole("radio", { name: /^Ziina/ }));
     expect(screen.getByRole("radio", { name: /^Ziina/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: /Credit\/Debit Cards/ })).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByRole("button", { name: "Link", hidden: true })).toBeInTheDocument();
-    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    expect(screen.getByRole("button", { name: "Link" })).toBeEnabled();
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
     expect(screen.getByTestId("payment-paying-in")).toHaveTextContent(/180\.00/);
     expect(screen.getByText("OR").compareDocumentPosition(screen.getByTestId("payment-choice-ziina")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -243,7 +244,7 @@ describe("PaymentProviderChoice", () => {
     const row = screen.getByTestId("payment-express-checkout");
     expect(row.tagName).toBe("DIV");
     expect(row.className).toMatch(/\bborder\b/);
-    const heading = screen.getByRole("heading", { name: "Express checkout" });
+    const heading = screen.getByRole("heading", { name: "Express Checkout" });
     expect(heading.tagName).toBe("H3");
     expect(heading.className).toMatch(/text-sm!/);
     const link = screen.getByRole("button", { name: "Link" });
@@ -388,6 +389,9 @@ describe("PaymentProviderChoice", () => {
     await user.click(screen.getByRole("radio", { name: /Apple Pay/ }));
     expect(onExpressModeChange).toHaveBeenCalledWith("apple_pay");
     expect(screen.getByTestId("payment-choice-apple-pay")).toContainElement(screen.getByRole("button", { name: "Link" }));
+    expect(screen.getByTestId("payment-express-reserve")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Express Checkout" })).toBeInTheDocument();
+    expect(screen.getByTestId("payment-express-or")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Place order" })).toBeNull();
   });
 

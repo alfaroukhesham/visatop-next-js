@@ -484,7 +484,7 @@ describe("DraftPaymentSection terms error", () => {
     expect(screen.getByRole("radio", { name: /payment\.ziinaOption/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: /payment\.stripeOption/ })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
-    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
     expect(screen.getByTestId("payment-paying-in").textContent).toMatch(/180\.00|payment\.payingIn/);
     vi.unstubAllGlobals();
   });
@@ -677,7 +677,7 @@ describe("DraftPaymentSection terms error", () => {
     expect(screen.getByTestId("stripe-link-element")).toBeInTheDocument();
     expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
     await user.click(screen.getByRole("radio", { name: /payment\.ziinaOption/ }));
-    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "false");
+    expect(screen.getByTestId("payment-express-checkout")).toHaveAttribute("data-link-can-charge", "true");
     expect(screen.getByTestId("payment-paying-in").textContent).toMatch(/180\.00|payment\.payingIn/);
     await user.click(screen.getByRole("button", { name: "payment.placeOrder" }));
     await waitFor(() => expect(onZiinaEmbedded).toHaveBeenCalledWith("https://pay.ziina.com/embed/abc"));
