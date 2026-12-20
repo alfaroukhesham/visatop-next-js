@@ -800,4 +800,85 @@ describe("DraftPaymentSection terms error", () => {
     expect(screen.queryByRole("button", { name: "payment.placeOrder" })).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });
+
+  it("returns to Credit/Debit Cards and Place order when Express Checkout loses its session", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ ok: false, error: { message: "Stripe is unavailable" } }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const SessionHarness = () => {
+      const [stripeSession, setStripeSession] = useState<{ clientSecret: string; publishableKey: string } | null>({
+        clientSecret: "cs_test",
+        publishableKey: "pk_test",
+      });
+      const [stripeHold, setStripeHold] = useState<{ currency: string } | null>({ currency: "NGN" });
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setStripeSession(null);
+              setStripeHold(null);
+            }}
+          >
+            Clear session
+          </button>
+          <DraftPaymentSection
+            applicationId="app-1"
+            app={{
+              ...app,
+              paymentStatus: "unpaid",
+              paymentChoices: [
+                {
+                  provider: "stripe",
+                  isDefault: true,
+                  defaultCurrency: "NGN",
+                  currencies: [{ code: "NGN", amountMinor: "250000" }],
+                },
+                {
+                  provider: "ziina",
+                  isDefault: false,
+                  defaultCurrency: "USD",
+                  currencies: [{ code: "USD", amountMinor: "18000" }],
+                },
+              ],
+            }}
+            paymentReadiness="ready"
+            requiredSlotKeys={[]}
+            uploadedTypes={[]}
+            countdown={null}
+            checkoutError={null}
+            onDismissCheckoutError={() => undefined}
+            onCancelCheckout={() => undefined}
+            checkout={checkout}
+            embeddedUrl={null}
+            fincraInline={null}
+            confirming={false}
+            sessionLoading={false}
+            showPaddleRetry={false}
+            termsAccepted
+            onTermsAcceptedChange={() => undefined}
+            termsError={null}
+            onTermsError={() => undefined}
+            stripeSession={stripeSession}
+            stripeHold={stripeHold}
+          />
+        </>
+      );
+    };
+    render(<SessionHarness />);
+    expect(screen.getByTestId("payment-express-checkout")).toContainElement(screen.getByTestId("stripe-link-element"));
+    await user.click(screen.getByRole("button", { name: "payment.expressCheckout" }));
+    expect(screen.getByRole("button", { name: "payment.expressCheckout" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: /payment\.stripeOption/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByRole("button", { name: "payment.placeOrder" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear session" }));
+    const card = await screen.findByRole("radio", { name: /payment\.stripeOption/ });
+    expect(card).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("payment.stripeFormPending")).toBeInTheDocument();
+    expect(screen.queryByTestId("payment-express-box")).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "payment.placeOrder" })).toBeEnabled();
+    vi.unstubAllGlobals();
+  });
 });

@@ -209,7 +209,8 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const startsOnZiina = (lockedSelection?.provider ?? initialSelection?.provider) === "ziina" || initialMethod === "ziina";
   const [method, setMethod] = useState<TCheckoutPayMethod>(() => {
     if (startsOnZiina) return "ziina";
-    if (initialMethod === "link" || initialMethod === "apple_pay" || initialMethod === "google_pay") return initialMethod;
+    if (initialMethod === "apple_pay" || initialMethod === "google_pay") return initialMethod;
+    if (initialMethod === "link" && expressCheckout) return "link";
     return "card";
   });
   const [linkSuppressed, setLinkSuppressed] = useState(startsOnZiina);
@@ -296,11 +297,12 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const busy = paying || confirming || cancelLocked;
   const walletMethod = methodForRender === "apple_pay" || methodForRender === "google_pay";
   const walletPaysHere = walletMethod && Boolean(expressCheckout);
+  const linkPaysHere = methodForRender === "link" && Boolean(expressCheckout);
   const linkHeld = linkSuppressed || methodForRender === "ziina";
   const expressCollapsed = linkHeld;
   const linkCanCharge = !busy && (!linkHeld || walletMethod);
   const placeOrderHidden =
-    hidePlaceOrder || walletPaysHere || methodForRender === "link" || (methodForRender === "ziina" && Boolean(ziinaForm));
+    hidePlaceOrder || walletPaysHere || linkPaysHere || (methodForRender === "ziina" && Boolean(ziinaForm));
   const placeOrderDisabled =
     busy ||
     (activeProvider === "stripe" &&
