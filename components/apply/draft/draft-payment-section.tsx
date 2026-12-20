@@ -216,6 +216,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   };
   const requestCancel = () => {
     if (confirming || cancelLocked) return;
+    setSessionBlocked(false);
     onCancelCheckout();
   };
   const confirmLeave = async () => {
@@ -373,6 +374,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
         if (failed && parsed && reason === "checkout_in_progress" && !recover) {
           recover = true;
           preparedSessionKey.current = null;
+          setSessionBlocked(false);
           if (onLeaveCheckout) await onLeaveCheckout();
           attempt = checkoutAttempt.current;
           continue;
@@ -443,7 +445,6 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
       if (!sawCancelLock.current) {
         checkoutAttempt.current += 1;
         preparedSessionKey.current = null;
-        setSessionBlocked(false);
       }
       sawCancelLock.current = true;
       return;
@@ -557,7 +558,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   );
 
   const openSessionReset =
-    sessionBlocked && hasChoices ? (
+    sessionBlocked && !cancelLocked && hasChoices ? (
       <div className="flex w-full justify-start">
         <ClientButton
           type="button"
