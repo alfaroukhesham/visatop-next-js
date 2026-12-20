@@ -47,11 +47,6 @@ export type TPaymentChoiceSelection = {
 
 export type TExpressCheckoutMode = "link" | "apple_pay" | "google_pay";
 
-export type TCheckoutWallets = {
-  applePay: boolean;
-  googlePay: boolean;
-};
-
 interface IPaymentProviderChoiceProps {
   choices: TPublicPaymentChoice[];
   /** Currency chosen at the start of the journey. The server charges this, with the provider rules. */
@@ -86,22 +81,11 @@ interface IPaymentProviderChoiceProps {
   stripeCheckout?: "loading" | "ready";
   /** A provider frame (Ziina, Fincra) is already collecting payment. */
   hidePlaceOrder?: boolean;
-  /** Browser wallets. Hidden when omitted or false. */
-  wallets?: TCheckoutWallets;
   onExpressModeChange?: (mode: TExpressCheckoutMode) => void;
   onPlaceOrder: (selection: TPaymentChoiceSelection) => void;
   onBack: () => void;
   onSelectionChange?: (selection: TPaymentChoiceSelection) => void;
 }
-
-const NO_WALLETS: TCheckoutWallets = { applePay: false, googlePay: false };
-
-const WalletAvailabilityContext = createContext<TCheckoutWallets>(NO_WALLETS);
-
-export const CheckoutWalletAvailability: FC<{ value: TCheckoutWallets; children: ReactNode }> = ({
-  value,
-  children,
-}) => <WalletAvailabilityContext.Provider value={value}>{children}</WalletAvailabilityContext.Provider>;
 
 /** Link confirms the open Stripe session. False while that session is not the total on screen, or while cancel is in flight. */
 const ExpressChargeGateContext = createContext(true);
@@ -208,7 +192,6 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   ziinaForm = null,
   stripeCheckout,
   hidePlaceOrder = false,
-  wallets: walletsProp,
   onExpressModeChange,
   onPlaceOrder,
   onBack,
@@ -218,19 +201,10 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const locale = useCustomerLocale();
   const displayCurrency = usePaymentDisplayCurrency();
   const mobile = useNarrowViewport(MOBILE_CHECKOUT_MEDIA_QUERY);
-  const contextWallets = useContext(WalletAvailabilityContext);
-  const wallets = walletsProp ?? contextWallets;
   const startsOnZiina = (lockedSelection?.provider ?? initialSelection?.provider) === "ziina";
   const [method, setMethod] = useState<TCheckoutPayMethod>(startsOnZiina ? "ziina" : "card");
   const [linkSuppressed, setLinkSuppressed] = useState(startsOnZiina);
-  const methodForRender: TCheckoutPayMethod =
-    lockedSelection?.provider === "ziina"
-      ? "ziina"
-      : method === "apple_pay" && !wallets.applePay
-        ? "card"
-        : method === "google_pay" && !wallets.googlePay
-          ? "card"
-          : method;
+  const methodForRender: TCheckoutPayMethod = lockedSelection?.provider === "ziina" ? "ziina" : method;
   const activeProvider: "stripe" | "ziina" = methodForRender === "ziina" ? "ziina" : "stripe";
   const stripeChoice = choices.find((choice) => choice.provider === "stripe") ?? null;
   const ziinaChoice = choices.find((choice) => choice.provider === "ziina") ?? null;
@@ -327,9 +301,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
     if (confirming || cancelLocked) return;
     if (lockedSelection && (next === "ziina" ? "ziina" : "stripe") !== lockedSelection.provider) return;
     if (next === "ziina" && !ziinaChoice) return;
-    if ((next === "card" || next === "link") && !stripeChoice) return;
-    if (next === "apple_pay" && !wallets.applePay) return;
-    if (next === "google_pay" && !wallets.googlePay) return;
+    if ((next === "card" || next === "link" || next === "apple_pay" || next === "google_pay") && !stripeChoice) return;
     if (next === "ziina") setLinkSuppressed(true);
     setMethod(next);
   };
@@ -502,7 +474,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
             </MethodRow>
           ) : null}
 
-          {stripeChoice && wallets.applePay ? (
+          {stripeChoice ? (
             <MethodRow
               id="apple-pay"
               testId="payment-choice-apple-pay"
@@ -520,7 +492,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
             </MethodRow>
           ) : null}
 
-          {stripeChoice && wallets.googlePay ? (
+          {stripeChoice ? (
             <MethodRow
               id="google-pay"
               testId="payment-choice-google-pay"
