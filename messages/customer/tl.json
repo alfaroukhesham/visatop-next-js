@@ -349,7 +349,7 @@
     "expressOr": "O",
     "choiceIntro": "May dalawang paraan ng pagbabayad. Ipinapakita ng bawat opsyon ang mga pera na sinisingil nito.",
     "recommended": "Inirerekomenda",
-    "stripeOption": "Card, Apple Pay, at Google Pay",
+    "stripeOption": "Mga credit/debit card",
     "stripeMethods": "Card, Apple Pay, Google Pay, at Link",
     "linkExpress": "Link",
     "ziinaOption": "Ziina",
@@ -364,7 +364,16 @@
     "stripeFormPending": "Bubukas dito sa pahinang ito ang ligtas na form ng card kapag inilagay mo ang order.",
     "ziinaFormPending": "Bubukas dito sa pahinang ito ang Ziina kapag inilagay mo ang order.",
     "resumeHint": "Naka-save ang aplikasyon. Bubukas ang bayad sa pahinang ito kapag nagpatuloy ka.",
-    "continuePayment": "Ipagpatuloy ang bayad"
+    "continuePayment": "Ipagpatuloy ang bayad",
+    "applePayOption": "Apple Pay",
+    "googlePayOption": "Google Pay",
+    "payingIn": "Nagbabayad sa {currency} · {amount}",
+    "chargesInUsd": "Ang paraang ito ay sisingilin sa US Dollar.",
+    "continueToPayment": "Magpatuloy sa pagbabayad ↓",
+    "reviewOrder": "Suriin ang order ↑",
+    "jumpAnnouncement": "Mga detalye ng bayad. Piliin kung paano magbayad.",
+    "stickyTotalCard": "Kabuuan · Card",
+    "stickyTotalZiina": "Kabuuan · Ziina"
   },
   "pay": {
     "payNowIncomplete": "Magbayad na para magsimula ang processing. Puwede mong idagdag ang natitirang detalye pagkatapos magbayad.",

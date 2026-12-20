@@ -349,7 +349,7 @@
     "expressOr": "OR",
     "choiceIntro": "You have two ways to pay. Each option lists the currencies it charges.",
     "recommended": "Recommended",
-    "stripeOption": "Card, Apple Pay, and Google Pay",
+    "stripeOption": "Credit/Debit Cards",
     "stripeMethods": "Card, Apple Pay, Google Pay, and Link",
     "linkExpress": "Link",
     "ziinaOption": "Ziina",
@@ -364,7 +364,16 @@
     "stripeFormPending": "The secure card form opens here, on this page, when you place the order.",
     "ziinaFormPending": "Ziina opens here, on this page, when you place the order.",
     "resumeHint": "Your application is saved. Payment opens on this page only when you continue.",
-    "continuePayment": "Continue payment"
+    "continuePayment": "Continue payment",
+    "applePayOption": "Apple Pay",
+    "googlePayOption": "Google Pay",
+    "payingIn": "Paying in {currency} · {amount}",
+    "chargesInUsd": "This payment method charges in US Dollar.",
+    "continueToPayment": "Continue to payment ↓",
+    "reviewOrder": "Review order ↑",
+    "jumpAnnouncement": "Payment details. Choose how to pay.",
+    "stickyTotalCard": "Total · Card",
+    "stickyTotalZiina": "Total · Ziina"
   },
   "pay": {
     "payNowIncomplete": "Pay now to start processing. You can add remaining details after payment.",

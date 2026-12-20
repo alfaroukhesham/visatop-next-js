@@ -16,6 +16,8 @@ import {
   type TClientQuotePreview,
 } from "@/lib/apply/checkout-extras-ui";
 import { insuranceStepOffered } from "@/lib/checkout-extras/party-insurance";
+import { MOBILE_CHECKOUT_MEDIA_QUERY, scrollToTarget } from "@/lib/apply/mobile-checkout-submit";
+import { useNarrowViewport } from "@/lib/client/use-narrow-viewport";
 
 interface IPayOrderSummaryProps {
   applicationId: string;
@@ -34,6 +36,7 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
 }) => {
   const t = useCustomerT();
   const locale = useCustomerLocale();
+  const mobile = useNarrowViewport(MOBILE_CHECKOUT_MEDIA_QUERY);
   const quote = useCheckoutQuoteOptional();
   const displayCurrency = usePaymentDisplayCurrency();
   const preview = previewOverride ?? quote?.preview ?? null;
@@ -66,7 +69,11 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
 
   return (
     <section aria-labelledby="pay-order-title" className="space-y-4" data-testid="pay-order">
-      <h2 id="pay-order-title" className="font-heading text-foreground text-base font-semibold md:text-lg">
+      <h2
+        id="pay-order-title"
+        tabIndex={-1}
+        className="font-heading text-foreground text-base font-semibold outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 md:text-lg"
+      >
         <span className="lg:hidden">{t("payment.orderTitle")}</span>
         <span className="hidden lg:inline">{t("payment.tripDetailsTitle")}</span>
       </h2>
@@ -130,6 +137,26 @@ export const PayOrderSummary: FC<IPayOrderSummaryProps> = ({
             ) : null}
           </div>
         </div>
+        {mobile ? (
+          <button
+            type="button"
+            data-testid="continue-to-payment"
+            className="bg-primary text-primary-foreground mt-3 flex h-[52px] w-full items-center justify-center rounded-[5px] px-4 text-base font-semibold uppercase tracking-wide"
+            onClick={() => {
+              const target = document.getElementById("payment-view-start");
+              if (!(target instanceof HTMLElement)) return;
+              scrollToTarget(target, () => {
+                const heading = document.getElementById("payment-details-title");
+                if (heading instanceof HTMLElement) heading.focus({ preventScroll: true });
+                const live = document.getElementById("payment-jump-status");
+                if (live) live.textContent = t("payment.jumpAnnouncement");
+              });
+            }}
+          >
+            {t("payment.continueToPayment")}
+          </button>
+        ) : null}
+        <p id="payment-jump-status" data-testid="payment-jump-status" role="status" aria-live="polite" className="sr-only" />
         {locked ? <p className="text-muted-foreground mt-2 text-sm">{t("extras.locked")}</p> : null}
       </div>
     </section>

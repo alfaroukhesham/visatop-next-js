@@ -349,7 +349,7 @@
     "expressOr": "أو",
     "choiceIntro": "لديك طريقتان للدفع. يعرض كل خيار العملات التي يحصّلها.",
     "recommended": "موصى به",
-    "stripeOption": "بطاقة وApple Pay وGoogle Pay",
+    "stripeOption": "بطاقات الائتمان / الخصم",
     "stripeMethods": "بطاقة وApple Pay وGoogle Pay وLink",
     "linkExpress": "Link",
     "ziinaOption": "Ziina",
@@ -364,7 +364,16 @@
     "stripeFormPending": "يُفتح نموذج البطاقة الآمن هنا في هذه الصفحة عند إتمام الطلب.",
     "ziinaFormPending": "يُفتح Ziina هنا في هذه الصفحة عند إتمام الطلب.",
     "resumeHint": "تم حفظ طلبك. يُفتح الدفع في هذه الصفحة فقط عند المتابعة.",
-    "continuePayment": "متابعة الدفع"
+    "continuePayment": "متابعة الدفع",
+    "applePayOption": "Apple Pay",
+    "googlePayOption": "Google Pay",
+    "payingIn": "الدفع ب{currency} · {amount}",
+    "chargesInUsd": "وسيلة الدفع هذه تخصم بالدولار الأمريكي.",
+    "continueToPayment": "المتابعة إلى الدفع ↓",
+    "reviewOrder": "مراجعة الطلب ↑",
+    "jumpAnnouncement": "تفاصيل الدفع. اختر طريقة الدفع.",
+    "stickyTotalCard": "الإجمالي · البطاقة",
+    "stickyTotalZiina": "الإجمالي · Ziina"
   },
   "pay": {
     "payNowIncomplete": "ادفع الآن لبدء المعالجة. يمكنك إضافة التفاصيل المتبقية بعد الدفع.",

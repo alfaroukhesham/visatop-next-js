@@ -349,7 +349,7 @@
     "expressOr": "या",
     "choiceIntro": "भुगतान के दो तरीके हैं। हर विकल्प बताता है कि वह किन मुद्राओं में शुल्क लेता है।",
     "recommended": "सुझाया गया",
-    "stripeOption": "कार्ड, Apple Pay और Google Pay",
+    "stripeOption": "क्रेडिट/डेबिट कार्ड",
     "stripeMethods": "कार्ड, Apple Pay, Google Pay और Link",
     "linkExpress": "Link",
     "ziinaOption": "Ziina",
@@ -364,7 +364,16 @@
     "stripeFormPending": "सुरक्षित कार्ड फ़ॉर्म ऑर्डर करने पर इसी पेज पर खुलता है।",
     "ziinaFormPending": "Ziina ऑर्डर करने पर इसी पेज पर खुलता है।",
     "resumeHint": "आपका आवेदन सहेज लिया गया है। भुगतान इसी पेज पर तभी खुलता है जब आप जारी रखते हैं।",
-    "continuePayment": "भुगतान जारी रखें"
+    "continuePayment": "भुगतान जारी रखें",
+    "applePayOption": "Apple Pay",
+    "googlePayOption": "Google Pay",
+    "payingIn": "{currency} में भुगतान · {amount}",
+    "chargesInUsd": "यह भुगतान विधि अमेरिकी डॉलर में चार्ज करती है।",
+    "continueToPayment": "भुगतान पर जारी रखें ↓",
+    "reviewOrder": "ऑर्डर देखें ↑",
+    "jumpAnnouncement": "भुगतान विवरण। भुगतान का तरीका चुनें।",
+    "stickyTotalCard": "कुल · कार्ड",
+    "stickyTotalZiina": "कुल · Ziina"
   },
   "pay": {
     "payNowIncomplete": "प्रोसेसिंग शुरू करने के लिए अभी भुगतान करें। भुगतान के बाद शेष विवरण जोड़ सकते हैं।",

@@ -349,7 +349,7 @@
     "expressOr": "KO",
     "choiceIntro": "Akwai hanyoyi biyu na biyan kuɗi. Kowane zaɓi yana nuna kuɗaɗen da yake karɓa.",
     "recommended": "Shawarar mu",
-    "stripeOption": "Kati, Apple Pay, da Google Pay",
+    "stripeOption": "Katin bashi/zaɓi",
     "stripeMethods": "Kati, Apple Pay, Google Pay, da Link",
     "linkExpress": "Link",
     "ziinaOption": "Ziina",
@@ -364,7 +364,16 @@
     "stripeFormPending": "Fom ɗin kati mai tsaro zai buɗe a nan a wannan shafin idan ka sanya oda.",
     "ziinaFormPending": "Ziina zai buɗe a nan a wannan shafin idan ka sanya oda.",
     "resumeHint": "An adana aikace-aikacen ku. Biyan kuɗi zai buɗe a wannan shafin kawai idan ka ci gaba.",
-    "continuePayment": "Ci gaba da biyan kuɗi"
+    "continuePayment": "Ci gaba da biyan kuɗi",
+    "applePayOption": "Apple Pay",
+    "googlePayOption": "Google Pay",
+    "payingIn": "Ana biya a {currency} · {amount}",
+    "chargesInUsd": "Wannan hanyar biya tana cire a dalar Amurka.",
+    "continueToPayment": "Ci gaba zuwa biya ↓",
+    "reviewOrder": "Duba odar ↑",
+    "jumpAnnouncement": "Bayanan biya. Zaɓi yadda za a biya.",
+    "stickyTotalCard": "Jimla · Kati",
+    "stickyTotalZiina": "Jimla · Ziina"
   },
   "pay": {
     "payNowIncomplete": "Biya yanzu don fara sarrafawa. Za ku iya ƙara sauran cikakkun bayanai bayan biya.",

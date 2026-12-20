@@ -349,7 +349,7 @@
     "expressOr": "VEYA",
     "choiceIntro": "Ödemenin iki yolu vardır. Her seçenek tahsil ettiği para birimlerini gösterir.",
     "recommended": "Önerilen",
-    "stripeOption": "Kart, Apple Pay ve Google Pay",
+    "stripeOption": "Kredi/Banka kartları",
     "stripeMethods": "Kart, Apple Pay, Google Pay ve Link",
     "linkExpress": "Link",
     "ziinaOption": "Ziina",
@@ -364,7 +364,16 @@
     "stripeFormPending": "Güvenli kart formu, siparişi verdiğinizde bu sayfada açılır.",
     "ziinaFormPending": "Ziina, siparişi verdiğinizde bu sayfada açılır.",
     "resumeHint": "Başvurunuz kaydedildi. Ödeme yalnızca devam ettiğinizde bu sayfada açılır.",
-    "continuePayment": "Ödemeye devam et"
+    "continuePayment": "Ödemeye devam et",
+    "applePayOption": "Apple Pay",
+    "googlePayOption": "Google Pay",
+    "payingIn": "{currency} ile ödeme · {amount}",
+    "chargesInUsd": "Bu ödeme yöntemi ABD doları çeker.",
+    "continueToPayment": "Ödemeye devam et ↓",
+    "reviewOrder": "Siparişi gözden geçir ↑",
+    "jumpAnnouncement": "Ödeme bilgileri. Nasıl ödeyeceğinizi seçin.",
+    "stickyTotalCard": "Toplam · Kart",
+    "stickyTotalZiina": "Toplam · Ziina"
   },
   "pay": {
     "payNowIncomplete": "İşleme başlamak için şimdi ödeyin. Ödemeden sonra kalan bilgileri ekleyebilirsiniz.",

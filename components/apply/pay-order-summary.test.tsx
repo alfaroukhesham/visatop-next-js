@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { useEffect, type FC, type ReactNode } from "react";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TClientQuotePreview } from "@/lib/apply/checkout-extras-ui";
 
@@ -31,6 +31,8 @@ vi.mock("@/components/client/customer-i18n-provider", () => ({
       "extras.recap.fastTrack": "Fast Track processing",
       "extras.recap.total": "Total",
       "extras.locked": "Locked",
+      "payment.continueToPayment": "Continue to payment ↓",
+      "payment.jumpAnnouncement": "Payment details. Choose how to pay.",
     };
     return copy[key] ?? key;
   },
@@ -256,6 +258,31 @@ describe("PayOrderSummary", () => {
     await waitFor(() => expect(screen.getByTestId("currency-ready")).toHaveTextContent("AED"));
     expect(await screen.findByText("AED 918.00")).toBeInTheDocument();
     expect(screen.getByTestId("pay-order-total").textContent).not.toMatch(/NGN|USD/);
+  });
+
+  it("scrolls to the payment view from a button that does not submit", () => {
+    const matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(max-width: 1024px)" || query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal("matchMedia", matchMedia);
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    document.body.innerHTML = '<div id="payment-view-start"></div><h2 id="payment-details-title" tabindex="-1"></h2>';
+    const { unmount } = render(
+      <PayOrderSummary applicationId="app-1" visaNames={["14 Days - Single Entry"]} previewOverride={preview()} />,
+    );
+    const jump = screen.getByTestId("continue-to-payment");
+    expect(jump).toHaveAttribute("type", "button");
+    expect(jump.textContent).toMatch(/payment/i);
+    fireEvent.click(jump);
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(document.getElementById("payment-details-title")).toHaveFocus();
+    expect(screen.getByTestId("payment-jump-status")).toHaveTextContent(/Payment details/);
+    unmount();
+    vi.unstubAllGlobals();
   });
 
   it("keeps the local quote total when the selected currency matches", async () => {
