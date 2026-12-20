@@ -1043,6 +1043,108 @@ describe("DraftPaymentSection terms error", () => {
     vi.unstubAllGlobals();
   });
 
+  it("cancels a blocked open session before Previous leaves", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    let released = false;
+    const onLeaveCheckout = vi.fn(async () => released);
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: "CONFLICT",
+              message: "Checkout cannot be started for this application",
+              details: { reason: "checkout_in_progress" },
+            },
+          }),
+          { status: 409 },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={choiceApp}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError={null}
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        onPrevious={onPrevious}
+        onLeaveCheckout={onLeaveCheckout}
+      />,
+    );
+    expect(await screen.findByRole("button", { name: "Cancel & Reset" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    const leavesBefore = onLeaveCheckout.mock.calls.length;
+    expect(leavesBefore).toBeGreaterThan(0);
+    released = true;
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Cancel this payment?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(leavesBefore + 1);
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("stays on the payment page when cancelling a blocked session fails", async () => {
+    const user = userEvent.setup();
+    const onPrevious = vi.fn();
+    const onLeaveCheckout = vi.fn(async () => false);
+    render(
+      <DraftPaymentSection
+        applicationId="app-1"
+        app={choiceApp}
+        paymentReadiness="ready"
+        requiredSlotKeys={[]}
+        uploadedTypes={[]}
+        countdown={null}
+        checkoutError="You already have a payment session open for this application. Choose Cancel & Reset to clear it and pay again."
+        onDismissCheckoutError={() => undefined}
+        onCancelCheckout={() => undefined}
+        checkout={checkout}
+        embeddedUrl={null}
+        fincraInline={null}
+        confirming={false}
+        sessionLoading={false}
+        showPaddleRetry={false}
+        termsAccepted
+        onTermsAcceptedChange={() => undefined}
+        termsError={null}
+        onTermsError={() => undefined}
+        payBlocked
+        onPrevious={onPrevious}
+        onLeaveCheckout={onLeaveCheckout}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Cancel & Reset");
+    expect(screen.getAllByRole("button", { name: "Previous" })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(onPrevious).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Go back and cancel" }));
+    expect(onLeaveCheckout).toHaveBeenCalledTimes(1);
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(await screen.findByText(/couldn't cancel this payment/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous", hidden: true })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it("keeps Cancel & Reset visible when cancelling the open session fails", async () => {
     const user = userEvent.setup();
     let finishCancel: (released: boolean) => void = () => undefined;

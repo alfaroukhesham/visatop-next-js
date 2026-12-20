@@ -195,6 +195,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
   const localCurrencyName = fincraLocalCheckout
     ? formatLocalCheckoutCurrencyName(app.checkoutOffer?.currency ?? "", locale)
     : "";
+  const alertNamesReset = Boolean(checkoutError?.includes(t("payment.cancelAndReset")));
   const checkoutOpen =
     app.paymentStatus === "checkout_created" ||
     Boolean(embeddedUrl) ||
@@ -202,7 +203,9 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     Boolean(fincraHostedUrl) ||
     Boolean(stripeSession) ||
     Boolean(stripeHold) ||
-    Boolean(ziinaHold);
+    Boolean(ziinaHold) ||
+    sessionBlocked ||
+    alertNamesReset;
   const copyHostedLink = async () => {
     if (!fincraHostedUrl) return;
     try {
@@ -565,7 +568,6 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     />
   );
 
-  const alertNamesReset = Boolean(checkoutError?.includes(t("payment.cancelAndReset")));
   const openSessionReset =
     hasChoices && (sessionBlocked || alertNamesReset) ? (
       <div className="flex w-full justify-start">
