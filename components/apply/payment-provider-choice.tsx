@@ -81,6 +81,9 @@ interface IPaymentProviderChoiceProps {
   stripeCheckout?: "loading" | "ready";
   /** A provider frame (Ziina, Fincra) is already collecting payment. */
   hidePlaceOrder?: boolean;
+  /** Restores the open row after the Stripe session remounts this card. */
+  initialMethod?: TCheckoutPayMethod | null;
+  onMethodChange?: (method: TCheckoutPayMethod) => void;
   onExpressModeChange?: (mode: TExpressCheckoutMode) => void;
   onPlaceOrder: (selection: TPaymentChoiceSelection) => void;
   onBack: () => void;
@@ -192,6 +195,8 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   ziinaForm = null,
   stripeCheckout,
   hidePlaceOrder = false,
+  initialMethod = null,
+  onMethodChange,
   onExpressModeChange,
   onPlaceOrder,
   onBack,
@@ -201,8 +206,12 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const locale = useCustomerLocale();
   const displayCurrency = usePaymentDisplayCurrency();
   const mobile = useNarrowViewport(MOBILE_CHECKOUT_MEDIA_QUERY);
-  const startsOnZiina = (lockedSelection?.provider ?? initialSelection?.provider) === "ziina";
-  const [method, setMethod] = useState<TCheckoutPayMethod>(startsOnZiina ? "ziina" : "card");
+  const startsOnZiina = (lockedSelection?.provider ?? initialSelection?.provider) === "ziina" || initialMethod === "ziina";
+  const [method, setMethod] = useState<TCheckoutPayMethod>(() => {
+    if (startsOnZiina) return "ziina";
+    if (initialMethod === "link" || initialMethod === "apple_pay" || initialMethod === "google_pay") return initialMethod;
+    return "card";
+  });
   const [linkSuppressed, setLinkSuppressed] = useState(startsOnZiina);
   const methodForRender: TCheckoutPayMethod = lockedSelection?.provider === "ziina" ? "ziina" : method;
   const activeProvider: "stripe" | "ziina" = methodForRender === "ziina" ? "ziina" : "stripe";
@@ -217,6 +226,7 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   const resumeStripe = resume && activeProvider === "stripe" && !stripeForm && methodForRender === "card";
   const onSelectionChangeRef = useRef(onSelectionChange);
   const onExpressModeChangeRef = useRef(onExpressModeChange);
+  const onMethodChangeRef = useRef(onMethodChange);
   const displayCurrencyRef = useRef(displayCurrency);
   const publishedSelectionRef = useRef<TPaymentChoiceSelection | null>(null);
   const cardRef = useRef<HTMLElement>(null);
@@ -228,7 +238,8 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   useEffect(() => {
     onSelectionChangeRef.current = onSelectionChange;
     onExpressModeChangeRef.current = onExpressModeChange;
-  }, [onExpressModeChange, onSelectionChange]);
+    onMethodChangeRef.current = onMethodChange;
+  }, [onExpressModeChange, onMethodChange, onSelectionChange]);
 
   useLayoutEffect(() => {
     displayCurrencyRef.current = displayCurrency;
@@ -237,6 +248,10 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
   useEffect(() => {
     onExpressModeChangeRef.current?.(expressMode);
   }, [expressMode]);
+
+  useEffect(() => {
+    onMethodChangeRef.current?.(methodForRender);
+  }, [methodForRender]);
 
   useLayoutEffect(() => {
     if (!selected) return;
@@ -280,11 +295,12 @@ export const PaymentProviderChoice: FC<IPaymentProviderChoiceProps> = ({
 
   const busy = paying || confirming || cancelLocked;
   const walletMethod = methodForRender === "apple_pay" || methodForRender === "google_pay";
+  const walletPaysHere = walletMethod && Boolean(expressCheckout);
   const linkHeld = linkSuppressed || methodForRender === "ziina";
   const expressCollapsed = linkHeld;
   const linkCanCharge = !busy && (!linkHeld || walletMethod);
   const placeOrderHidden =
-    hidePlaceOrder || walletMethod || methodForRender === "link" || (methodForRender === "ziina" && Boolean(ziinaForm));
+    hidePlaceOrder || walletPaysHere || methodForRender === "link" || (methodForRender === "ziina" && Boolean(ziinaForm));
   const placeOrderDisabled =
     busy ||
     (activeProvider === "stripe" &&

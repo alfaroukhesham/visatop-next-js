@@ -440,6 +440,24 @@ describe("PaymentProviderChoice", () => {
     );
   });
 
+  it("keeps Place order when a wallet is chosen before the Stripe element exists", async () => {
+    const user = userEvent.setup();
+    renderChoice(nigeria, "en", vi.fn());
+    expect(screen.getByText("The secure card form opens here, on this page, when you place the order.")).toBeInTheDocument();
+    const ziina = screen.getByTestId("payment-choice-ziina");
+    const apple = screen.getByTestId("payment-choice-apple-pay");
+    const google = screen.getByTestId("payment-choice-google-pay");
+    expect(ziina.compareDocumentPosition(apple) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(apple.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("payment-express-checkout")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Apple Pay" }));
+    expect(screen.getByRole("radio", { name: "Apple Pay" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "Place order" })).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Google Pay" }));
+    expect(screen.getByRole("radio", { name: "Google Pay" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "Place order" })).toBeInTheDocument();
+  });
+
   it("keeps Link collapsed when a wallet is opened after Ziina", async () => {
     const user = userEvent.setup();
     renderChoice(nigeria, "en", vi.fn(), {

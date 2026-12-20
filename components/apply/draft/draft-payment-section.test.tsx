@@ -72,17 +72,30 @@ vi.mock("../paddle-checkout-button", () => ({
   ),
 }));
 
+const stripeHarness = vi.hoisted(() => ({
+  expressOptions: null as {
+    paymentMethods?: { applePay?: string; googlePay?: string; link?: string };
+  } | null,
+}));
+
 vi.mock("@stripe/stripe-js", () => ({
   loadStripe: vi.fn(async () => ({})),
 }));
 
 vi.mock("@stripe/react-stripe-js/checkout", () => ({
   CheckoutElementsProvider: ({ children }: { children: ReactNode }) => children,
-  ExpressCheckoutElement: () => (
-    <button type="button" data-testid="stripe-link-element">
-      Link
-    </button>
-  ),
+  ExpressCheckoutElement: ({
+    options,
+  }: {
+    options?: { paymentMethods?: { applePay?: string; googlePay?: string; link?: string } };
+  }) => {
+    stripeHarness.expressOptions = options ?? null;
+    return (
+      <button type="button" data-testid="stripe-link-element">
+        Link
+      </button>
+    );
+  },
   PaymentElement: () => <div data-testid="stripe-card-element" />,
   useCheckoutElements: () => ({ type: "success" as const, checkout: { confirm: vi.fn() } }),
 }));
@@ -143,6 +156,7 @@ const Harness = () => {
 describe("DraftPaymentSection terms error", () => {
   afterEach(() => {
     cleanup();
+    stripeHarness.expressOptions = null;
   });
 
   it("focuses the checkbox, describes the pay button, and re-announces a repeat click", async () => {
@@ -688,6 +702,102 @@ describe("DraftPaymentSection terms error", () => {
     };
     expect(body).toMatchObject({ paymentProvider: "ziina", paymentCurrency: "USD", termsAccepted: true });
     expect(onLeaveCheckout.mock.invocationCallOrder[0]).toBeLessThan(fetchMock.mock.invocationCallOrder[0] ?? 0);
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    {
+      radio: "payment.applePayOption",
+      row: "payment-choice-apple-pay",
+      paymentMethods: { applePay: "always", googlePay: "never", link: "never" },
+    },
+    {
+      radio: "payment.googlePayOption",
+      row: "payment-choice-google-pay",
+      paymentMethods: { applePay: "never", googlePay: "always", link: "never" },
+    },
+  ])("keeps $radio selected when the Stripe session appears", async ({ radio, row, paymentMethods }) => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          ok: true,
+          data: { provider: "stripe", clientSecret: "cs_test", publishableKey: "pk_test" },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const SessionHarness = () => {
+      const [termsAccepted, setTermsAccepted] = useState(false);
+      const [stripeSession, setStripeSession] = useState<{ clientSecret: string; publishableKey: string } | null>(
+        null,
+      );
+      const [stripeHold, setStripeHold] = useState<{ currency: string } | null>(null);
+      return (
+        <DraftPaymentSection
+          applicationId="app-1"
+          app={{
+            ...app,
+            paymentStatus: "unpaid",
+            paymentChoices: [
+              {
+                provider: "stripe",
+                isDefault: true,
+                defaultCurrency: "NGN",
+                currencies: [{ code: "NGN", amountMinor: "250000" }],
+              },
+              {
+                provider: "ziina",
+                isDefault: false,
+                defaultCurrency: "USD",
+                currencies: [{ code: "USD", amountMinor: "18000" }],
+              },
+            ],
+          }}
+          paymentReadiness="ready"
+          requiredSlotKeys={[]}
+          uploadedTypes={[]}
+          countdown={null}
+          checkoutError={null}
+          onDismissCheckoutError={() => undefined}
+          onCancelCheckout={() => undefined}
+          checkout={{
+            ...checkout,
+            onStripeSession: (session) => {
+              setStripeSession({ clientSecret: session.clientSecret, publishableKey: session.publishableKey });
+              setStripeHold({ currency: session.currency });
+            },
+          }}
+          embeddedUrl={null}
+          fincraInline={null}
+          confirming={false}
+          sessionLoading={false}
+          showPaddleRetry={false}
+          termsAccepted={termsAccepted}
+          onTermsAcceptedChange={setTermsAccepted}
+          termsError={null}
+          onTermsError={() => undefined}
+          stripeSession={stripeSession}
+          stripeHold={stripeHold}
+        />
+      );
+    };
+    render(<SessionHarness />);
+    expect(screen.getByText("payment.stripeFormPending")).toBeInTheDocument();
+    const ziina = screen.getByTestId("payment-choice-ziina");
+    const apple = screen.getByTestId("payment-choice-apple-pay");
+    const google = screen.getByTestId("payment-choice-google-pay");
+    expect(ziina.compareDocumentPosition(apple) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(apple.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("stripe-link-element")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: radio }));
+    expect(screen.getByRole("button", { name: "payment.placeOrder" })).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox"));
+    const walletRow = await screen.findByTestId(row);
+    expect(walletRow).toContainElement(await screen.findByTestId("stripe-link-element"));
+    expect(stripeHarness.expressOptions?.paymentMethods).toEqual(paymentMethods);
+    expect(screen.queryByRole("button", { name: "payment.placeOrder" })).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 });

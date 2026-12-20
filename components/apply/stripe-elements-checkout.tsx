@@ -351,7 +351,9 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
   const [chargePending, setChargePending] = useState(false);
   const [stripePhase, setStripePhase] = useState<TStripePhase>("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [expressMode, setExpressMode] = useState<TExpressCheckoutMode>("link");
+  const [expressMode, setExpressMode] = useState<TExpressCheckoutMode>(
+    rest.initialMethod === "apple_pay" || rest.initialMethod === "google_pay" ? rest.initialMethod : "link",
+  );
 
   useLayoutEffect(() => {
     onErrorRef.current = onError;
