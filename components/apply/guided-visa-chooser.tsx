@@ -133,7 +133,7 @@ const StayChoiceTile: FC<IStayChoiceTileProps> = ({ selected, label, hint, icon,
     onClick={onClick}
     aria-pressed={selected}
     className={cn(
-      "group relative w-full overflow-hidden rounded-2xl border-2 px-5 py-5 text-left transition-all duration-200",
+      "group relative w-full overflow-hidden rounded-2xl border-2 px-5 py-5 text-start transition-all duration-200",
       selected
         ? "border-secondary bg-accent shadow-[inset_0_0_0_1px_rgba(34,77,100,0.18),0_12px_32px_rgba(34,77,100,0.14)]"
         : "border-border bg-card hover:border-secondary/50 hover:shadow-[0_8px_24px_rgba(1,32,49,0.06)]",
@@ -193,7 +193,7 @@ const ChoiceButton: FC<IChoiceButtonProps> = ({ selected, label, hint, icon, onC
     onClick={onClick}
     aria-pressed={selected}
     className={cn(
-      "group relative flex min-h-24 w-full items-center gap-3 rounded-2xl border-2 bg-card px-4 py-4 text-left shadow-[0_10px_30px_rgba(1,32,49,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-secondary hover:shadow-[0_14px_34px_rgba(1,32,49,0.1)]",
+      "group relative flex min-h-24 w-full items-center gap-3 rounded-2xl border-2 bg-card px-4 py-4 text-start shadow-[0_10px_30px_rgba(1,32,49,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-secondary hover:shadow-[0_14px_34px_rgba(1,32,49,0.1)]",
       selected ? "border-secondary bg-accent/70 ring-2 ring-secondary/10" : "border-border",
     )}
   >
@@ -567,7 +567,7 @@ export const GuidedVisaChooser: FC<IGuidedVisaChooserProps> = ({
                         disabled={choicesLocked}
                         aria-pressed={selected}
                         className={cn(
-                          "border-border bg-card relative flex w-full flex-wrap items-start gap-x-3 gap-y-2 rounded-2xl border-2 px-4 py-5 text-left shadow-[0_10px_28px_rgba(1,32,49,0.05)] transition-all hover:-translate-y-0.5 hover:border-secondary",
+                          "border-border bg-card relative flex w-full flex-wrap items-start gap-x-3 gap-y-2 rounded-2xl border-2 px-4 py-5 text-start shadow-[0_10px_28px_rgba(1,32,49,0.05)] transition-all hover:-translate-y-0.5 hover:border-secondary",
                           selected ? "border-secondary bg-accent/70 ring-2 ring-secondary/10" : "",
                         )}
                       >
@@ -595,7 +595,7 @@ export const GuidedVisaChooser: FC<IGuidedVisaChooserProps> = ({
                             <span className="text-muted-foreground mt-1 block text-xs">{subtitle}</span>
                           ) : null}
                         </span>
-                        <span className="ms-auto shrink-0 text-right">
+                        <span className="ms-auto shrink-0 text-end">
                           {price ? (
                             <>
                               <span className="font-heading text-foreground block text-lg font-bold tabular-nums">

@@ -51,9 +51,9 @@ describe("mobile WP header CLS reservation", () => {
 });
 
 describe("narrow passport select icon", () => {
-  it("hides the globe below 240px and frees left padding", () => {
+  it("hides the globe below 240px and frees start padding", () => {
     expect(combobox).toContain("max-[240px]:hidden");
-    expect(combobox).toContain("max-[240px]:pl-3");
+    expect(combobox).toContain("max-[240px]:ps-3");
   });
 
   it("lets the compact placeholder wrap at max-width 240px inclusive", () => {
