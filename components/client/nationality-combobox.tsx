@@ -384,7 +384,7 @@ export const NationalityCombobox: FC<INationalityComboboxProps> = ({
                 tabIndex={-1}
                 aria-selected={i === activeIndex}
                 className={cn(
-                  "hover:bg-accent hover:text-accent-foreground flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-left text-sm transition-colors",
+                  "hover:bg-accent hover:text-accent-foreground flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-start text-sm transition-colors",
                   i === activeIndex && "bg-accent text-accent-foreground",
                 )}
                 style={{ touchAction: "pan-y" }}
@@ -462,7 +462,7 @@ export const NationalityCombobox: FC<INationalityComboboxProps> = ({
             data-nationality-compact-hide=""
             className={cn(
               "pointer-events-none absolute top-1/2 flex -translate-y-1/2 items-center justify-center leading-none max-[240px]:hidden",
-              hero ? "left-4 size-6 text-2xl" : "left-3 size-5 text-lg",
+              hero ? "start-4 size-6 text-2xl" : "start-3 size-5 text-lg",
             )}
             aria-hidden
           >
@@ -473,7 +473,7 @@ export const NationalityCombobox: FC<INationalityComboboxProps> = ({
             data-nationality-compact-hide=""
             className={cn(
               "text-muted-foreground pointer-events-none absolute top-1/2 flex -translate-y-1/2 items-center justify-center max-[240px]:hidden",
-              hero ? "left-4 size-6" : "left-3 size-5",
+              hero ? "start-4 size-6" : "start-3 size-5",
             )}
             aria-hidden
           >
@@ -509,18 +509,18 @@ export const NationalityCombobox: FC<INationalityComboboxProps> = ({
           }}
           onKeyDown={onKeyDown}
           className={cn(
-            "w-full border-border pr-11 shadow-sm max-[240px]:pl-3 max-[240px]:pr-7 max-[240px]:text-base max-[240px]:placeholder:whitespace-normal max-[240px]:placeholder:break-words max-[240px]:placeholder:text-transparent",
-            hero ? "min-h-[3.5rem] rounded-[10px] py-4 pl-12 text-lg md:min-h-[4rem] md:text-xl" : "pl-10",
+            "w-full border-border pe-11 shadow-sm max-[240px]:ps-3 max-[240px]:pe-7 max-[240px]:text-base max-[240px]:placeholder:whitespace-normal max-[240px]:placeholder:break-words max-[240px]:placeholder:text-transparent",
+            hero ? "min-h-[3.5rem] rounded-[10px] py-4 ps-12 text-lg md:min-h-[4rem] md:text-xl" : "ps-10",
             inputClassName,
           )}
         />
         {!inputValue ? (
           <span
             data-nationality-compact-overlay=""
-            className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 right-7 hidden items-center overflow-hidden max-[240px]:flex"
+            className="text-muted-foreground pointer-events-none absolute inset-y-0 start-3 end-7 hidden items-center overflow-hidden max-[240px]:flex"
             aria-hidden
           >
-            <span className="line-clamp-2 w-full text-left text-sm leading-tight break-words whitespace-normal">
+            <span className="line-clamp-2 w-full text-start text-sm leading-tight break-words whitespace-normal">
               {resolvedCompactPlaceholder}
             </span>
           </span>
@@ -528,8 +528,8 @@ export const NationalityCombobox: FC<INationalityComboboxProps> = ({
         <span
           data-nationality-compact-chevron=""
           className={cn(
-            "text-muted-foreground pointer-events-none absolute top-1/2 flex -translate-y-1/2 items-center justify-center max-[240px]:right-1.5 max-[240px]:size-5",
-            hero ? "right-3 size-6" : "right-3 size-5",
+            "text-muted-foreground pointer-events-none absolute top-1/2 flex -translate-y-1/2 items-center justify-center max-[240px]:end-1.5 max-[240px]:size-5",
+            hero ? "end-3 size-6" : "end-3 size-5",
           )}
           aria-hidden
         >
