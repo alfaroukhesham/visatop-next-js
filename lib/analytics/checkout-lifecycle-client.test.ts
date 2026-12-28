@@ -3,14 +3,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHECKOUT_LIFECYCLE_EVENTS } from "@/lib/analytics/checkout-lifecycle-events";
 import {
+  CHECKOUT_HIDDEN_RETURNED_PAIR_CAP,
   checkoutLifecycleSnapshot,
+  clearCheckoutPaymentSubmitted,
   markCheckoutFormCompleted,
   markCheckoutInputStarted,
   markCheckoutPaymentSubmitted,
   resetCheckoutLifecycleForTests,
+  resumeCheckoutLifecycleAfterBfcache,
+  sendCheckoutExit,
+  sendCheckoutHiddenOrReturned,
   sendCheckoutLifecycleEvent,
   shouldEmitCheckoutExit,
 } from "@/lib/analytics/checkout-lifecycle-client";
+
+const beaconNames = (): string[] =>
+  (fetch as ReturnType<typeof vi.fn>).mock.calls.map((call) => {
+    const body = JSON.parse(String(call[1]?.body ?? "{}")) as { eventName?: string };
+    return body.eventName ?? "";
+  });
 
 describe("checkout lifecycle client", () => {
   beforeEach(() => {
@@ -41,6 +52,36 @@ describe("checkout lifecycle client", () => {
     expect(shouldEmitCheckoutExit()).toBe(true);
     markCheckoutPaymentSubmitted();
     expect(shouldEmitCheckoutExit()).toBe(false);
+  });
+
+  it("resumes exit tracking after a failed submit so a later close is recorded", () => {
+    markCheckoutPaymentSubmitted();
+    expect(shouldEmitCheckoutExit()).toBe(false);
+    clearCheckoutPaymentSubmitted();
+    expect(shouldEmitCheckoutExit()).toBe(true);
+    sendCheckoutExit("app-1", { persisted: false, reason: "pagehide" });
+    expect(beaconNames()).toEqual(["checkout_closed"]);
+  });
+
+  it("caps repeated tab hide/return beacons per mount", () => {
+    for (let i = 0; i < CHECKOUT_HIDDEN_RETURNED_PAIR_CAP + 3; i += 1) {
+      sendCheckoutHiddenOrReturned("app-1", true);
+      sendCheckoutHiddenOrReturned("app-1", false);
+    }
+    expect(beaconNames()).toHaveLength(CHECKOUT_HIDDEN_RETURNED_PAIR_CAP * 2);
+    expect(beaconNames().filter((name) => name === "checkout_hidden")).toHaveLength(
+      CHECKOUT_HIDDEN_RETURNED_PAIR_CAP,
+    );
+  });
+
+  it("emits checkout_closed after a persisted pagehide once bfcache restore resets exit state", () => {
+    sendCheckoutExit("app-1", { persisted: true, reason: "pagehide" });
+    expect(beaconNames()).toEqual(["checkout_left"]);
+    expect(shouldEmitCheckoutExit()).toBe(false);
+    resumeCheckoutLifecycleAfterBfcache();
+    expect(shouldEmitCheckoutExit()).toBe(true);
+    sendCheckoutExit("app-1", { persisted: false, reason: "pagehide" });
+    expect(beaconNames()).toEqual(["checkout_left", "checkout_closed"]);
   });
 
   it("sends a first-party beacon with only non-PII lifecycle fields", () => {

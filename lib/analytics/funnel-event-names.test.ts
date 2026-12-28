@@ -33,6 +33,12 @@ describe("shouldSkipClientFunnelPersist", () => {
     expect(shouldSkipClientFunnelPersist(APPLY_FUNNEL_EVENTS.visaSelected)).toBe(true);
     expect(shouldSkipClientFunnelPersist(APPLY_FUNNEL_EVENTS.visaListViewed)).toBe(false);
   });
+
+  it("skips client payment_page_loaded and payment_page_reopened because the server records them", () => {
+    expect(shouldSkipClientFunnelPersist("payment_page_loaded")).toBe(true);
+    expect(shouldSkipClientFunnelPersist("payment_page_reopened")).toBe(true);
+    expect(shouldSkipClientFunnelPersist("checkout_closed")).toBe(false);
+  });
 });
 
 describe("parseBeaconPayload", () => {

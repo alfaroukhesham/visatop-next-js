@@ -62,9 +62,18 @@ const PERSISTABLE = new Set<string>([
 export const isPersistableFunnelEvent = (eventName: string): boolean =>
   PERSISTABLE.has(eventName);
 
-/** Chooser fires visa_selected before an application exists; server create is canonical. */
+const CLIENT_FUNNEL_PERSIST_SKIP = new Set<string>([
+  APPLY_FUNNEL_EVENTS.visaSelected,
+  CHECKOUT_LIFECYCLE_EVENTS.paymentPageLoaded,
+  CHECKOUT_LIFECYCLE_EVENTS.paymentPageReopened,
+]);
+
+/**
+ * Chooser fires visa_selected before an application exists; server create is canonical.
+ * Payment page load/reopen are recorded on the server so a client beacon cannot plant them.
+ */
 export const shouldSkipClientFunnelPersist = (eventName: string): boolean =>
-  eventName === APPLY_FUNNEL_EVENTS.visaSelected;
+  CLIENT_FUNNEL_PERSIST_SKIP.has(eventName);
 
 export const serverFunnelEventId = (applicationId: string, eventName: string): string =>
   `server:${applicationId}:${eventName}`;

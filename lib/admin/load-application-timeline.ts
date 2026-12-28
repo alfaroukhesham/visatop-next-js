@@ -6,6 +6,8 @@ import {
   type TApplicationTimelineItem,
 } from "@/lib/admin/assemble-application-timeline";
 
+export const TIMELINE_FUNNEL_EVENT_LIMIT = 200;
+
 export const timelineApplicationIds = (
   applicationId: string,
   memberIds: string[],
@@ -107,7 +109,8 @@ export const loadApplicationTimeline = async (
       })
       .from(schema.analyticsFunnelEvent)
       .where(inArray(schema.analyticsFunnelEvent.applicationId, appIds))
-      .orderBy(desc(schema.analyticsFunnelEvent.occurredAt)),
+      .orderBy(desc(schema.analyticsFunnelEvent.occurredAt))
+      .limit(TIMELINE_FUNNEL_EVENT_LIMIT),
   ]);
 
   const documentIds = documents.map((doc) => doc.id);

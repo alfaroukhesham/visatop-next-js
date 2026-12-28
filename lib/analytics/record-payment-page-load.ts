@@ -47,6 +47,7 @@ export const recordPaymentPageLoad = async (
         and(
           eq(analyticsFunnelEvent.applicationId, input.applicationId),
           eq(analyticsFunnelEvent.eventName, CHECKOUT_LIFECYCLE_EVENTS.paymentPageLoaded),
+          eq(analyticsFunnelEvent.source, "server"),
         ),
       )
       .limit(1);

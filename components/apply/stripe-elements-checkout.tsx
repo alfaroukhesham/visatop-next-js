@@ -38,6 +38,7 @@ import {
 } from "@/components/apply/payment-provider-choice";
 import { CHECKOUT_LIFECYCLE_EVENTS } from "@/lib/analytics/checkout-lifecycle-events";
 import {
+  clearCheckoutPaymentSubmitted,
   markCheckoutFormCompleted,
   markCheckoutInputStarted,
   markCheckoutPaymentSubmitted,
@@ -259,7 +260,6 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
       return;
     }
     sendCheckoutLifecycleEvent(CHECKOUT_LIFECYCLE_EVENTS.paymentSubmitClicked, { applicationId });
-    markCheckoutPaymentSubmitted();
     const current = checkoutRef.current;
     if (current.type !== "success") {
       onChargeEndRef.current();
@@ -268,15 +268,18 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
       return;
     }
     try {
+      markCheckoutPaymentSubmitted();
       const result = await current.checkout.confirm({
         expressCheckoutConfirmEvent: event,
         redirect: "always",
       });
       if (result.type === "error") {
+        clearCheckoutPaymentSubmitted();
         onChargeEndRef.current();
         onErrorRef.current(result.error.message);
       }
     } catch {
+      clearCheckoutPaymentSubmitted();
       onChargeEndRef.current();
       onErrorRef.current(t("checkout.errors.failedDot"));
     }
@@ -486,7 +489,6 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
     }
     if (stripePhase !== "success") return;
     sendCheckoutLifecycleEvent(CHECKOUT_LIFECYCLE_EVENTS.paymentSubmitClicked, { applicationId });
-    markCheckoutPaymentSubmitted();
     if (!startCharge()) return;
     void (async () => {
       const current = checkoutRef.current;
@@ -504,12 +506,15 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
           onError(t("payment.cardDetailsRequired"));
           return;
         }
+        markCheckoutPaymentSubmitted();
         const result = await current.checkout.confirm({ redirect: "always" });
         if (result.type === "error") {
+          clearCheckoutPaymentSubmitted();
           endCharge();
           onError(result.error.message);
         }
       } catch {
+        clearCheckoutPaymentSubmitted();
         endCharge();
         onError(t("checkout.errors.failedDot"));
       }

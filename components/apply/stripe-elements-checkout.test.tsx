@@ -9,6 +9,11 @@ import { PaymentDisplayCurrencyProvider, usePaymentDisplayCurrency } from "@/com
 import { StripeElementsCheckout, StripeSessionChoice } from "@/components/apply/stripe-elements-checkout";
 import { getCustomerI18nBundle } from "@/lib/i18n/load-customer-catalog";
 import type { TPublicPaymentChoice } from "@/lib/applications/public-application";
+import {
+  checkoutLifecycleSnapshot,
+  resetCheckoutLifecycleForTests,
+  sendCheckoutExit,
+} from "@/lib/analytics/checkout-lifecycle-client";
 
 type TExpressConfirm = (event: { paymentFailed: (payload?: { reason?: string }) => void }) => void;
 
@@ -179,6 +184,8 @@ const clickLink = async () => {
 describe("StripeSessionChoice", () => {
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
+    resetCheckoutLifecycleForTests();
     harness.confirm.mockReset();
     harness.validateElements.mockReset();
     harness.state = "success";
@@ -508,5 +515,73 @@ describe("StripeSessionChoice", () => {
     resolveConfirm({ type: "error", error: { message: "Card was declined" } });
     expect(await screen.findByRole("button", { name: "Place order" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+  });
+
+  it("keeps exit tracking after failed card validation so a later close is recorded", async () => {
+    const user = userEvent.setup();
+    resetCheckoutLifecycleForTests();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })),
+    );
+    harness.validateElements.mockResolvedValue({
+      type: "error",
+      error: { message: "Your card number is incomplete.", code: "validation_error", validation_errors: [] },
+    });
+    renderSession();
+    await user.click(screen.getByRole("button", { name: "Place order" }));
+    expect(harness.confirm).not.toHaveBeenCalled();
+    expect(checkoutLifecycleSnapshot().submitted).toBe(false);
+    sendCheckoutExit("app-1", { persisted: false, reason: "pagehide" });
+    const names = (fetch as ReturnType<typeof vi.fn>).mock.calls.map((call) => {
+      const body = JSON.parse(String(call[1]?.body ?? "{}")) as { eventName?: string };
+      return body.eventName;
+    });
+    expect(names).toContain("checkout_closed");
+    vi.unstubAllGlobals();
+    resetCheckoutLifecycleForTests();
+  });
+
+  it("keeps exit tracking after a declined confirm so a later close is recorded", async () => {
+    const user = userEvent.setup();
+    resetCheckoutLifecycleForTests();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })),
+    );
+    harness.validateElements.mockResolvedValue({ type: "success" });
+    harness.confirm.mockResolvedValue({ type: "error", error: { message: "Card was declined" } });
+    renderSession();
+    await user.click(screen.getByRole("button", { name: "Place order" }));
+    expect(await screen.findByRole("button", { name: "Place order" })).toBeEnabled();
+    expect(checkoutLifecycleSnapshot().submitted).toBe(false);
+    sendCheckoutExit("app-1", { persisted: false, reason: "pagehide" });
+    const names = (fetch as ReturnType<typeof vi.fn>).mock.calls.map((call) => {
+      const body = JSON.parse(String(call[1]?.body ?? "{}")) as { eventName?: string };
+      return body.eventName;
+    });
+    expect(names).toContain("checkout_closed");
+    vi.unstubAllGlobals();
+    resetCheckoutLifecycleForTests();
+  });
+
+  it("keeps exit tracking after a failed express confirm so a later close is recorded", async () => {
+    resetCheckoutLifecycleForTests();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })),
+    );
+    harness.confirm.mockResolvedValue({ type: "error", error: { message: "Link was declined" } });
+    renderSession();
+    await clickLink();
+    expect(checkoutLifecycleSnapshot().submitted).toBe(false);
+    sendCheckoutExit("app-1", { persisted: false, reason: "pagehide" });
+    const names = (fetch as ReturnType<typeof vi.fn>).mock.calls.map((call) => {
+      const body = JSON.parse(String(call[1]?.body ?? "{}")) as { eventName?: string };
+      return body.eventName;
+    });
+    expect(names).toContain("checkout_closed");
+    vi.unstubAllGlobals();
+    resetCheckoutLifecycleForTests();
   });
 });

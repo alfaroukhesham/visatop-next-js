@@ -1,3 +1,8 @@
+import type {
+  TCheckoutExitReason,
+  TCheckoutPaymentMethodType,
+} from "@/lib/analytics/checkout-lifecycle-metadata";
+
 export const FUNNEL_UPLOAD_REASONS = [
   "timeout",
   "cancelled",
@@ -48,8 +53,8 @@ export type TFunnelEventMetadata = {
   input_started?: boolean;
   form_completed?: boolean;
   persisted?: boolean;
-  exit_reason?: string;
-  payment_method_type?: string;
+  exit_reason?: TCheckoutExitReason;
+  payment_method_type?: TCheckoutPaymentMethodType;
 };
 
 export const sanitizeCheckoutWidgetProvider = (raw: unknown): TCheckoutWidgetProvider | undefined => {

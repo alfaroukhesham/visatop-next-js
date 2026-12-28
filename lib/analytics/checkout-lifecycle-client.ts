@@ -19,7 +19,12 @@ type TCheckoutLifecycleState = {
   submitted: boolean;
   paymentMethodType: TCheckoutPaymentMethodType | null;
   exitSent: boolean;
+  hiddenReturnedPairs: number;
+  tabHidden: boolean;
 };
+
+/** Cap ordinary tab switching so hidden/returned beacons cannot flood the table. */
+export const CHECKOUT_HIDDEN_RETURNED_PAIR_CAP = 10;
 
 const freshState = (): TCheckoutLifecycleState => ({
   startedAtMs: Date.now(),
@@ -28,6 +33,8 @@ const freshState = (): TCheckoutLifecycleState => ({
   submitted: false,
   paymentMethodType: null,
   exitSent: false,
+  hiddenReturnedPairs: 0,
+  tabHidden: false,
 });
 
 let state = freshState();
@@ -68,6 +75,15 @@ export const markCheckoutFormCompleted = (): void => {
 
 export const markCheckoutPaymentSubmitted = (): void => {
   state.submitted = true;
+};
+
+export const clearCheckoutPaymentSubmitted = (): void => {
+  state.submitted = false;
+};
+
+/** bfcache restore: a later close must still be able to emit checkout_closed once. */
+export const resumeCheckoutLifecycleAfterBfcache = (): void => {
+  state.exitSent = false;
 };
 
 export const shouldEmitCheckoutExit = (): boolean => !state.submitted && !state.exitSent;
@@ -137,6 +153,15 @@ export const sendCheckoutHiddenOrReturned = (
   hidden: boolean,
 ): void => {
   if (state.submitted) return;
+  if (hidden) {
+    if (state.tabHidden) return;
+    if (state.hiddenReturnedPairs >= CHECKOUT_HIDDEN_RETURNED_PAIR_CAP) return;
+    state.hiddenReturnedPairs += 1;
+    state.tabHidden = true;
+  } else {
+    if (!state.tabHidden) return;
+    state.tabHidden = false;
+  }
   sendCheckoutLifecycleEvent(
     hidden ? CHECKOUT_LIFECYCLE_EVENTS.checkoutHidden : CHECKOUT_LIFECYCLE_EVENTS.checkoutReturned,
     { applicationId },
