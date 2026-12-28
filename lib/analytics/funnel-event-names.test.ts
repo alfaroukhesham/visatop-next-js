@@ -23,6 +23,8 @@ describe("isPersistableFunnelEvent", () => {
     expect(isPersistableFunnelEvent("widget_launch_failed")).toBe(true);
     expect(isPersistableFunnelEvent("script_failed")).toBe(true);
     expect(isPersistableFunnelEvent(GUEST_LINK_EVENTS.submittedView)).toBe(true);
+    expect(isPersistableFunnelEvent("payment_page_loaded")).toBe(true);
+    expect(isPersistableFunnelEvent("checkout_closed")).toBe(true);
   });
 });
 
@@ -150,6 +152,53 @@ describe("parseBeaconPayload", () => {
     expect(parsed.data.provider).toBeUndefined();
     expect(parsed.data.inAppBrowser).toBeUndefined();
     expect(parsed.data.checkoutPath).toBeUndefined();
+  });
+
+  it("keeps non-PII checkout lifecycle fields and drops card numbers as method types", () => {
+    const parsed = parseBeaconPayload({
+      eventId: "11111111-1111-4111-8111-111111111111",
+      eventName: "checkout_closed",
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      applicationId: "app-1",
+      durationSeconds: 18,
+      inputStarted: true,
+      formCompleted: false,
+      persisted: false,
+      reason: "pagehide",
+      paymentMethodType: "card",
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.data).toMatchObject({
+      eventName: "checkout_closed",
+      durationSeconds: 18,
+      inputStarted: true,
+      formCompleted: false,
+      persisted: false,
+      exitReason: "pagehide",
+      paymentMethodType: "card",
+    });
+    const pan = parseBeaconPayload({
+      eventId: "11111111-1111-4111-8111-111111111111",
+      eventName: "payment_input_started",
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      applicationId: "app-1",
+      paymentMethodType: "4242424242424242",
+    });
+    expect(pan.ok).toBe(true);
+    if (!pan.ok) return;
+    expect(pan.data.paymentMethodType).toBeUndefined();
+  });
+
+  it("rejects card-number keys on funnel beacons", () => {
+    expect(
+      parseBeaconPayload({
+        eventId: "11111111-1111-4111-8111-111111111111",
+        eventName: "payment_input_started",
+        sessionId: "22222222-2222-4222-8222-222222222222",
+        cardNumber: "4242424242424242",
+      }).ok,
+    ).toBe(false);
   });
 
   it("rejects unknown events and emails", () => {

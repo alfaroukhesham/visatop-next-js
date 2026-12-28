@@ -568,6 +568,7 @@ export const DraftPaymentSection: FC<IDraftPaymentSectionProps> = ({
     >
       <StripeSessionChoice
         {...choiceProps}
+        applicationId={applicationId}
         onError={checkout.onError}
         onOtherProvider={(selection) => void placeChoice(selection)}
         onPayingChange={onPayingChange}

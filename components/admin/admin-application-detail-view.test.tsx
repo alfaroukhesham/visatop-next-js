@@ -77,6 +77,7 @@ describe("AdminApplicationDetailView last step", () => {
     expect(hint.closest("dl")).toBeNull();
     expect(refresh).toHaveAttribute("aria-describedby", hint.id);
     expect(screen.getByText("Created")).toBeInTheDocument();
+    expect(screen.getByText("Timeline")).toBeInTheDocument();
     expect(screen.getAllByText("Nationality").length).toBeGreaterThan(0);
   });
 });

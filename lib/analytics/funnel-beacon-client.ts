@@ -35,6 +35,11 @@ export type TFunnelBeaconParams = {
   inAppBrowser?: string | number | boolean | null;
   checkoutPath?: string | number | boolean | null;
   elapsedMs?: string | number | boolean | null;
+  durationSeconds?: string | number | boolean | null;
+  inputStarted?: string | number | boolean | null;
+  formCompleted?: string | number | boolean | null;
+  persisted?: string | number | boolean | null;
+  paymentMethodType?: string | number | boolean | null;
 };
 
 const asOptionalString = (value: string | number | boolean | null | undefined): string | undefined => {

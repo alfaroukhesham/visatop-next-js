@@ -17,6 +17,7 @@ import {
   type StripeCheckoutPaymentElementOptions,
   type StripeExpressCheckoutElementConfirmEvent,
   type StripeExpressCheckoutElementReadyEvent,
+  type StripePaymentElement,
   type StripePaymentElementChangeEvent,
 } from "@stripe/stripe-js";
 import {
@@ -35,6 +36,17 @@ import {
   type TExpressCheckoutMode,
   type TPaymentChoiceSelection,
 } from "@/components/apply/payment-provider-choice";
+import { CHECKOUT_LIFECYCLE_EVENTS } from "@/lib/analytics/checkout-lifecycle-events";
+import {
+  markCheckoutFormCompleted,
+  markCheckoutInputStarted,
+  markCheckoutPaymentSubmitted,
+  sendCheckoutLifecycleEvent,
+} from "@/lib/analytics/checkout-lifecycle-client";
+import {
+  stripePaymentElementTrackingDecision,
+  type TStripePaymentElementTrackState,
+} from "@/lib/analytics/stripe-payment-element-tracking";
 
 interface IStripeElementsCheckoutProps {
   publishableKey: string;
@@ -138,6 +150,7 @@ export const StripeElementsCheckout: FC<IStripeElementsCheckoutProps> = ({
 };
 
 interface IStripeExpressCheckoutSlotProps {
+  applicationId: string;
   mode?: TExpressCheckoutMode;
   onError: (message: string) => void;
   termsAccepted: boolean;
@@ -148,6 +161,7 @@ interface IStripeExpressCheckoutSlotProps {
 }
 
 export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
+  applicationId,
   mode = "link",
   onError,
   termsAccepted,
@@ -244,6 +258,8 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
       refuseExpress(event);
       return;
     }
+    sendCheckoutLifecycleEvent(CHECKOUT_LIFECYCLE_EVENTS.paymentSubmitClicked, { applicationId });
+    markCheckoutPaymentSubmitted();
     const current = checkoutRef.current;
     if (current.type !== "success") {
       onChargeEndRef.current();
@@ -281,25 +297,100 @@ export const StripeExpressCheckoutSlot: FC<IStripeExpressCheckoutSlotProps> = ({
 };
 
 interface IStripePaymentElementSlotProps {
+  applicationId: string;
   onCardCompleteChange: (complete: boolean) => void;
 }
 
-export const StripePaymentElementSlot: FC<IStripePaymentElementSlotProps> = ({ onCardCompleteChange }) => {
+export const StripePaymentElementSlot: FC<IStripePaymentElementSlotProps> = ({
+  applicationId,
+  onCardCompleteChange,
+}) => {
   const onCardCompleteChangeRef = useRef(onCardCompleteChange);
+  const paymentElementRef = useRef<StripePaymentElement | null>(null);
+  const trackStateRef = useRef<TStripePaymentElementTrackState>({
+    ready: false,
+    inputStarted: false,
+    completed: false,
+  });
   useLayoutEffect(() => {
     onCardCompleteChangeRef.current = onCardCompleteChange;
   }, [onCardCompleteChange]);
-  const onChange = useCallback((event: StripePaymentElementChangeEvent) => {
-    onCardCompleteChangeRef.current(event.complete);
-  }, []);
+
+  const emitTrack = useCallback(
+    (signal: Parameters<typeof stripePaymentElementTrackingDecision>[1]) => {
+      const decision = stripePaymentElementTrackingDecision(trackStateRef.current, signal);
+      trackStateRef.current = decision.next;
+      if (!decision.eventName) return;
+      if (decision.eventName === CHECKOUT_LIFECYCLE_EVENTS.paymentInputStarted) {
+        markCheckoutInputStarted(decision.paymentMethodType);
+      }
+      if (decision.eventName === CHECKOUT_LIFECYCLE_EVENTS.paymentFormCompleted) {
+        markCheckoutFormCompleted();
+      }
+      sendCheckoutLifecycleEvent(decision.eventName, {
+        applicationId,
+        paymentMethodType: decision.paymentMethodType,
+      });
+      if (
+        signal.type === "change" &&
+        signal.complete &&
+        decision.eventName === CHECKOUT_LIFECYCLE_EVENTS.paymentInputStarted
+      ) {
+        const completed = stripePaymentElementTrackingDecision(trackStateRef.current, signal);
+        trackStateRef.current = completed.next;
+        if (completed.eventName === CHECKOUT_LIFECYCLE_EVENTS.paymentFormCompleted) {
+          markCheckoutFormCompleted();
+          sendCheckoutLifecycleEvent(completed.eventName, {
+            applicationId,
+            paymentMethodType: completed.paymentMethodType,
+          });
+        }
+      }
+    },
+    [applicationId],
+  );
+
+  const onChange = useCallback(
+    (event: StripePaymentElementChangeEvent) => {
+      onCardCompleteChangeRef.current(event.complete);
+      emitTrack({
+        type: "change",
+        empty: event.empty,
+        complete: event.complete,
+        paymentMethodType: event.value?.type ?? null,
+      });
+    },
+    [emitTrack],
+  );
+  const onFocus = useCallback(() => {
+    emitTrack({ type: "focus" });
+  }, [emitTrack]);
+  const onReady = useCallback(
+    (element: StripePaymentElement) => {
+      paymentElementRef.current = element;
+      emitTrack({ type: "ready" });
+      element.on("focus", onFocus);
+    },
+    [emitTrack, onFocus],
+  );
   useLayoutEffect(() => {
     return () => {
       onCardCompleteChangeRef.current(false);
     };
   }, []);
+  useLayoutEffect(() => {
+    return () => {
+      paymentElementRef.current?.off("focus", onFocus);
+      paymentElementRef.current = null;
+    };
+  }, [onFocus]);
   return (
     <div className="min-h-24 w-full min-w-0" data-testid="stripe-payment-element">
-      <PaymentElement options={STRIPE_PAYMENT_ELEMENT_OPTIONS} onChange={onChange} />
+      <PaymentElement
+        options={STRIPE_PAYMENT_ELEMENT_OPTIONS}
+        onChange={onChange}
+        onReady={onReady}
+      />
     </div>
   );
 };
@@ -331,12 +422,14 @@ type TChoiceProps = Omit<
 >;
 
 interface IStripeSessionChoiceProps extends TChoiceProps {
+  applicationId: string;
   onError: (message: string) => void;
   onOtherProvider: (selection: TPaymentChoiceSelection) => void;
   onPayingChange?: (paying: boolean) => void;
 }
 
 export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
+  applicationId,
   onError,
   onOtherProvider,
   onPayingChange,
@@ -392,6 +485,8 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
       return;
     }
     if (stripePhase !== "success") return;
+    sendCheckoutLifecycleEvent(CHECKOUT_LIFECYCLE_EVENTS.paymentSubmitClicked, { applicationId });
+    markCheckoutPaymentSubmitted();
     if (!startCharge()) return;
     void (async () => {
       const current = checkoutRef.current;
@@ -432,6 +527,7 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
         onExpressModeChange={setExpressMode}
         expressCheckout={
           <StripeExpressCheckoutSlot
+            applicationId={applicationId}
             mode={expressMode}
             onError={onError}
             termsAccepted={rest.termsAccepted}
@@ -445,7 +541,10 @@ export const StripeSessionChoice: FC<IStripeSessionChoiceProps> = ({
         }
         stripeForm={
           stripePhase === "success" ? (
-            <StripePaymentElementSlot onCardCompleteChange={onCardCompleteChange} />
+            <StripePaymentElementSlot
+              applicationId={applicationId}
+              onCardCompleteChange={onCardCompleteChange}
+            />
           ) : (
             <div className="min-h-24 w-full min-w-0" data-testid="stripe-payment-element" />
           )

@@ -153,6 +153,7 @@ const renderSession = (
       <PaymentDisplayCurrencyProvider>
         <ShownTotal />
         <StripeSessionChoice
+          applicationId="app-1"
           choices={nigeria}
           termsAccepted
           onTermsAcceptedChange={() => undefined}
@@ -385,6 +386,7 @@ describe("StripeSessionChoice", () => {
         <CustomerI18nProvider locale="en" messages={bundle.messages} fallback={bundle.fallback}>
           <PaymentDisplayCurrencyProvider>
             <StripeSessionChoice
+              applicationId="app-1"
               choices={nigeria}
               termsAccepted={accepted}
               onTermsAcceptedChange={setAccepted}

@@ -44,6 +44,12 @@ export type TFunnelEventMetadata = {
   in_app_browser?: TCheckoutWidgetInApp;
   checkout_path?: TCheckoutWidgetPath;
   elapsed_ms?: number;
+  duration_seconds?: number;
+  input_started?: boolean;
+  form_completed?: boolean;
+  persisted?: boolean;
+  exit_reason?: string;
+  payment_method_type?: string;
 };
 
 export const sanitizeCheckoutWidgetProvider = (raw: unknown): TCheckoutWidgetProvider | undefined => {
