@@ -4,6 +4,7 @@ import { formatServiceTypeForExport } from "@/lib/applications/customer-export";
 import { getAdminUserId } from "@/lib/admin/get-admin-session";
 import { withAdminDbActor } from "@/lib/db/actor-context";
 import { loadApplicationTravellers } from "@/lib/admin/load-application-travellers";
+import { loadApplicationTimeline } from "@/lib/admin/load-application-timeline";
 import { AdminApplicationDetailView } from "@/components/admin/admin-application-detail-view";
 import type { AdminApplicationAuditRow } from "@/lib/admin/application-audit-format";
 import {
@@ -29,7 +30,7 @@ export default async function AdminApplicationDetailPage({
   ]);
   const travellerParam = Array.isArray(sp.traveller) ? sp.traveller[0] : sp.traveller;
 
-  const { app, serviceLabel, payments, auditLogs, adminDocuments, travellers, lastStep } =
+  const { app, serviceLabel, payments, auditLogs, adminDocuments, travellers, lastStep, timeline } =
     await withAdminDbActor(adminUserId, async ({ tx }) => {
       const [joined] = await tx
         .select({
@@ -53,6 +54,7 @@ export default async function AdminApplicationDetailPage({
           adminDocuments: [],
           travellers: [],
           lastStep: null,
+          timeline: [],
         };
       }
 
@@ -91,19 +93,22 @@ export default async function AdminApplicationDetailPage({
           .limit(40),
         loadApplicationTravellers(tx, app),
       ]);
-      const lastStep = await loadApplicationLastStepView(tx, applicationId, {
-        app,
-        travellers,
-        documents:
-          travellers.length > 0
-            ? lastStepDocumentsFromTravellers(travellers)
-            : adminDocuments.map((doc) => ({
-                applicationId: app.id,
-                documentType: doc.documentType,
-                status: doc.status,
-                createdAt: doc.createdAt,
-              })),
-      });
+      const [lastStep, timeline] = await Promise.all([
+        loadApplicationLastStepView(tx, applicationId, {
+          app,
+          travellers,
+          documents:
+            travellers.length > 0
+              ? lastStepDocumentsFromTravellers(travellers)
+              : adminDocuments.map((doc) => ({
+                  applicationId: app.id,
+                  documentType: doc.documentType,
+                  status: doc.status,
+                  createdAt: doc.createdAt,
+                })),
+        }),
+        loadApplicationTimeline(tx, applicationId),
+      ]);
 
       return {
         app,
@@ -113,6 +118,7 @@ export default async function AdminApplicationDetailPage({
         adminDocuments,
         travellers,
         lastStep,
+        timeline,
       };
     });
 
@@ -172,6 +178,7 @@ export default async function AdminApplicationDetailPage({
           secondary: "",
         }
       }
+      timeline={timeline}
     />
   );
 }

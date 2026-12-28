@@ -3,6 +3,8 @@ import type { DbTransaction } from "@/lib/db";
 import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
 import { sanitizeAnalyticsDeviceType, type TAnalyticsDeviceType } from "@/lib/analytics/device-type";
 import { funnelEventMetadataFromFields } from "@/lib/analytics/funnel-event-metadata";
+import { isCheckoutLifecycleFunnelEvent } from "@/lib/analytics/checkout-lifecycle-events";
+import { checkoutLifecycleMetadataFromFields } from "@/lib/analytics/checkout-lifecycle-metadata";
 import {
   isCheckoutWidgetFunnelEvent,
   isPersistableFunnelEvent,
@@ -30,6 +32,12 @@ export type TRecordFunnelEventInput = {
   inAppBrowser?: string | null;
   checkoutPath?: string | null;
   elapsedMs?: number | null;
+  durationSeconds?: number | null;
+  inputStarted?: boolean | null;
+  formCompleted?: boolean | null;
+  persisted?: boolean | null;
+  paymentMethodType?: string | null;
+  exitReason?: string | null;
   source: "client" | "server";
   occurredAt?: Date;
 };
@@ -59,19 +67,33 @@ const insertRow = async (
     }),
     deviceType: sanitizeAnalyticsDeviceType(input.deviceType),
     failureReason: input.failureReason ?? input.reason ?? null,
-    metadata: funnelEventMetadataFromFields({
-      errorCode: input.errorCode,
-      httpStatus: input.httpStatus,
-      reason: input.reason ?? input.failureReason,
-      ...(isCheckoutWidgetFunnelEvent(input.eventName)
-        ? {
-            provider: input.provider,
-            inAppBrowser: input.inAppBrowser,
-            checkoutPath: input.checkoutPath,
-            elapsedMs: input.elapsedMs,
-          }
-        : {}),
-    }),
+    metadata: (() => {
+      const base = funnelEventMetadataFromFields({
+        errorCode: input.errorCode,
+        httpStatus: input.httpStatus,
+        reason: input.reason ?? input.failureReason,
+        ...(isCheckoutWidgetFunnelEvent(input.eventName)
+          ? {
+              provider: input.provider,
+              inAppBrowser: input.inAppBrowser,
+              checkoutPath: input.checkoutPath,
+              elapsedMs: input.elapsedMs,
+            }
+          : {}),
+      });
+      const checkout = isCheckoutLifecycleFunnelEvent(input.eventName)
+        ? checkoutLifecycleMetadataFromFields({
+            durationSeconds: input.durationSeconds,
+            inputStarted: input.inputStarted,
+            formCompleted: input.formCompleted,
+            persisted: input.persisted,
+            exitReason: input.exitReason,
+            paymentMethodType: input.paymentMethodType,
+          })
+        : null;
+      if (!base && !checkout) return null;
+      return { ...(base ?? {}), ...(checkout ?? {}) };
+    })(),
     source: input.source,
     occurredAt: input.occurredAt ?? new Date(),
   });

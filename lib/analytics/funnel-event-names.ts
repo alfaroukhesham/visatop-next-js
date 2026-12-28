@@ -1,5 +1,17 @@
 import { APPLY_FUNNEL_EVENTS } from "@/lib/analytics/apply-funnel";
 import {
+  CHECKOUT_LIFECYCLE_EVENTS,
+  isCheckoutLifecycleFunnelEvent,
+} from "@/lib/analytics/checkout-lifecycle-events";
+import {
+  sanitizeCheckoutBoolean,
+  sanitizeCheckoutDurationSeconds,
+  sanitizeCheckoutExitReason,
+  sanitizeCheckoutPaymentMethodType,
+  type TCheckoutExitReason,
+  type TCheckoutPaymentMethodType,
+} from "@/lib/analytics/checkout-lifecycle-metadata";
+import {
   sanitizeCheckoutWidgetElapsedMs,
   sanitizeCheckoutWidgetInApp,
   sanitizeCheckoutWidgetPath,
@@ -43,15 +55,25 @@ const PERSISTABLE = new Set<string>([
   DOCUMENT_UPLOAD_FAILED,
   DOCUMENT_UPLOAD_CANCELLED,
   ...CHECKOUT_WIDGET_FUNNEL_EVENTS,
+  ...Object.values(CHECKOUT_LIFECYCLE_EVENTS),
   ...Object.values(GUEST_LINK_EVENTS),
 ]);
 
 export const isPersistableFunnelEvent = (eventName: string): boolean =>
   PERSISTABLE.has(eventName);
 
-/** Chooser fires visa_selected before an application exists; server create is canonical. */
+const CLIENT_FUNNEL_PERSIST_SKIP = new Set<string>([
+  APPLY_FUNNEL_EVENTS.visaSelected,
+  CHECKOUT_LIFECYCLE_EVENTS.paymentPageLoaded,
+  CHECKOUT_LIFECYCLE_EVENTS.paymentPageReopened,
+]);
+
+/**
+ * Chooser fires visa_selected before an application exists; server create is canonical.
+ * Payment page load/reopen are recorded on the server so a client beacon cannot plant them.
+ */
 export const shouldSkipClientFunnelPersist = (eventName: string): boolean =>
-  eventName === APPLY_FUNNEL_EVENTS.visaSelected;
+  CLIENT_FUNNEL_PERSIST_SKIP.has(eventName);
 
 export const serverFunnelEventId = (applicationId: string, eventName: string): string =>
   `server:${applicationId}:${eventName}`;
@@ -82,6 +104,12 @@ export type TBeaconPayload = {
   inAppBrowser?: TCheckoutWidgetInApp;
   checkoutPath?: TCheckoutWidgetPath;
   elapsedMs?: number;
+  durationSeconds?: number;
+  inputStarted?: boolean;
+  formCompleted?: boolean;
+  persisted?: boolean;
+  paymentMethodType?: TCheckoutPaymentMethodType;
+  exitReason?: TCheckoutExitReason;
 };
 
 export type TParseBeaconResult =
@@ -101,6 +129,12 @@ const FORBIDDEN_KEYS = new Set([
   "file_name",
   "originalFilename",
   "original_filename",
+  "cardNumber",
+  "card_number",
+  "cvc",
+  "cvv",
+  "pan",
+  "iban",
 ]);
 
 export const parseBeaconPayload = (raw: unknown): TParseBeaconResult => {
@@ -157,6 +191,25 @@ export const parseBeaconPayload = (raw: unknown): TParseBeaconResult => {
   const elapsedMs = checkoutWidget
     ? sanitizeCheckoutWidgetElapsedMs(rec.elapsedMs ?? rec.elapsed_ms)
     : undefined;
+  const checkoutLifecycle = isCheckoutLifecycleFunnelEvent(eventName);
+  const durationSeconds = checkoutLifecycle
+    ? sanitizeCheckoutDurationSeconds(rec.durationSeconds ?? rec.duration_seconds)
+    : undefined;
+  const inputStarted = checkoutLifecycle
+    ? sanitizeCheckoutBoolean(rec.inputStarted ?? rec.input_started)
+    : undefined;
+  const formCompleted = checkoutLifecycle
+    ? sanitizeCheckoutBoolean(rec.formCompleted ?? rec.form_completed)
+    : undefined;
+  const persisted = checkoutLifecycle
+    ? sanitizeCheckoutBoolean(rec.persisted)
+    : undefined;
+  const paymentMethodType = checkoutLifecycle
+    ? sanitizeCheckoutPaymentMethodType(rec.paymentMethodType ?? rec.payment_method_type)
+    : undefined;
+  const exitReason = checkoutLifecycle
+    ? sanitizeCheckoutExitReason(rec.exitReason ?? rec.exit_reason ?? rec.reason)
+    : undefined;
   return {
     ok: true,
     data: {
@@ -169,11 +222,17 @@ export const parseBeaconPayload = (raw: unknown): TParseBeaconResult => {
       failureReason,
       ...(errorCode ? { errorCode } : {}),
       ...(httpStatus !== undefined ? { httpStatus } : {}),
-      ...(reason ? { reason } : {}),
+      ...(reason && !checkoutLifecycle ? { reason } : {}),
       ...(provider ? { provider } : {}),
       ...(inAppBrowser ? { inAppBrowser } : {}),
       ...(checkoutPath ? { checkoutPath } : {}),
       ...(elapsedMs !== undefined ? { elapsedMs } : {}),
+      ...(durationSeconds !== undefined ? { durationSeconds } : {}),
+      ...(inputStarted !== undefined ? { inputStarted } : {}),
+      ...(formCompleted !== undefined ? { formCompleted } : {}),
+      ...(persisted !== undefined ? { persisted } : {}),
+      ...(paymentMethodType ? { paymentMethodType } : {}),
+      ...(exitReason ? { exitReason } : {}),
     },
   };
 };

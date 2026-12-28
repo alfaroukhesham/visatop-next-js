@@ -77,6 +77,68 @@ describe("AdminApplicationDetailView last step", () => {
     expect(hint.closest("dl")).toBeNull();
     expect(refresh).toHaveAttribute("aria-describedby", hint.id);
     expect(screen.getByText("Created")).toBeInTheDocument();
+    expect(screen.getByText("Timeline")).toBeInTheDocument();
     expect(screen.getAllByText("Nationality").length).toBeGreaterThan(0);
+  });
+
+  it("places the timeline below the status and fulfillment cards", () => {
+    render(
+      <AdminApplicationDetailView
+        app={{
+          id: "app_demo_1",
+          referenceNumber: "VT-DEMO-1",
+          applicationStatus: "draft",
+          paymentStatus: "unpaid",
+          fulfillmentStatus: "not_started",
+          adminAttentionRequired: true,
+          adminAttentionReason: "manual_review",
+          nationalityCode: "IN",
+          isGuest: true,
+          guestEmail: "demo.guest@example.test",
+          adminOpsStep: null,
+          createdAt,
+          fullName: "Demo Traveller",
+          dateOfBirth: null,
+          applicantNationality: null,
+          passportNumber: null,
+          passportExpiryDate: null,
+          placeOfBirth: null,
+          profession: null,
+          address: null,
+          phone: null,
+        }}
+        serviceLabel="30 Days Tourist Visa"
+        payments={[]}
+        shownAuditLogs={[]}
+        adminDocuments={[]}
+        travellers={[]}
+        selectedTravellerId="app_demo_1"
+        lastStep={{
+          fieldLabel: "Stopped at",
+          value: "Passport upload",
+          secondary: "2 hours ago",
+        }}
+        timeline={[
+          {
+            id: "app-created:app_demo_1",
+            at: createdAt,
+            title: "Application created",
+            detail: null,
+            travellerLabel: null,
+            tone: "default",
+          },
+        ]}
+      />,
+    );
+
+    const attention = screen.getByText(/attention|review|required/i);
+    const status = screen.getByText("Created");
+    const fulfillment = screen.getByText("Fulfillment & outcomes");
+    const timeline = screen.getByText("Timeline");
+    const profile = screen.getByText("Applicant Profile");
+    expect(attention.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(status.compareDocumentPosition(fulfillment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fulfillment.compareDocumentPosition(timeline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(timeline.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

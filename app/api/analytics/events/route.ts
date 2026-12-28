@@ -46,6 +46,12 @@ export async function POST(req: Request) {
         ...payload.data,
         countryCode: analyticsCountryFromHeaders(hdrs),
         deviceType: analyticsDeviceTypeFromUserAgent(hdrs.get("user-agent")),
+        durationSeconds: payload.data.durationSeconds,
+        inputStarted: payload.data.inputStarted,
+        formCompleted: payload.data.formCompleted,
+        persisted: payload.data.persisted,
+        paymentMethodType: payload.data.paymentMethodType,
+        exitReason: payload.data.exitReason,
         source: "client",
       });
     });

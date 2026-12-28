@@ -197,6 +197,27 @@ describe("recordFunnelEvent", () => {
     );
   });
 
+  it("does not persist client payment_page_loaded or payment_page_reopened beacons", async () => {
+    const { tx, inner } = makeTx();
+    const loaded = await recordFunnelEvent(tx as never, {
+      eventId: "evt-client-loaded",
+      eventName: "payment_page_loaded",
+      sessionId: "sid-1",
+      applicationId: "app-1",
+      source: "client",
+    });
+    const reopened = await recordFunnelEvent(tx as never, {
+      eventId: "evt-client-reopened",
+      eventName: "payment_page_reopened",
+      sessionId: "sid-1",
+      applicationId: "app-1",
+      source: "client",
+    });
+    expect(loaded).toEqual({ stored: false, reason: "skipped" });
+    expect(reopened).toEqual({ stored: false, reason: "skipped" });
+    expect(inner.insert).not.toHaveBeenCalled();
+  });
+
   it("stores country and device, falling back country to nationality", async () => {
     const values = vi.fn(() => ({
       then(resolve: (value: unknown) => unknown) {

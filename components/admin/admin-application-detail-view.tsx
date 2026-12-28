@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { AdminClarityRecordingLink } from "@/components/admin/admin-clarity-recording-link";
+import { AdminApplicationTimeline } from "@/components/admin/admin-application-timeline";
+import type { TApplicationTimelineItem } from "@/lib/admin/assemble-application-timeline";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { getExplicitClarityProjectId } from "@/lib/analytics/clarity-project-id";
 import { AdminApplicationOpsPanel } from "@/components/admin/admin-application-ops-panel";
@@ -59,6 +61,8 @@ type PaymentRow = {
   createdAt: Date;
 };
 
+const EMPTY_TIMELINE: TApplicationTimelineItem[] = [];
+
 type AdminDocumentRow = {
   id: string;
   documentType: string | null;
@@ -77,6 +81,7 @@ export function AdminApplicationDetailView({
   travellers,
   selectedTravellerId,
   lastStep,
+  timeline,
 }: {
   app: ApplicationDetail;
   serviceLabel: string | null;
@@ -86,7 +91,9 @@ export function AdminApplicationDetailView({
   travellers: TAdminTraveller[];
   selectedTravellerId: string;
   lastStep: TAdminLastStepView;
+  timeline?: TApplicationTimelineItem[];
 }) {
+  const timelineItems = timeline ?? EMPTY_TIMELINE;
   return (
     <AdminShell
       title={app.referenceNumber ?? app.id.slice(0, 12) + "…"}
@@ -177,6 +184,8 @@ export function AdminApplicationDetailView({
             />
           </div>
         )}
+
+        <AdminApplicationTimeline items={timelineItems} />
 
         <div className="border border-border bg-card p-5 space-y-4">
           <h2 className="font-heading text-base font-semibold tracking-tight border-b-2 border-primary pb-0.5">

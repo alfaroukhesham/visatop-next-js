@@ -22,6 +22,10 @@ import type { TClientQuotePreview } from "@/lib/apply/checkout-extras-ui";
 import { previewPartyQuote } from "@/lib/checkout-extras/party-checkout-quote";
 import { insuranceStepOffered } from "@/lib/checkout-extras/party-insurance";
 import { withSystemDbActor } from "@/lib/db/actor-context";
+import { CheckoutLifecycleTracker } from "@/components/apply/checkout-lifecycle-tracker";
+import { analyticsCountryFromHeaders } from "@/lib/analytics/geo-country";
+import { analyticsDeviceTypeFromUserAgent } from "@/lib/analytics/device-type";
+import { recordPaymentPageLoad } from "@/lib/analytics/record-payment-page-load";
 
 interface IApplyApplicationPaymentPageProps {
   params: Promise<{ id: string }>;
@@ -57,6 +61,19 @@ const ApplyApplicationPaymentPage = async ({ params }: IApplyApplicationPaymentP
   if (!paymentPanelMayShow(publicApp, uploads)) {
     redirect(`/apply/applications/${encodeURIComponent(id)}`);
   }
+  try {
+    await withSystemDbActor(async (tx) => {
+      await recordPaymentPageLoad(tx, {
+        applicationId: id,
+        nationalityCode: row.nationalityCode,
+        serviceId: row.serviceId,
+        countryCode: analyticsCountryFromHeaders(hdrs),
+        deviceType: analyticsDeviceTypeFromUserAgent(hdrs.get("user-agent")),
+      });
+    });
+  } catch {
+    /* analytics must not block checkout */
+  }
   const offered = quotePreview.ok && insuranceStepOffered(quotePreview.preview);
   const trip = applyTripStepHref(row.nationalityCode, id);
   const visaNames = members.map((member) => ({
@@ -72,6 +89,7 @@ const ApplyApplicationPaymentPage = async ({ params }: IApplyApplicationPaymentP
       initialPreview={quotePreview.ok ? (quotePreview.preview as TClientQuotePreview) : null}
     >
       <PaymentDisplayCurrencyProvider>
+      <CheckoutLifecycleTracker applicationId={id} />
       <div className="max-w-6xl">
         <ApplyTwoColumn
           currentStep={offered ? 5 : 4}
