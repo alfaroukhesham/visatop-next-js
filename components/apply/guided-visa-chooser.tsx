@@ -139,7 +139,7 @@ const StayChoiceTile: FC<IStayChoiceTileProps> = ({ selected, label, hint, icon,
         : "border-border bg-card hover:border-secondary/50 hover:shadow-[0_8px_24px_rgba(1,32,49,0.06)]",
     )}
   >
-    {selected ? <span className="bg-primary absolute inset-y-0 left-0 w-1.5" aria-hidden /> : null}
+    {selected ? <span className="bg-primary absolute inset-y-0 start-0 w-1.5" aria-hidden /> : null}
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0">
         <span
@@ -587,7 +587,7 @@ export const GuidedVisaChooser: FC<IGuidedVisaChooserProps> = ({
                               selected && "text-secondary",
                             )}
                           >
-                            <bdi className="break-words" title={visaName}>
+                            <bdi className="break-words max-[1025px]:rtl:block max-[1025px]:rtl:w-full max-[1025px]:rtl:text-right" title={visaName}>
                               {visaName}
                             </bdi>
                           </span>

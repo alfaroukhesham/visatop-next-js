@@ -454,6 +454,11 @@ html:has([data-fincra-payment-panel]) a[data-whatsapp-fab] {
 /* Compact ready-step bar (portal, width <=1024px inclusive). Do not change theme-client-rise.
    Tailwind max-[1024px] compiles to (width < 1024px) and would miss 1024x768. */
 @media (max-width: 1024px) {
+  /* Keep the last apply content and CTAs above the corner WhatsApp button. */
+  [data-apply-lane] {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+  }
+
   [data-fincra-payment-cancel] {
     height: 2.75rem;
     min-height: 2.75rem;

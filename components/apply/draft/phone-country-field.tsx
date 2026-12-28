@@ -47,7 +47,7 @@ export const PhoneCountryField: FC<IPhoneCountryFieldProps> = ({
 
   return (
     <div className="flex items-center gap-2" data-clarity-mask="true">
-      <div className="relative w-[5.5rem] shrink-0">
+      <div className="relative w-[5.5rem] shrink-0" dir="ltr">
         <span className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm">
           +
         </span>
@@ -60,6 +60,7 @@ export const PhoneCountryField: FC<IPhoneCountryFieldProps> = ({
           invalid={invalid}
           aria-label={t("draft.fields.countryCallingCode")}
           value={dialDigits}
+          dir="ltr"
           className="h-8 pl-6 max-[1025px]:h-11 max-[1025px]:min-h-11 max-[1025px]:rounded-xl"
           onChange={(e) => {
             const next = e.target.value.replace(/\D/g, "").slice(0, 6);
