@@ -60,7 +60,7 @@ export const PhoneCountryField: FC<IPhoneCountryFieldProps> = ({
           invalid={invalid}
           aria-label={t("draft.fields.countryCallingCode")}
           value={dialDigits}
-          className="h-8 pl-6"
+          className="h-8 pl-6 max-[1025px]:h-11 max-[1025px]:min-h-11 max-[1025px]:rounded-xl"
           onChange={(e) => {
             const next = e.target.value.replace(/\D/g, "").slice(0, 6);
             setDialDigits(next);
@@ -76,7 +76,7 @@ export const PhoneCountryField: FC<IPhoneCountryFieldProps> = ({
         invalid={invalid}
         value={nationalDigits}
         placeholder={t("draft.fields.phoneNumberPlaceholder")}
-        className="h-8 min-w-0 flex-1"
+        className="h-8 min-w-0 flex-1 max-[1025px]:h-11 max-[1025px]:min-h-11 max-[1025px]:rounded-xl"
         onChange={(e) => {
           const next = e.target.value.replace(/\D/g, "");
           setNationalDigits(next);

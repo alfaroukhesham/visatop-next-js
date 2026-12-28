@@ -1611,7 +1611,7 @@ const StartApplicationFormClient: FC<IStartApplicationFormProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={t("start.emailPlaceholder")}
-                    className="rounded-xl"
+                    className="rounded-xl max-[1025px]:h-11 max-[1025px]:min-h-11"
                   />
                   <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
                     {t("start.emailHelper")}
