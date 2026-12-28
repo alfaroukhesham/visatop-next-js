@@ -5,7 +5,8 @@ import {
 } from "@/lib/analytics/checkout-lifecycle-events";
 import { FUNNEL_CHECKOUT_CREATED } from "@/lib/analytics/funnel-event-names";
 import { ADMIN_FUNNEL_STEPS, EXTRA_FUNNEL_STEPS } from "@/lib/analytics/funnel-metrics";
-import { DOCUMENT_STATUS } from "@/lib/apply/document-type-constants";
+import { DOCUMENT_UPLOAD_FAILED } from "@/lib/analytics/upload-funnel-event";
+import { DOCUMENT_STATUS, EXTRACTION_STATUS } from "@/lib/apply/document-type-constants";
 import { formatMinorUnitsAmount } from "@/lib/pricing/format-minor-units";
 
 export { CHECKOUT_LIFECYCLE_EVENTS } from "@/lib/analytics/checkout-lifecycle-events";
@@ -101,13 +102,101 @@ export type TAssembleApplicationTimelineInput = {
   funnelEvents: TTimelineFunnelEvent[];
 };
 
+export type TApplicationTimelineTone = "default" | "alert";
+
 export type TApplicationTimelineItem = {
   id: string;
   at: Date;
   title: string;
   detail: string | null;
   travellerLabel: string | null;
+  tone: TApplicationTimelineTone;
 };
+
+const TIMELINE_DETAIL_LABELS: Record<string, string> = {
+  file_too_large: "File too large",
+  apple_pay: "Apple Pay",
+  google_pay: "Google Pay",
+  amazon_pay: "Amazon Pay",
+  paypal: "PayPal",
+  klarna: "Klarna",
+  card: "Card",
+  link: "Link",
+  route_change: "Left checkout",
+  pagehide: "Tab closed",
+  needs_manual: "Needs manual review",
+  blocked_invalid_doc: "Blocked: invalid document",
+  rejected: "Rejected",
+  retained: "Retained",
+  uploaded_temp: "Uploaded",
+  succeeded: "Succeeded",
+  failed: "Failed",
+  started: "Started",
+  running: "Running",
+  not_started: "Not started",
+  checkout_created: "Checkout created",
+  unpaid: "Unpaid",
+  paid: "Paid",
+  refund_pending: "Refund pending",
+  refunded: "Refunded",
+  timeout: "Timed out",
+  cancelled: "Cancelled",
+  network_error: "Network error",
+  server_error: "Server error",
+  upload_rejected: "Upload rejected",
+  upload_failed: "Upload failed",
+  file_type: "Unsupported file type",
+  corrupt_file: "Corrupt file",
+  pdf_not_single_page: "PDF is not a single page",
+  rate_limited: "Rate limited",
+  session_auth: "Session expired",
+  payment_receipt: "Payment receipt",
+  stripe: "Stripe",
+  ziina: "Ziina",
+  fincra: "Fincra",
+  paddle: "Paddle",
+};
+
+const ALERT_EXTRACTION_STATUSES = new Set<string>([
+  EXTRACTION_STATUS.NEEDS_MANUAL,
+  EXTRACTION_STATUS.BLOCKED_INVALID_DOC,
+  EXTRACTION_STATUS.FAILED,
+]);
+
+const ALERT_PAYMENT_STATUSES = new Set<string>(["failed", "mismatch"]);
+
+const ALERT_WEBHOOK_STATUSES = new Set<string>([
+  "failed",
+  "failure",
+  "declined",
+  "expired",
+  "canceled",
+  "cancelled",
+  "error",
+]);
+
+const ALERT_FUNNEL_EVENTS = new Set<string>([
+  APPLY_FUNNEL_EVENTS.passportUploadFailed,
+  APPLY_FUNNEL_EVENTS.ocrReviewRequired,
+  DOCUMENT_UPLOAD_FAILED,
+  "widget_timeout",
+  "widget_launch_failed",
+  "script_failed",
+  "link_after_auth_fail",
+]);
+
+export const humanizeTimelineToken = (raw: string): string => {
+  const key = raw.trim();
+  if (!key) return raw;
+  const mapped = TIMELINE_DETAIL_LABELS[key] ?? TIMELINE_DETAIL_LABELS[key.toLowerCase()];
+  if (mapped) return mapped;
+  const spaced = key.replaceAll("_", " ").replaceAll(".", " ").replaceAll("-", " ").trim();
+  if (!spaced) return raw;
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+};
+
+const timelineToneForAlert = (alert: boolean): TApplicationTimelineTone =>
+  alert ? "alert" : "default";
 
 const travellerLabelFor = (
   applications: TTimelineApplication[],
@@ -148,22 +237,46 @@ const metadataRecord = (metadata: unknown): Record<string, unknown> | null => {
   return metadata as Record<string, unknown>;
 };
 
+const metadataBoolean = (
+  rec: Record<string, unknown>,
+  snake: string,
+  camel: string,
+): boolean | undefined => {
+  if (rec[snake] === true || rec[camel] === true) return true;
+  if (rec[snake] === false || rec[camel] === false) return false;
+  return undefined;
+};
+
 const funnelDetail = (metadata: unknown): string | null => {
   const rec = metadataRecord(metadata);
   if (!rec) return null;
   const parts: string[] = [];
-  if (typeof rec.payment_method_type === "string" && rec.payment_method_type) {
-    parts.push(rec.payment_method_type);
-  }
+  const paymentMethodType =
+    typeof rec.payment_method_type === "string" && rec.payment_method_type
+      ? rec.payment_method_type
+      : typeof rec.paymentMethodType === "string" && rec.paymentMethodType
+        ? rec.paymentMethodType
+        : null;
+  if (paymentMethodType) parts.push(humanizeTimelineToken(paymentMethodType));
   if (typeof rec.duration_seconds === "number") {
     parts.push(`${rec.duration_seconds}s`);
+  } else if (typeof rec.durationSeconds === "number") {
+    parts.push(`${rec.durationSeconds}s`);
   }
-  if (rec.input_started === true) parts.push("input started");
-  if (rec.input_started === false) parts.push("no input yet");
-  if (rec.form_completed === true) parts.push("form completed");
-  if (typeof rec.exit_reason === "string") parts.push(rec.exit_reason);
-  if (rec.persisted === true) parts.push("bfcache");
-  if (typeof rec.reason === "string" && rec.reason) parts.push(rec.reason);
+  const inputStarted = metadataBoolean(rec, "input_started", "inputStarted");
+  if (inputStarted === true) parts.push("Input started");
+  else if (inputStarted === false) parts.push("No input yet");
+  const formCompleted = metadataBoolean(rec, "form_completed", "formCompleted");
+  if (formCompleted === true) parts.push("Form completed");
+  const exitReason =
+    typeof rec.exit_reason === "string"
+      ? rec.exit_reason
+      : typeof rec.exitReason === "string"
+        ? rec.exitReason
+        : null;
+  if (exitReason) parts.push(humanizeTimelineToken(exitReason));
+  if (rec.persisted === true) parts.push("Restored from back/forward cache");
+  if (typeof rec.reason === "string" && rec.reason) parts.push(humanizeTimelineToken(rec.reason));
   if (parts.length === 0) return null;
   return parts.join(" · ");
 };
@@ -172,7 +285,15 @@ const funnelTitle = (eventName: string): string => {
   if (isCheckoutLifecycleFunnelEvent(eventName)) {
     return CHECKOUT_LIFECYCLE_LABELS[eventName];
   }
-  return FUNNEL_LABELS.get(eventName) ?? eventName.replaceAll("_", " ");
+  return FUNNEL_LABELS.get(eventName) ?? humanizeTimelineToken(eventName);
+};
+
+const isAlertFunnelEvent = (eventName: string): boolean =>
+  ALERT_FUNNEL_EVENTS.has(eventName) || /(?:^|_)(?:failed|failure|rejected|timeout)$/.test(eventName);
+
+const isAlertWebhook = (type: string, status: string | null): boolean => {
+  if (status && ALERT_WEBHOOK_STATUSES.has(status.toLowerCase())) return true;
+  return /fail|declin|expired|error/i.test(type);
 };
 
 const hasDocumentOfType = (
@@ -233,6 +354,7 @@ export const assembleApplicationTimeline = (
       title: "Application created",
       detail: null,
       travellerLabel: travellerLabelFor(apps, app.id),
+      tone: "default",
     });
     if (app.updatedAt.getTime() - app.createdAt.getTime() >= DETAILS_SAVED_MIN_DELTA_MS) {
       pushItem(items, {
@@ -241,6 +363,7 @@ export const assembleApplicationTimeline = (
         title: "Details last saved",
         detail: "Last saved applicant details (not every keystroke)",
         travellerLabel: travellerLabelFor(apps, app.id),
+        tone: "default",
       });
     }
   }
@@ -258,6 +381,7 @@ export const assembleApplicationTimeline = (
         title: "Trip details last saved",
         detail: "Last saved party / trip details",
         travellerLabel: null,
+        tone: "default",
       });
     }
   }
@@ -268,8 +392,9 @@ export const assembleApplicationTimeline = (
       id: `doc:${doc.id}`,
       at: doc.createdAt,
       title: `${formatDocType(doc.documentType)} uploaded`,
-      detail: doc.status,
+      detail: doc.status ? humanizeTimelineToken(doc.status) : null,
       travellerLabel: travellerLabelFor(apps, doc.applicationId),
+      tone: timelineToneForAlert(doc.status === DOCUMENT_STATUS.REJECTED),
     });
   }
 
@@ -279,16 +404,18 @@ export const assembleApplicationTimeline = (
       id: `ocr-start:${extraction.id}`,
       at: extraction.startedAt,
       title: `${noun} started`,
-      detail: extraction.status === "started" ? "started" : null,
+      detail: null,
       travellerLabel: travellerLabelFor(apps, extraction.applicationId),
+      tone: "default",
     });
     if (extraction.finishedAt) {
       pushItem(items, {
         id: `ocr-finish:${extraction.id}`,
         at: extraction.finishedAt,
-        title: `${noun} finished (${extraction.status})`,
-        detail: extraction.status,
+        title: `${noun} finished (${humanizeTimelineToken(extraction.status)})`,
+        detail: null,
         travellerLabel: travellerLabelFor(apps, extraction.applicationId),
+        tone: timelineToneForAlert(ALERT_EXTRACTION_STATUSES.has(extraction.status)),
       });
     }
   }
@@ -298,8 +425,9 @@ export const assembleApplicationTimeline = (
       id: `pay:${payment.id}`,
       at: payment.createdAt,
       title: "Checkout created",
-      detail: `${payment.provider} · ${formatMinorUnitsAmount(payment.amount, payment.currency)} ${payment.currency} · ${payment.status}`,
+      detail: `${humanizeTimelineToken(payment.provider)} · ${formatMinorUnitsAmount(payment.amount, payment.currency)} · ${humanizeTimelineToken(payment.status)}`,
       travellerLabel: null,
+      tone: timelineToneForAlert(ALERT_PAYMENT_STATUSES.has(payment.status)),
     });
   }
 
@@ -309,8 +437,9 @@ export const assembleApplicationTimeline = (
       id: `quote:${quote.id}`,
       at: quote.lockedAt,
       title: "Quote locked",
-      detail: `${formatMinorUnitsAmount(quote.totalAmount, quote.currency)} ${quote.currency}`,
+      detail: formatMinorUnitsAmount(quote.totalAmount, quote.currency),
       travellerLabel: null,
+      tone: "default",
     });
   }
 
@@ -319,8 +448,12 @@ export const assembleApplicationTimeline = (
       id: `pe:${event.id}`,
       at: event.receivedAt,
       title: "Payment webhook received",
-      detail: [event.type, event.status].filter(Boolean).join(" · "),
+      detail: [event.type, event.status]
+        .filter((part): part is string => Boolean(part))
+        .map(humanizeTimelineToken)
+        .join(" · "),
       travellerLabel: null,
+      tone: timelineToneForAlert(isAlertWebhook(event.type, event.status)),
     });
   }
 
@@ -329,8 +462,9 @@ export const assembleApplicationTimeline = (
       id: `email:${email.id}`,
       at: email.createdAt,
       title: "Email sent",
-      detail: email.kind,
+      detail: humanizeTimelineToken(email.kind),
       travellerLabel: null,
+      tone: "default",
     });
   }
 
@@ -342,6 +476,7 @@ export const assembleApplicationTimeline = (
       title: funnelTitle(event.eventName),
       detail: funnelDetail(event.metadata),
       travellerLabel: travellerLabelFor(apps, event.applicationId),
+      tone: timelineToneForAlert(isAlertFunnelEvent(event.eventName)),
     });
   }
 

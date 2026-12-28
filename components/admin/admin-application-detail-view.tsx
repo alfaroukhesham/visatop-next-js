@@ -114,8 +114,6 @@ export function AdminApplicationDetailView({
           projectId={getExplicitClarityProjectId()}
         />
 
-        <AdminApplicationTimeline items={timelineItems} />
-
         {app.adminAttentionRequired && (
           <div className="border-2 border-destructive bg-destructive/5 p-4 flex items-center gap-3 animate-pulse">
             <AlertTriangle className="text-destructive size-6 shrink-0" />
@@ -186,6 +184,8 @@ export function AdminApplicationDetailView({
             />
           </div>
         )}
+
+        <AdminApplicationTimeline items={timelineItems} />
 
         <div className="border border-border bg-card p-5 space-y-4">
           <h2 className="font-heading text-base font-semibold tracking-tight border-b-2 border-primary pb-0.5">

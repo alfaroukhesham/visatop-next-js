@@ -67,7 +67,7 @@ describe("assembleApplicationTimeline", () => {
       "Application created",
       "Passport copy uploaded",
       "Passport OCR started",
-      "Passport OCR finished (succeeded)",
+      "Passport OCR finished (Succeeded)",
       "Details last saved",
     ]);
     expect(items[0]?.at.toISOString()).toBe("2026-11-05T10:00:00.000Z");
@@ -142,14 +142,17 @@ describe("assembleApplicationTimeline", () => {
     expect(titles).toContain("Email sent");
     expect(titles).toContain("Checkout tab hidden");
     const checkout = items.find((item) => item.title === "Checkout created");
-    expect(checkout?.detail).toMatch(/stripe/i);
-    expect(checkout?.detail).toMatch(/USD/);
+    expect(checkout?.detail).toBe("Stripe · $180.00 · Checkout created");
+    expect(checkout?.detail).not.toMatch(/USD/);
     const quote = items.find((item) => item.title === "Quote locked");
-    expect(quote?.detail).toMatch(/USD/);
+    expect(quote?.detail).toBe("$180.00");
+    expect(quote?.detail).not.toMatch(/USD/);
     const webhook = items.find((item) => item.title === "Payment webhook received");
-    expect(webhook?.detail).toMatch(/paid/);
+    expect(webhook?.detail).toMatch(/Paid/);
     const email = items.find((item) => item.title === "Email sent");
-    expect(email?.detail).toMatch(/payment_receipt/);
+    expect(email?.detail).toBe("Payment receipt");
+    const hidden = items.find((item) => item.title === "Checkout tab hidden");
+    expect(hidden?.detail).toBe("Input started");
   });
 
   it("deduplicates overlapping funnel milestones already covered by first-party rows", () => {
@@ -284,5 +287,170 @@ describe("assembleApplicationTimeline", () => {
     for (const item of items) {
       expect(item.detail ?? "").not.toMatch(/passportNumber|fullName|@/);
     }
+  });
+
+  it("does not repeat the finished OCR status as a detail line", () => {
+    const items = assembleApplicationTimeline({
+      ...baseInput(),
+      extractions: [
+        {
+          id: "ocr-1",
+          applicationId: "app-1",
+          documentType: "passport_copy",
+          status: "succeeded",
+          startedAt: at("2026-11-05T10:02:10.000Z"),
+          finishedAt: at("2026-11-05T10:02:18.000Z"),
+        },
+      ],
+    });
+    const finished = items.find((item) => item.title.startsWith("Passport OCR finished"));
+    expect(finished?.title).toBe("Passport OCR finished (Succeeded)");
+    expect(finished?.detail).toBeNull();
+    expect(finished?.tone).toBe("default");
+  });
+
+  it("emits one mutually exclusive input label on checkout_hidden rows", () => {
+    const started = assembleApplicationTimeline({
+      ...baseInput(),
+      funnelEvents: [
+        {
+          id: "fe-hidden-started",
+          applicationId: "app-1",
+          eventName: CHECKOUT_LIFECYCLE_EVENTS.checkoutHidden,
+          occurredAt: at("2026-11-05T10:21:00.000Z"),
+          metadata: { input_started: true, inputStarted: false },
+        },
+      ],
+    });
+    const startedDetail = started.find((item) => item.title === "Checkout tab hidden")?.detail ?? "";
+    expect(startedDetail).toContain("Input started");
+    expect(startedDetail).not.toContain("No input yet");
+
+    const idle = assembleApplicationTimeline({
+      ...baseInput(),
+      funnelEvents: [
+        {
+          id: "fe-hidden-idle",
+          applicationId: "app-1",
+          eventName: CHECKOUT_LIFECYCLE_EVENTS.checkoutHidden,
+          occurredAt: at("2026-11-05T10:21:00.000Z"),
+          metadata: { input_started: false },
+        },
+      ],
+    });
+    const idleDetail = idle.find((item) => item.title === "Checkout tab hidden")?.detail ?? "";
+    expect(idleDetail).toContain("No input yet");
+    expect(idleDetail).not.toContain("Input started");
+  });
+
+  it("maps machine strings to human-readable labels and marks failure rows as alerts", () => {
+    const items = assembleApplicationTimeline({
+      ...baseInput(),
+      documents: [
+        {
+          id: "doc-rejected",
+          applicationId: "app-1",
+          documentType: "passport_copy",
+          status: "rejected",
+          createdAt: at("2026-11-05T10:02:00.000Z"),
+        },
+      ],
+      extractions: [
+        {
+          id: "ocr-manual",
+          applicationId: "app-1",
+          documentType: "passport_copy",
+          status: "needs_manual",
+          startedAt: at("2026-11-05T10:02:10.000Z"),
+          finishedAt: at("2026-11-05T10:02:18.000Z"),
+        },
+        {
+          id: "ocr-blocked",
+          applicationId: "app-1",
+          documentType: "personal_photo",
+          status: "blocked_invalid_doc",
+          startedAt: at("2026-11-05T10:03:10.000Z"),
+          finishedAt: at("2026-11-05T10:03:18.000Z"),
+        },
+      ],
+      payments: [
+        {
+          id: "pay-fail",
+          provider: "stripe",
+          status: "failed",
+          amount: BigInt(18000),
+          currency: "USD",
+          createdAt: at("2026-11-05T10:20:00.000Z"),
+        },
+      ],
+      paymentEvents: [
+        {
+          id: "pe-fail",
+          type: "charge.failed",
+          status: "failed",
+          receivedAt: at("2026-11-05T10:22:00.000Z"),
+        },
+      ],
+      funnelEvents: [
+        {
+          id: "fe-upload-fail",
+          applicationId: "app-1",
+          eventName: APPLY_FUNNEL_EVENTS.passportUploadFailed,
+          occurredAt: at("2026-11-05T10:04:00.000Z"),
+          metadata: { reason: "file_too_large" },
+        },
+        {
+          id: "fe-hidden",
+          applicationId: "app-1",
+          eventName: CHECKOUT_LIFECYCLE_EVENTS.checkoutHidden,
+          occurredAt: at("2026-11-05T10:21:00.000Z"),
+          metadata: {
+            payment_method_type: "apple_pay",
+            exit_reason: "pagehide",
+            input_started: true,
+          },
+        },
+        {
+          id: "fe-left",
+          applicationId: "app-1",
+          eventName: CHECKOUT_LIFECYCLE_EVENTS.checkoutLeft,
+          occurredAt: at("2026-11-05T10:21:30.000Z"),
+          metadata: { exit_reason: "route_change", payment_method_type: "google_pay" },
+        },
+      ],
+    });
+
+    expect(items.find((item) => item.title === "Passport copy uploaded")).toMatchObject({
+      detail: "Rejected",
+      tone: "alert",
+    });
+    expect(items.find((item) => item.title === "Passport OCR finished (Needs manual review)")).toMatchObject({
+      detail: null,
+      tone: "alert",
+    });
+    expect(
+      items.find((item) => item.title === "Personal photo extraction finished (Blocked: invalid document)"),
+    ).toMatchObject({
+      detail: null,
+      tone: "alert",
+    });
+    expect(items.find((item) => item.title === "Checkout created")).toMatchObject({
+      detail: "Stripe · $180.00 · Failed",
+      tone: "alert",
+    });
+    expect(items.find((item) => item.title === "Payment webhook received")).toMatchObject({
+      tone: "alert",
+    });
+    expect(items.find((item) => item.title === "Passport upload failed")).toMatchObject({
+      detail: "File too large",
+      tone: "alert",
+    });
+    expect(items.find((item) => item.title === "Checkout tab hidden")?.detail).toBe(
+      "Apple Pay · Input started · Tab closed",
+    );
+    expect(items.find((item) => item.title === "Checkout left")?.detail).toBe(
+      "Google Pay · Left checkout",
+    );
+    expect(items.find((item) => item.title === "Application created")?.tone).toBe("default");
   });
 });
