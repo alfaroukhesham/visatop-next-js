@@ -587,7 +587,7 @@ export const GuidedVisaChooser: FC<IGuidedVisaChooserProps> = ({
                               selected && "text-secondary",
                             )}
                           >
-                            <bdi className="break-words max-[1025px]:rtl:block max-[1025px]:rtl:w-full max-[1025px]:rtl:text-right" title={visaName}>
+                            <bdi className="break-words" title={visaName}>
                               {visaName}
                             </bdi>
                           </span>
