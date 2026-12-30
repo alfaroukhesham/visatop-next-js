@@ -1291,7 +1291,9 @@ const StartApplicationFormClient: FC<IStartApplicationFormProps> = ({
               previousHref={editReturn?.previousHref ?? null}
             />
           ) : applyStep !== "visa" ? null : !nationality ? null : loadingServices && services.length === 0 ? (
-            <ClientServiceCardsSkeleton />
+            <div className="min-[1025px]:flex min-[1025px]:min-h-[442px] min-[1025px]:[&>*]:flex-1">
+              <ClientServiceCardsSkeleton />
+            </div>
           ) : (
             <GuidedVisaChooser
               services={services}

@@ -371,6 +371,12 @@ function buildSrcDoc(input: {
 
       ${input.kind === "header" ? WP_SHELL_NARROW_HEADER_CSS : ""}
       ${input.kind === "header" ? WP_SHELL_OPEN_MENU_NARROW_CSS : ""}
+      @media screen and (min-width: 320px) and (max-width: 359px) {
+        header#header .featured_on .inner { justify-content: space-between; gap: 4px; padding-inline: 8px; }
+        header#header .featured_on .inner a img { width: 46px; max-width: 46px; height: 14px; }
+        header#header .featured_on .inner a { padding-left: 1px !important; padding-right: 1px !important; flex-shrink: 0; }
+        header#header .featured_on .uae-time { flex-shrink: 0; font-size: 10px; margin-left: 0 !important; margin-right: 0 !important; direction: ltr; }
+      }
     </style>
   </head>
   <body class="${bodyClass}">
